@@ -1,0 +1,43 @@
+# Tasks: season cockpit
+
+## 1. Season model
+- [x] 1.1 `season.js` pure phase derivation + `test_season.mjs`.
+
+## 2. Plan contract
+- [ ] 2.1 `plan-io.mjs` CHECK_SCRIPT: `race` absent/null allowed; empty `block` allowed when no race; validate `coach.athleteNote` (string, ≤320 chars), `coach.log[].line` (string, ≤100 chars), `dataExclusions` (array of `{activityId, reason}`).
+- [ ] 2.2 `validate_data.py` accepts the same shapes (`race` null no longer crashes).
+- [ ] 2.3 `plan-data.default.js` documents the new optional fields.
+- [ ] 2.4 Delta specs: plan-sync, coach-loop.
+
+## 3. Data exclusions in the sync
+- [ ] 3.1 `insight_metrics` and its callers drop `dataExclusions` activities from records, best efforts, records feed and trajectory anchors; the next-best effort takes the place.
+- [ ] 3.2 The briefing's block "records fell" honours the same list.
+- [ ] 3.3 Tests + delta spec insight-metrics.
+
+## 4. Cockpit recomposition
+- [ ] 4.1 Cockpit reads the season result; no direct `D.race` reads remain.
+- [ ] 4.2 First screen: season line, today, last run, readiness.
+- [ ] 4.3 Open hero (race-now ladder + fitness direction); race-done debrief.
+- [ ] 4.4 Week strip, coach note + one-line plan changes, compact block bar, fitness numbers, recent runs; ≤3 phone screens.
+- [ ] 4.5 Rewrite the tests that pinned the old composition; delta spec live-dashboard.
+
+## 5. Progress hosts the moved sections
+- [ ] 5.1 Race trajectory, HR zones, sleep, HRV, resting HR, heatmap, full block rail on `/progress`.
+- [ ] 5.2 Collecting state for thin charts (chart policy `minPoints`).
+- [ ] 5.3 Progress reads the season result; tests; delta spec progress-views, chart-engine.
+
+## 6. Visual language
+- [ ] 6.1 Pick the direction from the prototype bake-off; record it in `notes.md`.
+- [ ] 6.2 Tokens in `topbar.js` THEMES, intensity scale, type rules; `test_palette.mjs`.
+- [ ] 6.3 Apply to every page.
+
+## 7. Coach skill
+- [ ] 7.1 `/coach` write contract: `athleteNote` (second person, ≤3 sentences, plain words) and a `line` on every new log entry.
+
+## 8. Data patch (not applied)
+- [ ] 8.1 A patch for both live plan files: athlete notes, log lines, Max's `dataExclusions`.
+
+## 9. Verification
+- [ ] 9.1 `pnpm test`, `pnpm run test:layout`, pytest all green.
+- [ ] 9.2 Screenshots of every phase for both athletes at 390 and 1440, before and after.
+- [ ] 9.3 Real-phone check on both instances (carried from make-mobile-native 10.7) after deploy.

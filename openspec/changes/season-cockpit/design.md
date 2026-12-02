@@ -1,0 +1,86 @@
+# Design: season cockpit
+
+## D1. The season phase is derived, never stored
+
+`season.js` exports `seasonOf({race, block}, todayIso)` and returns one of four phases plus the
+facts each phase needs (`daysToRace`, `daysSinceRace`, `lastRace`, the current block `week`).
+
+| Phase | Rule |
+|---|---|
+| open | no race, a race without a valid ISO date, or a race more than 14 days past |
+| building | race more than 7 days away |
+| raceWeek | race 0 to 7 days away (0 is race day) |
+| raceDone | race 1 to 14 days past |
+
+The date is the live local date the page already computes (`displayToday`), so the phase moves
+at midnight without a sync or a plan edit. Felix's cockpit becomes `open` on deploy.
+
+The current week is only a week whose `mon..sun` contains today. Before, between or after the
+block there is no current week. The old fallback that pinned the last week forever is deleted.
+
+Alternatives rejected: a stored `season` field in the plan (two writers, goes stale exactly like
+the countdown did); a phase per block week label (labels are free text the coach writes).
+
+## D2. Open is a first-class phase
+
+Felix's rule: no goal must stay alive and never read as failure. The open hero shows what the
+athlete could race now: 5K, 10K and half from Garmin's predictions, the marathon as a Riegel
+estimate from the half (exponent 1.06, labelled as an estimate), each next to its PB. Below it,
+the fitness direction (VO2 max and weekly volume trend). No countdown, no dashes where a goal
+would sit, no red. When a plan week covers today, the today card still shows that day.
+
+## D3. The first phone screen
+
+In every phase, inside 390x844 minus the header and tab bar:
+
+1. season line: phase, race and countdown (building, race week), result (race done), or the
+   open-season label,
+2. today: the planned session with its intensity, distance and target, or, with nothing
+   planned, this week so far against the athlete's usual week,
+3. last run: distance, pace, HR, and its verdict against the plan when one existed,
+4. readiness: score, HRV, resting HR, sleep, load on one row.
+
+The rest of the cockpit (week strip, coach note, plan changes, fitness numbers, recent runs)
+fits in two more screens: three phone screens in total.
+
+## D4. What leaves the cockpit
+
+Race trajectory, HR zones, sleep, HRV, resting HR, the streak heatmap and the full block rail
+move to Progress, which already owns the long game. The cockpit keeps a compact block bar
+(weeks as segments, the current one marked) in building and race week.
+
+## D5. Coach copy splits by reader
+
+- `coach.athleteNote`: optional string, written to the athlete in second person, at most three
+  sentences and 320 characters, plain words. It is the only coach prose on the cockpit.
+- `coach.log[].line`: optional string, at most 100 characters, one line per plan change.
+- Without `athleteNote` the cockpit shows `coach.headline` clamped to two lines. Without a
+  `line` a log entry shows its date and first sentence clamped to one line.
+- The full note, focus list and log text stay one tap away in the existing sheet.
+
+## D6. Data exclusions are coach-owned
+
+`dataExclusions: [{ activityId, reason }]` in `plan-data.js`. The coach decides what is trusted,
+and the plan is the coach's file. The nightly sync drops listed activities from records, best
+efforts, the records feed and trajectory anchors, so the next-best effort takes the place of a
+retired one. Activities stay in the archive and on `/archive`, unmarked as records.
+
+## D7. Thin data shows a collecting state
+
+A chart policy may declare `minPoints`. Below it, the card shows a collecting label and how much
+data exists, instead of a flat line that reads as a measurement.
+
+## D8. Visual language
+
+Chosen from a three-way prototype bake-off (see `notes.md`). Tokens stay in `topbar.js` THEMES
+so the look can change without touching templates. Rules that hold whatever the direction:
+one intensity scale (easy to hard) reused in week days, splits, zones and the run page; accent
+only for now and you; monospace only for tabular numbers; no all-caps prose.
+
+## D9. Plan contract widens, carefully
+
+- `race` may be absent or null. When it is, `block` may be empty.
+- `plan-io.mjs` CHECK_SCRIPT and `validate_data.py` accept those shapes and validate the new
+  optional fields (types and length caps).
+- Every reader of `D.race` on the cockpit and progress page goes through the season result
+  instead of reading `D.race` directly.

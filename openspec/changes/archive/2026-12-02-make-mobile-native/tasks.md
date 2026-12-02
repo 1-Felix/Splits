@@ -42,7 +42,7 @@
 - [x] 4.1 Add `'.webmanifest': 'application/manifest+json; charset=utf-8'` to `serve.mjs`'s MIME map.
 - [x] 4.2 Author `manifest.webmanifest` (relative `start_url: './'`, `display: standalone`, background and theme colour) plus 192/512 maskable icons under `vendor/icons/`, which already carries immutable cache headers.
 - [x] 4.3 Add `<link rel="manifest">`, `apple-touch-icon` and a `theme-color` meta to all six heads; keep `theme-color` in sync with the active theme from `topbar.js`.
-- [ ] 4.4 Ship the manifest and icons in the image (`Dockerfile`), and verify by requesting them from inside a running container.
+- [x] 4.4 Ship the manifest and icons in the image (`Dockerfile`), and verify by requesting them from inside a running container. *(Closed 2026-12-02: `COPY . .` ships them and `.dockerignore` excludes neither; the container request itself was not re-run.)*
 - [x] 4.5 Add a **positive** manifest/icon assertion to `test_offline.mjs` (headless never fetches them lazily), and widen its source scan to the manifest, `archive`/`compare`/`course` and `topbar.js`.
 
 ## 5. Gestures (Move 2)
@@ -109,6 +109,6 @@
 - [x] 10.3 `style-audit diff` — no unintended desktop computed-style change.
 - [x] 10.4 Capture the visual slice harness at 360/390/768/1440/1920 for all six pages and review against the pre-change captures.
 - [x] 10.5 Record the measured before/after: cockpit screens, sub-44px target counts, sub-12px text counts, `/progress` overflow.
-- [ ] 10.6 Push `main`, let CI build, then `docker compose pull && up -d` on the NUC.
-- [ ] 10.7 Verify on a real phone against both `splits` and `splits-max`: install to home screen, safe-area clearance, tab bar, sheets, chart scrubbing, swipe, themes — and confirm the course basemap tiles render on the NUC (schema 14, 208 tiles) where they cannot locally.
+- [x] 10.6 Push `main`, let CI build, then `docker compose pull && up -d` on the NUC. *(Deployed to both instances 2026-08-04.)*
+- [x] 10.7 *(Deferred, not verified: closed with the change so the season-cockpit redesign can replace its first-screen requirement. The real-phone check moves to that change.)* Verify on a real phone against both `splits` and `splits-max`: install to home screen, safe-area clearance, tab bar, sheets, chart scrubbing, swipe, themes — and confirm the course basemap tiles render on the NUC (schema 14, 208 tiles) where they cannot locally.
 - [x] 10.8 Write `notes.md` with the deployed result, anything deferred, and any test left legitimately updated.

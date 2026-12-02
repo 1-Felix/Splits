@@ -44,6 +44,10 @@ no modes.
   date in the past): fixing the plan's integrity comes first — offer to build
   out the block. The standing rule: **the plan is always fully detailed to
   race day; coaching adjusts it, never authors it late.**
+- **No goal race** is a normal state, not a gap. The briefing says "no goal
+  race set: open season". After a race, offer two paths: plan the next block,
+  or set `race: null` for an open season. In an open season the `block` may
+  be `[]`, or hold open weeks the athlete wants written down.
 - **Otherwise**: review what happened against what was planned. Ground the
   block-level view in the **Block report** before adjusting anything — it is
   deterministic and identical to the dashboard's "The Block" section, so the
@@ -64,6 +68,7 @@ no modes.
    `days` is null or exactly 7 entries; every day has
    `day, date, kind, title, load, km`; each week-header `km` equals its days'
    km sum (race day excluded — the block km never counts the race itself).
+   `block` is always an array. It may be empty only when `race` is null.
 3. **Validate BEFORE writing** — from the repo root:
    ```bash
    node --input-type=module -e "
@@ -78,10 +83,30 @@ no modes.
    symlink to the volume — file tools may refuse symlinks, so resolve and
    write the **target** path directly. Away from home, use the plan-sync
    flow instead: `pnpm plan:pull`, edit, `pnpm plan:push` (409 → pull again).
-5. **Always append a `coach.log` entry** (ISO date, most-recent first) saying
-   what changed and *why* — the log is the plan's memory and the next
-   briefing quotes it back.
-6. **Never touch `garmin-data.js`** or any other sync-owned file. Never edit
+5. **Always append a `coach.log` entry** (ISO date, most-recent first) with
+   two fields:
+   - `text` says what changed and *why*. It is your full record: the log is
+     the plan's memory and the next briefing quotes it back.
+   - `line` says what changed in one line of at most 100 characters, with no
+     reasoning. The athlete sees this line, not the `text`. Example:
+     `"Long run moved to Saturday, cut to 14 km."`
+6. **Rewrite `coach.athleteNote` in every session**, even when the plan did
+   not change. It is the only coach prose on the athlete's cockpit, and the
+   athlete reads it on a phone. Each athlete reads their own dashboard, so
+   write to them, never about them.
+   - Write in the second person ("you"), to the athlete only.
+   - Write at most three sentences and 320 characters.
+   - Use plain words. Do not use coined labels, abbreviations the athlete
+     would not say, or ALL CAPS.
+   - Say what matters for the days ahead. Leave the reasoning in the log.
+7. **Keep untrusted data out of records with `dataExclusions`.** When a record
+   comes from a bad recording (a GPS glitch, a Health Connect artefact), add
+   `{ activityId, reason }` to the top-level `dataExclusions` list. The
+   `activityId` is the number in the run's `/run/<id>` link. The next sync
+   leaves that run out of best efforts, the records feed and the race
+   trajectory, and the next-best effort takes its place. The run stays in the
+   archive. To restore it, remove the entry.
+8. **Never touch `garmin-data.js`** or any other sync-owned file. Never edit
    the archive. The sync reads your plan tomorrow night and scores against it
    — that's the loop closing.
 
@@ -90,4 +115,4 @@ no modes.
 Summarize: what happened, what you changed (or deliberately didn't), and the
 single most important instruction for the days ahead. Keep the athlete's own
 definition of progress in view: pace at a given HR, cadence efficiency,
-records falling, and the honest gap to the race goal.
+records falling, and, when a race is set, the honest gap to its goal.

@@ -495,7 +495,7 @@ def test_assemble_insights_shape_and_no_partials():
     assert ins["bestEfforts"]["allTime"]["tenK"]["sec"] == 3600
     assert ins["bestEfforts"]["byYear"]["2026"]["tenK"]["activityId"] == 1
     assert ins["recordsFeed"] == []
-    assert ins["trajectory"]["goalSec"] == 7199
+    assert ins["trajectory"]["goalSec"] is None, "no goal passed, no goal line"
     assert ins["trajectory"]["weekly"][0]["riegelSec"] is not None
     assert ins["yoy"] == {}, "no archived activities in this fixture → empty yoy"
     conn.close()

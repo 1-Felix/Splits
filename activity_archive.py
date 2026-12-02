@@ -45,7 +45,7 @@ import urllib.request
 from pathlib import Path
 
 DB_NAME = "activity-archive.db"
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 
 # Raw-first schema: summary_json / detail_json / raw_json carry everything
 # Garmin returned; the columns are just an index over them (design D2/D9).
@@ -356,6 +356,27 @@ CREATE TABLE IF NOT EXISTS workouts (
 """
 
 
+# Schema v16 (season-cockpit, design D6): data trust. `data_exclusions` mirrors
+# the plan's coach-owned `dataExclusions` list, rewritten whole by every sync
+# that reads the plan, so the last list the coach wrote survives a night the
+# plan is unreadable. `record_efforts` is the ONE definition of an effort that
+# may hold a record: outdoor, and not ruled out by the coach. Every reader of
+# best efforts, the records feed and the trajectory anchors selects from it, so
+# the next-best effort takes an excluded one's place everywhere at once. The
+# excluded activity itself stays in `activities` and `run_metrics`.
+SCHEMA_V16_SQL = """
+CREATE TABLE IF NOT EXISTS data_exclusions (
+  activity_id INTEGER PRIMARY KEY,
+  reason      TEXT NOT NULL
+);
+
+CREATE VIEW IF NOT EXISTS record_efforts AS
+  SELECT * FROM run_metrics
+  WHERE is_treadmill = 0
+    AND activity_id NOT IN (SELECT activity_id FROM data_exclusions);
+"""
+
+
 _ACTIVITIES_V11_COLUMNS = (
     ("laps_json", "TEXT"),
     ("laps_fetched_at", "TEXT"),
@@ -449,7 +470,8 @@ def _open(db: Path) -> sqlite3.Connection:
         _apply_schema_v13(conn)
         _apply_schema_v14(conn)
         _apply_schema_v15(conn)
-        # Forward-only migration: v1→…→v15 is purely additive (CREATE IF
+        conn.executescript(SCHEMA_V16_SQL)
+        # Forward-only migration: v1→…→v16 is purely additive (CREATE IF
         # NOT EXISTS / guarded ALTER above), so "migrating" is just stamping
         # the version. Never downgrade.
         current = get_meta(conn, "schema_version")
@@ -1034,6 +1056,20 @@ def snapshot_plan(conn: sqlite3.Connection, snapshot_id: int) -> dict | None:
     row = conn.execute(
         "SELECT plan_json FROM plan_snapshots WHERE id = ?", (snapshot_id,)).fetchone()
     return json.loads(row[0]) if row else None
+
+
+def replace_data_exclusions(conn: sqlite3.Connection, exclusions: dict[int, str]) -> None:
+    """Mirror the plan's `dataExclusions` ({activity id: reason}) in one
+    transaction. Replace, never merge: an id the coach removed counts again."""
+    conn.execute("DELETE FROM data_exclusions")
+    conn.executemany("INSERT INTO data_exclusions (activity_id, reason) VALUES (?, ?)",
+                     sorted(exclusions.items()))
+    conn.commit()
+
+
+def data_exclusion_ids(conn: sqlite3.Connection) -> list[int]:
+    return [r[0] for r in conn.execute(
+        "SELECT activity_id FROM data_exclusions ORDER BY activity_id")]
 
 
 _COMPLIANCE_COLS = (

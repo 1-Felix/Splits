@@ -84,6 +84,22 @@ try {
   assert.strictEqual(gbody.version, hashPlan(edited), "response version = hash(new content)");
   assert.strictEqual(await (await fetch(B + "/plan-data.js")).text(), edited, "canonical updated");
 
+  // season-cockpit D9: an open season (no race, empty block) is a plan like any other
+  const open = "export const planData = { race: null, block: [],\n" +
+    "  coach: { athleteNote: \"No race booked. Run what you enjoy this week.\", log: [] },\n" +
+    "  dataExclusions: [{ activityId: 20718839210, reason: \"Health Connect artefact\" }] };\n";
+  const openRes = await put({ ...auth, "If-Match": hashPlan(edited) }, open);
+  assert.strictEqual(openRes.status, 200, "open-season plan → 200");
+  assert.strictEqual((await openRes.json()).weeks, 0, "an open season reports zero weeks");
+  assert.strictEqual(await (await fetch(B + "/plan-data.js")).text(), open, "open season is canonical");
+
+  // a malformed exclusion is refused before it can reach the sync
+  const badExclusion = open.replace("activityId: 20718839210", "activityId: \"20718839210\"");
+  const badRes = await put({ ...auth, "If-Match": hashPlan(open) }, badExclusion);
+  assert.strictEqual(badRes.status, 422, "string activityId → 422");
+  assert.match((await badRes.json()).error, /dataExclusions\[0\]\.activityId/, "422 names the member");
+  assert.strictEqual(await (await fetch(B + "/plan-data.js")).text(), open, "live file unchanged after 422");
+
   // force (If-Match:*) bypasses the guard
   const forced = original + "\n// forced\n";
   assert.strictEqual((await put({ ...auth, "If-Match": "*" }, forced)).status, 200, "force (If-Match:*) → 200");

@@ -27,7 +27,7 @@
 - [ ] 5.3 Progress reads the season result; tests; delta spec progress-views, chart-engine.
 
 ## 6. Visual language
-- [ ] 6.1 Pick the direction from the prototype bake-off; record it in `notes.md`.
+- [x] 6.1 Pick the direction from the prototype bake-off; record it in `notes.md`.
 - [ ] 6.2 Tokens in `topbar.js` THEMES, intensity scale, type rules; `test_palette.mjs`.
 - [ ] 6.3 Apply to every page.
 
@@ -35,7 +35,7 @@
 - [x] 7.1 `/coach` write contract: `athleteNote` (second person, ≤3 sentences, plain words) and a `line` on every new log entry.
 
 ## 8. Data patch (not applied)
-- [ ] 8.1 A patch for both live plan files: athlete notes, log lines, Max's `dataExclusions`.
+- [x] 8.1 A patch for both live plan files: athlete notes, log lines, Max's `dataExclusions`.
 
 ## 9. Verification
 - [ ] 9.1 `pnpm test`, `pnpm run test:layout`, pytest all green.

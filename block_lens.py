@@ -299,16 +299,16 @@ def _delta_metric(conn, col: str, start: dt.date, end: dt.date,
 
 def _records_in_window(conn, since: str, until: str) -> list[dict]:
     """Per-distance best INSIDE the window beating the all-time best BEFORE it
-    — outdoor only (records territory, same policy as insights.recordsFeed).
-    Each distance appears at most once: the best in-block effort, deduped by
-    construction. A distance with no pre-window history is a baseline, not a
-    fallen record."""
+    — over `record_efforts`, the same records policy as insights.recordsFeed
+    (outdoor only, coach exclusions honoured). Each distance appears at most
+    once: the best in-block effort, deduped by construction. A distance with
+    no pre-window history is a baseline, not a fallen record."""
     records = []
     for col, label in _EFFORT_COLS.items():
         best = conn.execute(
             f"""SELECT {col}, substr(start_time_local, 1, 10), activity_id
-                FROM run_metrics
-                WHERE metrics_version = ? AND is_treadmill = 0
+                FROM record_efforts
+                WHERE metrics_version = ?
                   AND {col} IS NOT NULL
                   AND substr(start_time_local, 1, 10) >= ?
                   AND substr(start_time_local, 1, 10) <= ?
@@ -317,8 +317,8 @@ def _records_in_window(conn, since: str, until: str) -> list[dict]:
         if not best:
             continue
         prev = conn.execute(
-            f"""SELECT MIN({col}) FROM run_metrics
-                WHERE metrics_version = ? AND is_treadmill = 0
+            f"""SELECT MIN({col}) FROM record_efforts
+                WHERE metrics_version = ?
                   AND {col} IS NOT NULL
                   AND substr(start_time_local, 1, 10) < ?""",
             (insight_metrics.METRICS_VERSION, since)).fetchone()[0]
@@ -481,16 +481,23 @@ def derive_block_lens(conn, today: dt.date) -> dict:
     stored row is missing, stale-versioned (a BLOCK_LENS_VERSION bump heals
     every row) or carries an outdated race name. A not-yet-complete block
     that is no longer the live plan (race-date edit) keeps recomputing until
-    its own race date passes and it freezes. Per-block failures warn and
-    skip — one bad snapshot can never sink the others."""
+    its own race date passes and it freezes. A changed data-exclusion list
+    (season-cockpit D6) changes which efforts were records, so it thaws every
+    block once; the list the blocks were derived under is stamped only after
+    all of them succeeded, so a crash or a failed block retries next sync.
+    Per-block failures warn and skip — one bad snapshot can never sink the
+    others."""
     blocks = enumerate_blocks(conn)
     today_iso = today.isoformat()
     freeze_before = (today - dt.timedelta(days=COMPLETE_GRACE_DAYS)).isoformat()
+    trusted = ",".join(str(i) for i in activity_archive.data_exclusion_ids(conn))
+    thaw = (activity_archive.get_meta(conn, "block_lens_exclusions") or "") != trusted
     recomputed = 0
+    failed = False
     for b in blocks:
         is_current = b["is_live"] and b["race_date"] >= today_iso
         row = activity_archive.block_lens_row(conn, b["race_date"])
-        if (row and not is_current and row[0] == BLOCK_LENS_VERSION
+        if (not thaw and row and not is_current and row[0] == BLOCK_LENS_VERSION
                 and row[1] == 1 and row[2] == b["race_name"]
                 and b["race_date"] < freeze_before):
             continue  # complete, grace over, current version — frozen
@@ -501,8 +508,11 @@ def derive_block_lens(conn, today: dt.date) -> dict:
                 doc["isComplete"], doc)
             recomputed += 1
         except Exception as e:  # noqa: BLE001 — fail-soft per block
+            failed = True
             _warn(f"block lens derivation failed for {b['race_date']} "
                   f"({type(e).__name__}: {e}); skipping this block")
+    if thaw and not failed:
+        activity_archive.set_meta(conn, "block_lens_exclusions", trusted)
     return {"blocks": len(blocks), "recomputed": recomputed}
 
 

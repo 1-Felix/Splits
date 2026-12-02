@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const TOKEN = "test-watchdog-token";
-const PORT = 8160;
+const PORT = 8160 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 
 const dataDir = await mkdtemp(join(tmpdir(), "splits-watchdog-test-"));

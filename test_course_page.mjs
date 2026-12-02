@@ -17,7 +17,7 @@ import { chromium } from "playwright";
 import { paceTable, parseTarget, fmtDuration, fmtPace, fmtGrade, decisiveKm } from "./course-plan.js";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 8188;
+const PORT = 8188 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 
 // ── the course document, built by the Python engine from the real fixture ────

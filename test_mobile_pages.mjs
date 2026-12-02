@@ -25,7 +25,7 @@ import { chromium } from "playwright";
 import { writeLayoutFixture } from "./fixtures/layout/fixture.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 8145;
+const PORT = 8145 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 
 // The floors are the specification of done. Flipped to enforcing in Move 6

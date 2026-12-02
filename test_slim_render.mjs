@@ -19,7 +19,7 @@ const PYTHON = process.env.SPLITS_PYTHON || "python";
 // An out-of-the-way port block: on Windows SO_REUSEADDR lets two processes
 // silently share a port, so a stray dev server on a common port can hijack
 // requests mid-test. waitReady() additionally verifies each server's identity.
-const BASE_PORT = 18471;
+const BASE_PORT = 18471 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 
 // ── date helpers (the builder derives everything from the real today) ────────
 const isoLocal = (d) =>

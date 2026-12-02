@@ -52,7 +52,7 @@ function run(over = {}) {
 
 const dataDir = await mkdtemp(join(tmpdir(), "splits-ingest-test-"));
 const dataDirOff = await mkdtemp(join(tmpdir(), "splits-ingest-off-"));
-const PORT = 8140;
+const PORT = 8140 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 const Boff = "http://localhost:" + (PORT + 1);
 const post = (headers, body) => fetch(B + "/api/ingest", { method: "POST", headers, body });

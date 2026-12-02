@@ -15,7 +15,7 @@ import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 8181;
+const PORT = 8181 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 
 // ── telemetry fixture: six months of history + the insights block ────────────

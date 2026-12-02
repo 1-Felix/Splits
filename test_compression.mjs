@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 8158;
+const PORT = 8158 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const ORIGIN = "http://localhost:" + PORT;
 
 function makeArchive(dir) {

@@ -27,7 +27,7 @@ import { writeLayoutFixture } from "../fixtures/layout/fixture.mjs";
 const mode = process.argv[2] || "diff";
 const LIVE = process.argv.includes("--live");
 
-process.env.PORT = process.env.AUDIT_PORT || "8123";
+process.env.PORT = process.env.AUDIT_PORT || String(8123 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0));
 const PORT = process.env.PORT;
 const BASELINE = new URL("./style-baseline.json", import.meta.url);
 

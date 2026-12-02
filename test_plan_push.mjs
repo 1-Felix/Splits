@@ -38,7 +38,7 @@ async function waitReady(base, errRef) {
 const dataDir = await mkdtemp(join(tmpdir(), "splits-plan-test-"));
 await copyFile(join(ROOT, "plan-data.default.js"), join(dataDir, "plan-data.js"));
 
-const PORT = 8130;
+const PORT = 8130 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 const put = (headers, body) => fetch(B + "/api/plan", { method: "PUT", headers, body });
 

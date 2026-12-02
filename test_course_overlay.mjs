@@ -19,7 +19,7 @@ import { chromium } from "playwright";
 import { paceTable } from "./course-plan.js";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 8191;
+const PORT = 8191 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 
 const LENS = JSON.parse(await readFile(join(ROOT, "fixtures/course/sonthofen-lens.json"), "utf8"));

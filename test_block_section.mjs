@@ -17,7 +17,7 @@ import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 8191;                     // two-block fixture
+const PORT = 8191 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees                     // two-block fixture
 const B = "http://localhost:" + PORT;
 const Bnone = "http://localhost:" + (PORT + 1);  // no blockLens at all
 const Bone = "http://localhost:" + (PORT + 2);   // a single (current) block

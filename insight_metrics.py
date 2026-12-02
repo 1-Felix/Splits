@@ -66,7 +66,6 @@ BEST_EFFORT_TARGETS = {
 
 RIEGEL_EXPONENT = 1.06         # half = t10k × (21.0975/10)^1.06 (design D6)
 RIEGEL_WINDOW_DAYS = 84        # trailing ~12 weeks for the anchoring 10k effort
-GOAL_HALF_S = 7199             # sub-2:00 — Sonthofen goal
 TREND_WEEKS = 4                # recent Riegel points feeding predictions.trend
 TREND_FLAT_S_PER_WK = 2.0      # |slope| below this reads as "flat"
 
@@ -498,8 +497,9 @@ def assemble_insights(conn, today: dt.date | None = None,
     """The complete `insights` block per design D9, or an exception — the
     caller omits the block entirely rather than emitting a partial one.
 
-    `goal_sec` is this instance's goal, parsed from the plan's race.goalTime;
-    GOAL_HALF_S is only the fallback for a caller that has no plan."""
+    `goal_sec` is this instance's goal, parsed from the plan's race.goalTime.
+    None (no race, an open season, or a goal that does not parse) emits a null
+    goal: the trajectory then draws no goal line, never another athlete's."""
     today = today or dt.date.today()
     efficiency, cadence = monthly_series(conn, today)
     if not efficiency:
@@ -515,7 +515,7 @@ def assemble_insights(conn, today: dt.date | None = None,
             "byYear": best_efforts_by_year(conn),
         },
         "recordsFeed": records_feed(conn),
-        "trajectory": {"goalSec": goal_sec or GOAL_HALF_S,
+        "trajectory": {"goalSec": goal_sec,
                        "weekly": weekly_trajectory(conn, today)},
         "yoy": yoy_series(conn, today),
     }

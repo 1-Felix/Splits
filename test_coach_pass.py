@@ -227,19 +227,48 @@ def test_goal_seconds_come_from_the_plan_not_the_constant():
     assert data["insights"]["trajectory"]["goalSec"] == 8999
 
 
-def test_unparseable_goal_falls_back_to_the_constant():
+def test_an_unknown_goal_draws_no_goal_line():
+    """No goal the sync can read (an unparseable goalTime, no race, or no
+    readable plan at all) means no goal: never another athlete's constant."""
     import coach_pass
-    import insight_metrics as im3
 
     conn, plan = _fixture_archive(Path(tempfile.mkdtemp()))
     junk = json.loads(json.dumps(plan))
     junk["race"]["goalTime"] = "as fast as possible"
-    data = {"predictions": {}}
     try:
-        coach_pass.attach_blocks(conn, junk, TODAY, data)
+        for p in (junk, {**plan, "race": None}, None):
+            data = {"predictions": {}}
+            coach_pass.attach_blocks(conn, p, TODAY, data)
+            assert data["insights"]["trajectory"]["goalSec"] is None, p
+            assert data["insights"]["trajectory"]["weekly"], "the Riegel line still draws"
     finally:
         conn.close()
-    assert data["insights"]["trajectory"]["goalSec"] == im3.GOAL_HALF_S
+
+
+def test_an_open_season_runs_the_whole_pass():
+    """season-cockpit D9: no race and an empty block is a normal plan. The pass
+    derives, assembles and briefs without it, and says so in the briefing."""
+    import coach_pass
+
+    tmp = Path(tempfile.mkdtemp())
+    conn, _plan = _fixture_archive(tmp)
+    open_season = {"race": None, "block": [],
+                   "coach": {"athleteNote": "No race booked. Run what you enjoy.", "log": []}}
+    raw = "export const planData = " + json.dumps(open_season) + ";\n"
+    data = {"predictions": {}, "profile": {"maxHR": MAX_HR}}
+    dest = tmp / "coach-briefing.md"
+    try:
+        coach_pass.derive(conn, raw, open_season, TODAY, MAX_HR)
+        keys = coach_pass.attach_blocks(conn, open_season, TODAY, data)
+        assert coach_pass.briefing(conn, open_season, data, TODAY, dest) is True
+    finally:
+        conn.close()
+    assert "insights" in keys and "compliance" not in keys, \
+        "no block, nothing to score; the archive's insights still assemble"
+    assert data["insights"]["trajectory"]["goalSec"] is None
+    text = dest.read_text(encoding="utf-8")
+    assert "- no goal race set: open season" in text
+    assert "race date" not in text, "an open season is not an integrity problem"
 
 
 def test_briefing_without_a_plan_is_a_no_op():

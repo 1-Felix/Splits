@@ -311,6 +311,8 @@ def render_briefing(conn, plan: dict, data: dict, today: dt.date) -> str:
                  f"{race['date']} — **{days_to} days**")
         L.append(f"- Goal: {race.get('goalTime', '—')} "
                  f"({_fmt_pace(race.get('goalPaceSecPerKm'))}/km) · PB {race.get('pb', '—')}")
+    else:
+        L.append("- no goal race set: open season")
     current = next((w for w in block
                     if w.get("mon", "") <= today.isoformat() <= w.get("sun", "")), None)
     if current:

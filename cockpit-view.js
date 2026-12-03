@@ -1,0 +1,273 @@
+// cockpit-view.js — the cockpit's sections as React elements.
+//
+// renderCockpit(R, model, opts) composes what cockpit-model.js computed into
+// the page: a state strip, the phase's hero, then today / readiness / last
+// run, then the rest. One order on a phone; on a wide screen the same
+// sections in columns (LAYOUT). Every mark comes from cockpit-marks.js, so
+// the grammar (outline = plan, fill = done, accent = now) holds everywhere.
+
+import { ribbon, dayBar, zScale, splitBars, planBar, nights, usualBar, paceAxis } from "./cockpit-marks.js";
+
+// Which section sits where. `phone` is the one reading order; `desk` is three
+// columns (two on a tablet, the third spanning both). Absent sections drop out.
+export const LAYOUT = {
+  open:     { phone: ["hero", "ready", "last", "stand", "week", "coach", "runs"],
+              desk: [["hero", "stand"], ["ready", "last", "runs"], ["week", "coach"]] },
+  building: { phone: ["hero", "ready", "last", "stand", "week", "coach", "runs"],
+              desk: [["hero", "stand"], ["ready", "last", "runs"], ["week", "coach"]] },
+  raceWeek: { phone: ["hero", "today", "ready", "last", "stand", "coach", "runs"],
+              desk: [["hero", "stand"], ["today", "ready", "last"], ["coach", "runs"]] },
+  raceDone: { phone: ["hero", "today", "ready", "last", "stand", "week", "coach", "runs"],
+              desk: [["hero", "stand"], ["today", "ready", "last"], ["week", "coach", "runs"]] },
+};
+export const DESK_MIN = 1100;
+const DESK_GAP = 40, TAB_GAP = 32, DESK_FR = [1.2, 1, 1];
+
+// The CSS px each column renders at, from the content width alone (the grid
+// in the page CSS uses the same fractions and gaps), so every mark is drawn
+// at the width it is shown at and its 11px labels stay 11px.
+export function columnWidths(mode, cw) {
+  if (mode === "phone") return [cw, cw, cw];
+  if (mode === "tablet") { const w = Math.floor((cw - TAB_GAP) / 2); return [w, w, cw]; }
+  const u = (cw - 2 * DESK_GAP) / DESK_FR.reduce((a, b) => a + b, 0);
+  return DESK_FR.map((f) => Math.floor(f * u));
+}
+
+export function renderCockpit(R, m, o) {
+  const h = R.createElement;
+  const mode = o.mode, desk = mode !== "phone";
+  const cols = columnWidths(mode, o.cw);
+
+  const lbl = (text, when, tag) => h(tag || "h2", { className: "ck-lbl" }, text, when ? h("span", { className: "ck-when" }, when) : null);
+  const sec = (key, extra, ...kids) => h("section", { key, id: "ck-" + key, "data-section": key, className: "ck-sec ck-" + key + (extra ? " " + extra : "") }, ...kids);
+  const more = (label, onClick) => h("button", { type: "button", className: "ck-more", onClick }, label);
+  const fact = (k, v, unit, key) => h("div", { key: key || k, className: "ck-fact" }, h("dt", null, k),
+    h("dd", null, h("b", { className: "ck-num" }, v), unit ? h("span", { className: "ck-unit" }, " " + unit) : null));
+
+  // ── state strip ───────────────────────────────────────────────────────────
+  const strip = () => {
+    const s = m.strip;
+    const rbW = desk ? o.cw - 48 - 250 - 32 - (s.count ? 200 + 32 : 0) : o.cw - 32;
+    const count = s.count ? h("div", { className: "ck-count" },
+      h("div", { className: "ck-cn-row" }, h("span", { className: "ck-cn ck-num" }, s.count.n), h("span", { className: "ck-cu" }, s.count.unit)),
+      h("div", { className: "ck-cl" }, s.count.label)) : null;
+    const left = h("div", { className: "ck-st-l" },
+      h("h2", { className: "ck-state" }, s.word),
+      s.facts.length ? h("dl", { className: "ck-st-facts" }, s.facts.map(([k, v]) => h("div", { key: k }, h("dt", null, k), h("dd", null, v)))) : null);
+    return h("section", { key: "strip", id: "ck-strip", "data-section": "strip", className: "ck-strip" + (s.count ? " has-count" : "") },
+      desk ? left : h("div", { className: "ck-st-top" }, left, count),
+      h("div", { className: "ck-st-rb" }, ribbon(R, s.ribbon, Math.max(200, rbW), desk)),
+      desk ? count : null);
+  };
+
+  // ── a week of days: one column each, a plan day opens its sheet ───────────
+  const dayStrip = (days, max, W) => {
+    const H = desk ? 96 : 72, room = days.some((d) => d.race);
+    return h("div", { className: "ck-days", role: "list" }, days.map((d) => {
+      const kids = [
+        h("span", { key: "w", className: "ck-d-dow" }, d.dow),
+        h("span", { key: "n", className: "ck-d-num ck-num" + (d.today ? " is-today" : "") }, d.dnum),
+        h("span", { key: "b", className: "ck-d-bar" }, dayBar(R, d, max, H, room)),
+        h("span", { key: "l", className: "ck-d-word" + (d.missed ? " is-missed" : "") }, d.word || " "),
+      ];
+      const aria = d.dow + " " + d.dnum + (d.day ? ", " + (d.day.title || "") : "") + (d.plan ? ", " + d.plan + " km planned" : "")
+        + (d.done ? ", " + d.done + " km run" : "") + (d.missed ? ", missed" : "") + (d.today ? ", today" : "");
+      return d.day
+        ? h("button", { key: d.date, type: "button", role: "listitem", className: "ck-day is-plan" + (d.today ? " is-today" : ""), "aria-label": aria,
+            "aria-current": d.today ? "date" : undefined, onClick: () => o.onDay(d.day) }, ...kids)
+        : h("div", { key: d.date, role: "listitem", className: "ck-day" + (d.today ? " is-today" : ""), "aria-label": aria,
+            "aria-current": d.today ? "date" : undefined }, ...kids);
+    }));
+  };
+
+  // ── today ─────────────────────────────────────────────────────────────────
+  const today = (big, W) => {
+    const t = m.today;
+    const kids = [lbl("Today")];
+    kids.push(h("div", { key: "th", className: "ck-t-head" },
+      h("p", { className: big ? "ck-hero-t" + (t.title.length > 12 ? " is-long" : "") : "ck-t-title" }, t.title),
+      t.dur ? h("span", { className: "ck-t-dur ck-num" }, t.dur) : null));
+    if (t.target) kids.push(h("p", { key: "tg", className: "ck-t-target ck-num" }, t.target));
+    if (t.steps.length) kids.push(h("ul", { key: "st", className: "ck-steps" }, t.steps.map((s, i) => h("li", { key: i }, s))));
+    if (t.ceiling != null || t.zone != null) kids.push(h("div", { key: "zs", className: "ck-zs" }, zScale(R, { ceiling: t.ceiling, planned: t.zone }, Math.min(W, 380))));
+    if (t.day) kids.push(more("Session details", () => o.onDay(t.day)));
+    if (big && m.open) kids.push(openFacts(W));
+    return kids;
+  };
+  const openFacts = (W) => {
+    const op = m.open;
+    const rows = [];
+    rows.push(h("div", { key: "wk", className: "ck-usual" },
+      h("div", { className: "ck-usual-row" },
+        h("span", { className: "ck-usual-k" }, "This week"),
+        h("b", { className: "ck-num" }, op.week), h("span", { className: "ck-unit" }, " km"),
+        op.usual
+          ? h("span", { className: "ck-usual-v" }, "your usual week " + Math.round(op.usual.lo) + "–" + Math.round(op.usual.hi) + " km")
+          : h("span", { className: "ck-tag" }, "collecting data")),
+      op.usual ? usualBar(R, { ...op.usual, week: op.week }, Math.min(W, 380)) : null));
+    const since = [];
+    if (op.hardAgo != null) since.push(fact("Last hard run", op.hardAgo === 0 ? "today" : op.hardAgo, op.hardAgo === 0 ? null : op.hardAgo === 1 ? "day ago" : "days ago", "hard"));
+    if (op.longAgo != null) since.push(fact("Last long run", op.longAgo === 0 ? "today" : op.longAgo, op.longAgo === 0 ? null : op.longAgo === 1 ? "day ago" : "days ago", "long"));
+    if (since.length) rows.push(h("dl", { key: "since", className: "ck-facts" }, ...since));
+    return h("div", { key: "open", className: "ck-open" }, ...rows);
+  };
+
+  // ── the phase heroes ──────────────────────────────────────────────────────
+  const countdown = (W) => {
+    const c = m.countdown;
+    return [
+      h("div", { key: "top", className: "ck-cd-top" },
+        c.n === 0
+          ? h("p", { className: "ck-hero-t" }, "Race day")
+          : h("div", { className: "ck-cd-n" }, h("span", { className: "ck-huge ck-num" }, c.n), h("span", { className: "ck-cu" }, c.n === 1 ? "day" : "days")),
+        h("div", { className: "ck-cd-r" },
+          h("p", { className: "ck-cd-race" }, c.race),
+          h("p", { className: "ck-cd-date" }, c.date),
+          c.goal ? h("p", { className: "ck-cd-goal" }, "Goal ", h("b", { className: "ck-num" }, c.goal),
+            c.goalPace ? h("span", { className: "ck-num" }, " · " + c.goalPace + " /km") : null) : null)),
+      dayStrip(c.days, c.max, W),
+    ];
+  };
+  const debrief = (W) => {
+    const d = m.debrief;
+    if (d.kind === "result") {
+      return [
+        lbl("Race", d.date),
+        h("p", { key: "rn", className: "ck-db-race" }, d.race),
+        h("div", { key: "top", className: "ck-db-top" },
+          d.time ? h("span", { className: "ck-huge ck-num" }, d.time) : null,
+          d.pb ? h("span", { className: "ck-pb" }, "PB") : null),
+        h("dl", { key: "f", className: "ck-facts" },
+          d.goal ? fact("Goal", d.goal) : null,
+          d.pace ? fact("Pace", d.pace, "/km") : null,
+          d.hr ? fact("Avg HR", d.hr, "bpm") : null),
+        d.splits.length ? h("div", { key: "sp", className: "ck-db-splits" },
+          splitBars(R, d.splits, Math.min(W, 520), desk ? 150 : 110, { planPace: d.planPace, label: "Pace per km against the plan" })) : null,
+      ];
+    }
+    return [
+      lbl(d.title, d.date),
+      h("dl", { key: "f", className: "ck-facts ck-facts--big" }, d.facts.map(([k, v, sub]) => h("div", { key: k, className: "ck-fact" },
+        h("dt", null, k), h("dd", null, h("b", { className: "ck-num" }, v), sub ? h("span", { className: "ck-unit" }, " " + sub) : null)))),
+    ];
+  };
+  const hero = (W) => {
+    if (m.phase === "raceWeek" && m.countdown) return sec("hero", "is-countdown", ...countdown(W));
+    if (m.phase === "raceDone" && m.debrief) return sec("hero", "is-debrief", ...debrief(W));
+    return h("section", { key: "hero", id: "ck-hero", "data-section": "today", className: "ck-sec ck-hero ck-today is-hero" }, ...today(true, W));
+  };
+
+  // ── readiness ─────────────────────────────────────────────────────────────
+  const ready = (W) => {
+    const r = m.ready;
+    if (!r) return null;
+    const sw = desk ? 64 : 56;
+    const metric = (k, v, unit, extra, key) => h("div", { key, className: "ck-m" }, h("dt", null, k),
+      h("dd", null, h("b", { className: "ck-num" + (extra && extra.suspect ? " is-suspect" : "") }, v), unit ? h("span", { className: "ck-unit" }, " " + unit) : null,
+        extra && extra.suspect ? h("span", { className: "ck-tag ck-tag--suspect" }, "suspect") : null),
+      extra && extra.spark ? h("dd", { className: "ck-m-spark" }, extra.spark) : null,
+      extra && extra.sub ? h("dd", { className: "ck-m-sub" + (extra.subClass ? " " + extra.subClass : "") }, extra.sub) : null);
+    return sec("ready", null,
+      lbl("Readiness"),
+      h("div", { className: "ck-rd" },
+        h("div", { className: "ck-rd-score" },
+          h("span", { className: "ck-big ck-num" }, r.score),
+          r.status ? h("span", { className: "ck-rd-st" }, r.status) : null,
+          h("span", { className: "ck-rd-bar", "aria-hidden": "true" }, h("i", { style: { width: Math.max(0, Math.min(100, r.score)) + "%" } }))),
+        h("dl", { className: "ck-rd-ms" },
+          r.hrv != null ? metric("HRV", r.hrv, "ms", { spark: nights(R, r.hrvSeries, sw, 16, { label: "HRV, last nights" }) }, "hrv") : null,
+          r.sleep != null ? metric("Sleep", r.sleep, "h", { suspect: r.suspect, spark: nights(R, r.sleepSeries, sw, 16, { zero: true, suspect: r.suspect, label: "Sleep, last nights" }) }, "sleep") : null,
+          r.rhr != null ? metric("Rest HR", r.rhr, "bpm", null, "rhr") : null,
+          r.load != null ? metric("Load", r.load, null, { sub: r.loadStatus, subClass: r.plannedLow ? "is-planned" : "" }, "load") : null)));
+  };
+
+  // ── last run ──────────────────────────────────────────────────────────────
+  const last = (W) => {
+    const l = m.last;
+    if (!l) return null;
+    const pw = Math.min(W, 380);
+    return sec("last", null,
+      lbl("Last run", l.date + " · " + l.ago),
+      h("div", { className: "ck-lr-nums" },
+        l.km ? h("div", null, h("b", { className: "ck-num" }, l.km), h("span", { className: "ck-unit" }, " km")) : null,
+        l.pace ? h("div", null, h("b", { className: "ck-num" }, l.pace), h("span", { className: "ck-unit" }, " /km")) : null,
+        l.hr ? h("div", null, h("b", { className: "ck-num" }, l.hr), h("span", { className: "ck-unit" }, " bpm")) : null),
+      l.plan ? h("div", { className: "ck-pd" },
+        h("div", { className: "ck-pd-row" }, h("span", { className: "ck-pd-l" }, l.plan.label),
+          h("span", { className: "ck-pd-n ck-num" }, l.plan.done + " of " + l.plan.plan + " " + l.plan.unit)),
+        planBar(R, { plan: l.plan.plan, done: l.plan.done, zone: l.zone, label: l.plan.done + " of " + l.plan.plan + " " + l.plan.unit + " planned" }, pw)) : null,
+      l.splits.length ? h("div", { className: "ck-lr-splits" }, splitBars(R, l.splits, Math.min(W, desk ? 360 : 300), desk ? 64 : 48)) : null);
+  };
+
+  // ── where you stand ───────────────────────────────────────────────────────
+  const stand = (W) => (m.stand ? sec("stand", null, lbl("Where you stand"), paceAxis(R, m.stand.rows, Math.min(W, 520))) : null);
+
+  // ── today, as a row (race week, race done) ───────────────────────────────
+  const todaySmall = (W) => sec("today", null, ...today(false, W));
+
+  // ── the week ──────────────────────────────────────────────────────────────
+  const week = (W) => {
+    const w = m.week;
+    if (!w) return null;
+    return sec("week", null,
+      w.mode === "plan" ? lbl("This week", w.wk) : lbl("Last 7 days"),
+      dayStrip(w.days, w.max, W));
+  };
+
+  // ── coach ─────────────────────────────────────────────────────────────────
+  const coach = () => {
+    const c = m.coach;
+    if (!c) return null;
+    return sec("coach", null,
+      lbl("Coach", c.date),
+      c.note ? h("p", { className: "ck-note" }, c.note) : null,
+      c.hasFull ? more("Full note", o.onNote) : null,
+      c.changes.length ? lbl("Plan changes", null, "h3") : null,
+      c.changes.length ? h("ul", { className: "ck-changes" }, c.changes.map((x, i) => h("li", { key: i },
+        h("span", { className: "ck-ch-d ck-num" }, x.date), h("span", { className: "ck-ch-t" }, x.line)))) : null,
+      c.total > c.changes.length ? more("All plan changes (" + c.total + ")", o.onLog) : null);
+  };
+
+  // ── recent runs: a table, a row opens its splits ──────────────────────────
+  const runs = (W) => {
+    if (!m.runs.length) return null;
+    return sec("runs", null,
+      lbl("Recent runs"),
+      h("div", { className: "ck-rt" },
+        h("div", { className: "ck-rt-head", "aria-hidden": "true" },
+          ["Date", "Run", "km", "Pace", "HR", ""].map((t, i) => h("span", { key: i }, t))),
+        m.runs.map((r) => {
+          const open = o.expandedRun === r.i;
+          const d = r.detail;
+          const aria = r.date + ", " + r.type + (r.km ? ", " + r.km + " km" : "") + (r.pace ? ", " + r.pace + " per km" : "") + (r.hr ? ", heart rate " + r.hr : "");
+          const row = h(d ? "button" : "div", { key: "r", type: d ? "button" : undefined, className: "ck-rt-row" + (open ? " is-open" : ""),
+            "aria-label": aria, "aria-expanded": d ? String(open) : undefined, onClick: d ? () => o.onRun(r.i) : undefined },
+            h("span", { className: "ck-rt-date" }, r.date),
+            h("span", { className: "ck-rt-type" }, h("i", { className: "ck-zdot", style: { background: r.zone ? "var(--z" + r.zone + ")" : "var(--sub)" } }), r.type),
+            h("span", { className: "ck-rt-n" }, r.km),
+            h("span", { className: "ck-rt-n" }, r.pace),
+            h("span", { className: "ck-rt-n" }, r.hr),
+            h("span", { className: "ck-rt-chev", "aria-hidden": "true" }, d ? (open ? "▾" : "▸") : ""));
+          if (!open || !d) return h("div", { key: r.i, className: "ck-rt-item" }, row);
+          const zsum = (d.zoneMin || []).reduce((a, b) => a + b, 0);
+          const bits = [];
+          if (d.hrFrom != null && d.hrTo != null) bits.push("HR " + d.hrFrom + " → " + d.hrTo + (d.drift != null ? " · drift " + (d.drift >= 0 ? "+" : "") + d.drift + " bpm" : ""));
+          if (d.te != null) bits.push("TE " + d.te);
+          if (d.tempC != null) bits.push(d.tempC + " °C");
+          return h("div", { key: r.i, className: "ck-rt-item" }, row,
+            h("div", { className: "ck-rt-drill" },
+              d.splits.length ? splitBars(R, d.splits, Math.min(W - 8, 420), 56, { label: "Pace per km" }) : null,
+              zsum > 0 ? h("div", { className: "ck-zbar", role: "img", "aria-label": "Time in zones: " + d.zoneMin.map((v, i) => "Z" + (i + 1) + " " + v + " min").join(", ") },
+                d.zoneMin.map((v, i) => (v > 0 ? h("i", { key: i, style: { flexGrow: v, background: "var(--z" + (i + 1) + ")" } }) : null))) : null,
+              bits.length ? h("p", { className: "ck-rt-bits ck-num" }, bits.join(" · ")) : null));
+        })));
+  };
+
+  const BUILD = { hero, today: todaySmall, ready, last, stand, week, coach, runs };
+  const order = LAYOUT[m.phase] || LAYOUT.open;
+  const main = (kids) => h("main", { className: "ck ck--" + mode, id: "cockpit", "data-phase": m.phase }, strip(), ...kids);
+  if (!desk) return main(order.phone.map((k) => BUILD[k](cols[0])).filter(Boolean));
+  return main([h("div", { key: "grid", className: "ck-grid" },
+    order.desk.map((col, i) => h("div", { key: i, className: "ck-col ck-col--" + "abc"[i] },
+      col.map((k) => BUILD[k](cols[i])).filter(Boolean))))]);
+}

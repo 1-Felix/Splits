@@ -75,6 +75,7 @@ assert.equal(planZone({ kind: "run", zone: "Z2" }), 2);
 assert.equal(planZone({ kind: "run", zone: "Z3–Z4" }), 4, "the hardest part counts");
 assert.equal(planZone({ kind: "run", zone: "Race" }), 5);
 assert.equal(planZone({ kind: "run", title: "RACE — Filderstadt", load: "Hard" }), 5);
+assert.equal(planZone({ kind: "run", title: "Race-Pace Tune-up", zone: "Z3" }), 3, "race pace is not the race");
 assert.equal(planZone({ kind: "run", load: "Hard" }), 4);
 assert.equal(planZone({ kind: "run" }), 2);
 assert.equal(planZone({ kind: "strength", load: "Hard" }), null, "only runs carry a zone");

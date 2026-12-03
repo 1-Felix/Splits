@@ -110,7 +110,7 @@ const LOAD_ZONE = { easy: 2, moderate: 3, hard: 4 };
 export function planZone(day) {
   if (!day || day.kind !== "run") return null;
   const z = String(day.zone || "");
-  if (/race/i.test(z) || /^race\b/i.test(day.title || "")) return 5;
+  if (/race/i.test(z) || /^race(\s|$)/i.test(day.title || "")) return 5;   // not "Race-Pace Tune-up"
   const digits = z.match(/[1-5]/g);
   if (digits) return Math.max(...digits.map(Number));
   return LOAD_ZONE[String(day.load || "").toLowerCase()] || 2;

@@ -18,7 +18,7 @@
 - [x] 4.1 Cockpit reads the season result; no direct `D.race` reads remain.
 - [x] 4.2 First screen: season line, today, last run, readiness.
 - [x] 4.3 Open hero (free day, this week vs your usual week, days since hard and long); Where you stand in every phase; race-done debrief.
-- [x] 4.4 Week strip, coach note + one-line plan changes, compact block bar, fitness numbers, recent runs; ≤3 phone screens.
+- [x] 4.4 The week (one named row a day in a plan week), coach note + one-line plan changes, compact block bar, fitness numbers, recent runs; ≤3 phone screens.
 - [x] 4.5 Rewrite the tests that pinned the old composition; delta spec live-dashboard.
 
 ## 5. Progress hosts the moved sections

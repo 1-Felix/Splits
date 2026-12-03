@@ -193,6 +193,8 @@ export function cockpitModel(D, today) {
       race: !!(race && iso === race.date && (season.phase === "building" || season.phase === "raceWeek" || season.phase === "raceDone")),
       doneOther: !!(planned && !isRun && planned.kind !== "rest" && past && c && c.status === "done"),
       word: done > 0 ? fmtKm(done) : plan > 0 ? fmtKm(plan) : planned ? dayWord(planned) : "",
+      title: planned ? planned.title || KIND_WORD[planned.kind] || "Planned" : done > 0 ? "Run" : "",
+      size: done > 0 ? fmtKm(done) + " km" : planned ? durationOf(planned) : null,
       day: planned || null };
   };
   const planWeek = season.week ? block[season.week.index] : null;

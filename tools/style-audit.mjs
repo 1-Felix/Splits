@@ -57,7 +57,7 @@ const TRACK = {
   "#cockpit":   ["display", "gap"],
   "#ck-strip":  ["display", "grid-template-columns", "gap", "border-radius", "padding"],
   ".ck-grid":   ["display", "grid-template-columns", "gap"],
-  ".ck-days":   ["display", "grid-template-columns", "gap"],
+  ".ck-ag-row": ["display", "grid-template-columns", "gap"],
   "#ck-hero":   ["display"],
 };
 
@@ -77,7 +77,7 @@ const heightFor = (w) => (w <= 700 ? 844 : 1600);
 const LAYOUT = {
   "#ck-strip":   { 1920: 3, 1600: 3, 1200: 3, 768: 3, 390: 0, 360: 0 },
   ".ck-grid":    { 1920: 3, 1600: 3, 1200: 3, 768: 2, 390: 0, 360: 0 },
-  ".ck-days":    { 1920: 7, 1600: 7, 1200: 7, 768: 7, 390: 7, 360: 7 },
+  ".ck-ag-row":  { 1920: 4, 1600: 4, 1200: 4, 768: 4, 390: 4, 360: 4 },
 };
 
 // /progress (progress-views 8.1): the relocated chart grid reflows like the
@@ -290,9 +290,12 @@ try {
         check(matchCount(n, byW[width]), `${width} ${sel} tracks=${n} expected=${JSON.stringify(byW[width])}`);
       }
       // every day of the week is a whole touch target, at every width
-      const dayW = await ckPage.evaluate(() => Math.min(...[...document.querySelectorAll(".ck-days .ck-day")]
-        .map((d) => d.getBoundingClientRect().width)));
-      check(dayW >= 44, `${width} cockpit week days are at least 44px wide (${Math.round(dayW)}px)`);
+      const day = await ckPage.evaluate(() => {
+        const r = [...document.querySelectorAll("#ck-week .ck-day")].map((d) => d.getBoundingClientRect());
+        return { n: r.length, w: Math.min(...r.map((b) => b.width)), h: Math.min(...r.map((b) => b.height)) };
+      });
+      check(day.n === 7 && day.w >= 44 && day.h >= 44,
+        `${width} cockpit week: 7 days, each at least 44px (${day.n} days, ${Math.round(day.w)}×${Math.round(day.h)}px)`);
       if (width <= 390) {
         // one reading order, and its first screen answers where you are,
         // today, readiness and the last run

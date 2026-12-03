@@ -47,7 +47,7 @@ In every phase, inside 390x844 minus the header and tab bar:
 3. last run: distance, pace, HR, and its verdict against the plan when one existed,
 4. readiness: score, HRV, resting HR, sleep, load on one row.
 
-The rest of the cockpit (week strip, coach note, plan changes, fitness numbers, recent runs)
+The rest of the cockpit (the week, one named row a day; coach note, plan changes, fitness numbers, recent runs)
 fits in two more screens: three phone screens in total.
 
 ## D4. What leaves the cockpit

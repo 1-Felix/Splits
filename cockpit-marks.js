@@ -129,6 +129,32 @@ export function dayBar(R, day, maxKm, H, flagRoom) {
     "aria-hidden": "true", style: { display: "block", overflow: "visible" } }, ...kids);
 }
 
+// ── one day's bar lying down (the planned week's rows) ──────────────────────
+// The same marks as dayBar on a shared scale: outline the plan, fill what was
+// run, dash a miss; a day with no km is a short tick, ink once done.
+export function dayHBar(R, day, maxKm, W) {
+  const H = 10, wOf = (km) => Math.max(5, (km / maxKm) * W);
+  const kids = [];
+  if (day.plan > 0) {
+    kids.push(R.createElement("rect", { key: "p", x: 1, y: 1, width: r1(wOf(day.plan) - 2), height: H - 2, fill: "none",
+      stroke: day.missed ? "var(--ck-faint)" : Z(day.zone), strokeWidth: 2, strokeDasharray: day.missed ? "3 3" : undefined }));
+  }
+  if (day.done > 0) {
+    kids.push(R.createElement("rect", { key: "d", x: 0, y: 0, width: r1(wOf(day.done)), height: H, fill: day.zone ? Z(day.zone) : "var(--sub)" }));
+  }
+  if (!day.plan && !day.done && day.day) {
+    kids.push(R.createElement("line", { key: "t", x1: 0, y1: H / 2, x2: 10, y2: H / 2,
+      stroke: day.doneOther ? "var(--ink)" : "var(--ck-faint)", strokeWidth: 2 }));
+  }
+  if (day.race) {
+    const x = r1(Math.min(W - 9, wOf(day.plan || day.done || 0) + 4));
+    kids.push(R.createElement("line", { key: "fl", x1: x, y1: H, x2: x, y2: -4, stroke: "var(--ink)", strokeWidth: 1.2 }));
+    kids.push(R.createElement("path", { key: "fg", d: `M${x} -4 l8 3.5 l-8 3.5 Z`, fill: "var(--ink)" }));
+  }
+  return R.createElement("svg", { className: "ck-dayhbar", viewBox: `0 0 ${W} ${H}`, width: W, height: H,
+    "aria-hidden": "true", style: { display: "block", overflow: "visible" } }, ...kids);
+}
+
 // ── intensity scale with the ready-for bracket ───────────────────────────────
 // Z1..Z5 on the one ramp; the accent bracket spans what today's readiness
 // supports; a triangle marks the planned session's zone.

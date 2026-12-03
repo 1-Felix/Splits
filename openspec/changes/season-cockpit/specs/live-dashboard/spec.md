@@ -68,7 +68,11 @@ The cockpit SHALL place, for 5K, 10K, half and marathon on one pace axis, the be
 - **THEN** the 5K row shows no best from that activity
 
 ### Requirement: The week is drawn in the plan grammar
-The cockpit SHALL show seven days: the current plan week when it carries days, otherwise the last seven days. Each day SHALL draw its plan as an outline in its intensity zone and its done kilometres as a fill; a missed day SHALL be a dashed outline in the faint colour and never red; today SHALL be marked in the accent. A day with a plan SHALL be a button of at least 44 px that opens the day in the sheet. In race week the week is the hero's and is not repeated.
+The cockpit SHALL show seven days: the current plan week when it carries days, otherwise the last seven days. Each day SHALL draw its plan as an outline in its intensity zone and its done kilometres as a fill; a missed day SHALL be a dashed outline in the faint colour and never red; today SHALL be marked in the accent. A plan week SHALL list its days as rows, each naming its session and its size (the kilometres run, else the kilometres or minutes planned). A day with a plan SHALL be a button of at least 44 px that opens the day in the sheet. In race week the week is the hero's and is not repeated.
+
+#### Scenario: The week names its sessions
+- **WHEN** the current plan week carries days
+- **THEN** each day is a row with its session's title and size, and its plan and done kilometres drawn as a bar on the week's shared scale
 
 #### Scenario: A missed run is not an alarm
 - **WHEN** a planned run day has passed with no kilometres

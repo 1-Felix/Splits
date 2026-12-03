@@ -6,7 +6,7 @@
 // sections in columns (LAYOUT). Every mark comes from cockpit-marks.js, so
 // the grammar (outline = plan, fill = done, accent = now) holds everywhere.
 
-import { ribbon, dayBar, zScale, splitBars, planBar, nights, usualBar, paceAxis } from "./cockpit-marks.js";
+import { ribbon, dayBar, dayHBar, zScale, splitBars, planBar, nights, usualBar, paceAxis } from "./cockpit-marks.js";
 
 // Which section sits where. `phone` is the one reading order; `desk` is three
 // columns (two on a tablet, the third spanning both). Absent sections drop out.
@@ -60,6 +60,24 @@ export function renderCockpit(R, m, o) {
       desk ? count : null);
   };
 
+  const dayAria = (d) => d.dow + " " + d.dnum + (d.day ? ", " + (d.day.title || "") : "") + (d.plan ? ", " + d.plan + " km planned" : "")
+    + (d.done ? ", " + d.done + " km run" : "") + (d.missed ? ", missed" : "") + (d.today ? ", today" : "");
+
+  // ── a planned week: one row a day, named, a plan day opens its sheet ──────
+  const agenda = (days, max) => h("ol", { className: "ck-agenda" }, days.map((d) => {
+    const cls = "ck-day ck-ag-row" + (d.today ? " is-today" : "") + (d.missed ? " is-missed" : "");
+    const kids = [
+      h("span", { key: "d", className: "ck-ag-d" }, h("span", { className: "ck-ag-dow" }, d.dow), " ", h("span", { className: "ck-ag-num ck-num" }, d.dnum)),
+      h("span", { key: "b", className: "ck-ag-bar" }, dayHBar(R, d, max, 48)),
+      h("span", { key: "t", className: "ck-ag-t" }, d.title),
+      h("span", { key: "s", className: "ck-ag-s ck-num" }, d.size || ""),
+    ];
+    const common = { className: cls, "aria-label": dayAria(d), "aria-current": d.today ? "date" : undefined };
+    return h("li", { key: d.date }, d.day
+      ? h("button", { ...common, type: "button", onClick: () => o.onDay(d.day) }, ...kids)
+      : h("div", common, ...kids));
+  }));
+
   // ── a week of days: one column each, a plan day opens its sheet ───────────
   // `compact` (the race week in the hero): weekday names only, shorter bars
   const dayStrip = (days, max, W, compact) => {
@@ -71,8 +89,7 @@ export function renderCockpit(R, m, o) {
         h("span", { key: "b", className: "ck-d-bar" }, dayBar(R, d, max, H, room)),
         h("span", { key: "l", className: "ck-d-word" + (d.missed ? " is-missed" : "") }, d.word || " "),
       ];
-      const aria = d.dow + " " + d.dnum + (d.day ? ", " + (d.day.title || "") : "") + (d.plan ? ", " + d.plan + " km planned" : "")
-        + (d.done ? ", " + d.done + " km run" : "") + (d.missed ? ", missed" : "") + (d.today ? ", today" : "");
+      const aria = dayAria(d);
       return d.day
         ? h("button", { key: d.date, type: "button", className: "ck-day is-plan" + (d.today ? " is-today" : ""), "aria-label": aria,
             "aria-current": d.today ? "date" : undefined, onClick: () => o.onDay(d.day) }, ...kids)
@@ -223,7 +240,7 @@ export function renderCockpit(R, m, o) {
     if (!w) return null;
     return sec("week", null,
       w.mode === "plan" ? lbl("This week", w.wk) : lbl("Last 7 days"),
-      dayStrip(w.days, w.max, W));
+      w.days.some((d) => d.day) ? agenda(w.days, w.max) : dayStrip(w.days, w.max, W));
   };
 
   // ── coach ─────────────────────────────────────────────────────────────────

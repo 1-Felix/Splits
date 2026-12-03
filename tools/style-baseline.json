@@ -15,10 +15,10 @@
     "grid-template-columns": "390px 325px 325px",
     "gap": "40px"
   },
-  ".ck-days": {
+  ".ck-ag-row": {
     "display": "grid",
-    "grid-template-columns": "44.7031px 44.7188px 44.7188px 44.7031px 44.7188px 44.7188px 44.7188px",
-    "gap": "2px"
+    "grid-template-columns": "50px 48px 142.047px 38.9531px",
+    "gap": "10px"
   },
   "#ck-hero": {
     "display": "block"

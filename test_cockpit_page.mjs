@@ -241,6 +241,7 @@ try {
     assert.strictEqual(await page.getAttribute("#ck-hero", "data-section"), "today");
     assert.strictEqual(await page.locator("#ck-hero svg.ck-zscale").count(), 1, label + ": the ready-for scale");
     assert.strictEqual(await page.locator("#ck-week .ck-day").count(), 7, label + ": a week of seven days");
+    assert.match(await page.innerText("#ck-week"), /5K Time Trial/, label + ": the week names its sessions");
     const stand = await page.textContent("#ck-stand svg");
     assert.match(stand, /goal 1:59:59/, label + ": the goal on its distance");
     assert.match(stand, /est\./, label + ": the marathon is an estimate");

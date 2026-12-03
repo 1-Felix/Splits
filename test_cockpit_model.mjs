@@ -117,6 +117,9 @@ function clean(model, label) {
   assert.ok(tue.missed, "a missed plan day is marked missed (drawn dashed, never red)");
   assert.equal(wed.done, 11.4, "a planned and an extra run on one day: both count");
   assert.ok(wed.today);
+  assert.equal(wed.title, "5K Time Trial", "a planned day is named by its session");
+  assert.equal(wed.size, "11.4 km", "a day run states what was run");
+  assert.equal(tue.size, tue.plan + " km", "a missed day states what was planned");
   assert.equal(m.last.plan.label, "5K Time Trial", "the planned entry judges the day, not the extra run");
   assert.deepEqual(m.stand.rows.map((r) => [r.dist, r.goal]), [["5K", null], ["10K", null], ["Half", 7199], ["Marathon", null]],
     "the goal sits on its own distance only");

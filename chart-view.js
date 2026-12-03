@@ -78,15 +78,12 @@ export function renderChart(spec, React) {
     }, t.label));
   });
   if (spec.y.label) {
-    // INSIDE the reserved headroom, not above it. `top: py(plot.y) - 9px` with
-    // translateY(-100%) put the label its own height ABOVE that band, which on
-    // a stack landed it on top of the track caption of the track above — the
-    // "bpm" over "HEART RATE" collision, visible at every width, not only on a
-    // phone. buildSpec reserves 10 frame units of headroom for exactly this,
-    // so sit in them.
+    // Inside the headroom buildSpec reserves (18 frame units), anchored by its
+    // bottom edge 7 CSS px above the plot top: the top tick label is centred on
+    // the plot top and reaches 5.5 px above it, so the unit never sits on it.
     html.push(h("span", {
       key: "ydir", className: "chart-ytick",
-      style: { position: "absolute", left: 0, width: "calc(" + px(plot.x) + " - 5px)", top: py(plot.y - 10), textAlign: "right", opacity: 0.85 },
+      style: { position: "absolute", left: 0, width: "calc(" + px(plot.x) + " - 5px)", top: py(plot.y), transform: "translateY(calc(-100% - 7px))", textAlign: "right", opacity: 0.85 },
     }, spec.y.label));
   }
 

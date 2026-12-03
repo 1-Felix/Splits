@@ -354,7 +354,7 @@ export function buildSpec(desc) {
   // annotation lanes and the y unit/direction label live above the plot —
   // reserve headroom so neither collides with the top tick
   const laneCap = anns0.length ? Math.min(3, anns0.length) : 0;
-  const yLabelPad = !spark && ((desc.y && desc.y.label) || ((desc.y && desc.y.policy) || {}).dirLabel) ? 10 : 0;
+  const yLabelPad = !spark && ((desc.y && desc.y.label) || ((desc.y && desc.y.policy) || {}).dirLabel) ? 18 : 0;
   // The y gutter is a CONSTANT CSS-PIXEL column, not a share of the drawing
   // frame: it was 44 of 600 units, which renders as 78 CSS px at 1440 and
   // 22.5 CSS px at 360 — against a tick label that is 11px tall and reads

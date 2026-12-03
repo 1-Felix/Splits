@@ -450,7 +450,7 @@ class Component extends DCLogic {
     }
 
     if (!lens) {
-      noCourse = [{ body: 'This race has no course attached. Import the official route into Garmin Connect, then set race.courseId in the plan — the next sync fetches the track and this page fills in.' }];
+      noCourse = [{ body: 'The route, profile and pacing show here once the race course is added to the plan.' }];
       return { rootStyle, themes, nav, noCourse, head, profile, trace, plan, overlay, prep, liveText };
     }
 

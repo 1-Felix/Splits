@@ -44,12 +44,16 @@ export const SUSPECT_SLEEP_H = 3;
 export const isSuspectSleep = (hours) => typeof hours === "number" && Number.isFinite(hours) && hours < SUSPECT_SLEEP_H;
 
 // ── usual-week band ───────────────────────────────────────────────────────────
-// The interquartile band of the athlete's complete weeks (the cockpit passes
-// the 26 before this one). Fewer than four weeks is not a usual yet.
+// The interquartile band of the athlete's complete weeks, oldest first (the
+// cockpit passes the 26 before this one). It counts from the first week with a
+// run: the empty weeks before it are an account that did not exist yet, not
+// rest. A zero week after it is a real week. Fewer than four is not a usual yet.
 export const USUAL_WEEKS = 26;
 export const USUAL_MIN_WEEKS = 4;
 export function usualWeek(weeklyKm) {
-  const s = finite(weeklyKm).sort((a, b) => a - b);
+  const all = finite(weeklyKm);
+  const first = all.findIndex((v) => v > 0);
+  const s = (first < 0 ? [] : all.slice(first)).sort((a, b) => a - b);
   if (s.length < USUAL_MIN_WEEKS) return null;
   return { lo: quantile(s, 0.25), mid: quantile(s, 0.5), hi: quantile(s, 0.75), weeks: s.length };
 }

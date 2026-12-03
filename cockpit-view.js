@@ -49,7 +49,7 @@ export function renderCockpit(R, m, o) {
     const s = m.strip;
     const rbW = desk ? o.cw - 48 - 250 - 32 - (s.count ? 200 + 32 : 0) : o.cw - 32;
     const count = s.count ? h("div", { className: "ck-count" },
-      h("div", { className: "ck-cn-row" }, h("span", { className: "ck-cn ck-num" }, s.count.n), h("span", { className: "ck-cu" }, s.count.unit)),
+      h("div", { className: "ck-cn-row" }, h("span", { className: "ck-cn ck-num" }, s.count.n), " ", h("span", { className: "ck-cu" }, s.count.unit)),
       h("div", { className: "ck-cl" }, s.count.label)) : null;
     const left = h("div", { className: "ck-st-l" },
       h("h2", { className: "ck-state" }, s.word),
@@ -61,21 +61,22 @@ export function renderCockpit(R, m, o) {
   };
 
   // ── a week of days: one column each, a plan day opens its sheet ───────────
-  const dayStrip = (days, max, W) => {
-    const H = desk ? 96 : 72, room = days.some((d) => d.race);
-    return h("div", { className: "ck-days", role: "list" }, days.map((d) => {
+  // `compact` (the race week in the hero): weekday names only, shorter bars
+  const dayStrip = (days, max, W, compact) => {
+    const H = desk ? 96 : compact ? 52 : 72, room = days.some((d) => d.race);
+    return h("div", { className: "ck-days" + (compact ? " is-compact" : "") }, days.map((d) => {
       const kids = [
-        h("span", { key: "w", className: "ck-d-dow" }, d.dow),
-        h("span", { key: "n", className: "ck-d-num ck-num" + (d.today ? " is-today" : "") }, d.dnum),
+        h("span", { key: "w", className: "ck-d-dow" + (compact && d.today ? " is-today" : "") }, d.dow),
+        compact ? null : h("span", { key: "n", className: "ck-d-num ck-num" + (d.today ? " is-today" : "") }, d.dnum),
         h("span", { key: "b", className: "ck-d-bar" }, dayBar(R, d, max, H, room)),
         h("span", { key: "l", className: "ck-d-word" + (d.missed ? " is-missed" : "") }, d.word || " "),
       ];
       const aria = d.dow + " " + d.dnum + (d.day ? ", " + (d.day.title || "") : "") + (d.plan ? ", " + d.plan + " km planned" : "")
         + (d.done ? ", " + d.done + " km run" : "") + (d.missed ? ", missed" : "") + (d.today ? ", today" : "");
       return d.day
-        ? h("button", { key: d.date, type: "button", role: "listitem", className: "ck-day is-plan" + (d.today ? " is-today" : ""), "aria-label": aria,
+        ? h("button", { key: d.date, type: "button", className: "ck-day is-plan" + (d.today ? " is-today" : ""), "aria-label": aria,
             "aria-current": d.today ? "date" : undefined, onClick: () => o.onDay(d.day) }, ...kids)
-        : h("div", { key: d.date, role: "listitem", className: "ck-day" + (d.today ? " is-today" : ""), "aria-label": aria,
+        : h("div", { key: d.date, className: "ck-day" + (d.today ? " is-today" : ""), "aria-label": aria,
             "aria-current": d.today ? "date" : undefined }, ...kids);
     }));
   };
@@ -83,17 +84,27 @@ export function renderCockpit(R, m, o) {
   // ── today ─────────────────────────────────────────────────────────────────
   const today = (big, W) => {
     const t = m.today;
+    if (!big) {
+      // a row: the label, the session (it opens the sheet) and its size on one line
+      const dur = [t.dur, t.target].filter(Boolean).join(" · ");
+      const kids = [h("div", { key: "lr", className: "ck-t-row" }, lbl("Today"),
+        t.day ? h("button", { type: "button", className: "ck-t-title ck-t-btn", onClick: () => o.onDay(t.day) }, t.title)
+          : h("p", { className: "ck-t-title" }, t.title),
+        dur ? h("span", { className: "ck-t-dur ck-num" }, dur) : null)];
+      if (t.ceiling != null || t.zone != null) kids.push(h("div", { key: "zs", className: "ck-zs" }, zScale(R, { ceiling: t.ceiling, planned: t.zone }, Math.min(W, 380))));
+      return kids;
+    }
     // the session's detail sits on the label row, so it costs the first screen
     // no height of its own
     const kids = [h("div", { key: "lr", className: "ck-lbl-row" }, lbl("Today"),
       t.day ? h("button", { type: "button", className: "ck-link", onClick: () => o.onDay(t.day) }, "Session details") : null)];
     kids.push(h("div", { key: "th", className: "ck-t-head" },
-      h("p", { className: big ? "ck-hero-t" + (t.title.length > 12 ? " is-long" : "") : "ck-t-title" }, t.title),
+      h("p", { className: "ck-hero-t" + (t.title.length > 12 ? " is-long" : "") }, t.title),
       t.dur ? h("span", { className: "ck-t-dur ck-num" }, t.dur) : null));
     if (t.target) kids.push(h("p", { key: "tg", className: "ck-t-target ck-num" }, t.target));
     if (t.steps.length) kids.push(h("ul", { key: "st", className: "ck-steps" }, t.steps.map((s, i) => h("li", { key: i }, s))));
     if (t.ceiling != null || t.zone != null) kids.push(h("div", { key: "zs", className: "ck-zs" }, zScale(R, { ceiling: t.ceiling, planned: t.zone }, Math.min(W, 380))));
-    if (big && m.open) kids.push(openFacts(W));
+    if (m.open) kids.push(openFacts(W));
     return kids;
   };
   const openFacts = (W) => {
@@ -108,7 +119,8 @@ export function renderCockpit(R, m, o) {
         op.longAgo != null ? ago(op.longAgo, "Last long run", "long") : null),
       op.usual ? h("div", { className: "ck-usual" },
         usualBar(R, { ...op.usual, week: op.week }, Math.min(W, 380)),
-        h("span", { className: "ck-usual-v" }, "your usual week " + Math.round(op.usual.lo) + "–" + Math.round(op.usual.hi) + " km")) : null);
+        h("span", { className: "ck-usual-v" }, "your usual week " + (Math.round(op.usual.lo) === Math.round(op.usual.hi) ? "about " + Math.round(op.usual.lo)
+          : Math.round(op.usual.lo) + "–" + Math.round(op.usual.hi)) + " km")) : null);
   };
 
   // ── the phase heroes ──────────────────────────────────────────────────────
@@ -118,30 +130,31 @@ export function renderCockpit(R, m, o) {
       h("div", { key: "top", className: "ck-cd-top" },
         c.n === 0
           ? h("p", { className: "ck-hero-t" }, "Race day")
-          : h("div", { className: "ck-cd-n" }, h("span", { className: "ck-huge ck-num" }, c.n), h("span", { className: "ck-cu" }, c.n === 1 ? "day" : "days")),
+          : h("div", { className: "ck-cd-n" }, h("span", { className: "ck-huge ck-num" }, c.n), " ", h("span", { className: "ck-cu" }, c.n === 1 ? "day" : "days")),
         h("div", { className: "ck-cd-r" },
           h("p", { className: "ck-cd-race" }, c.race),
           h("p", { className: "ck-cd-date" }, c.date),
           c.goal ? h("p", { className: "ck-cd-goal" }, "Goal ", h("b", { className: "ck-num" }, c.goal),
             c.goalPace ? h("span", { className: "ck-num" }, " · " + c.goalPace + " /km") : null) : null)),
-      dayStrip(c.days, c.max, W),
+      dayStrip(c.days, c.max, W, true),
     ];
   };
+  const side = (k, v, unit) => h("div", { key: k, className: "ck-db-f" }, h("dt", null, k),
+    h("dd", null, h("b", { className: "ck-num" }, v), unit ? h("span", { className: "ck-unit" }, " " + unit) : null));
   const debrief = (W) => {
     const d = m.debrief;
     if (d.kind === "result") {
       return [
         lbl("Race", d.date),
-        h("p", { key: "rn", className: "ck-db-race" }, d.race),
+        h("p", { key: "rn", className: "ck-db-race" }, d.race, d.pb ? h("span", { className: "ck-pb" }, "PB") : null),
         h("div", { key: "top", className: "ck-db-top" },
           d.time ? h("span", { className: "ck-huge ck-num" }, d.time) : null,
-          d.pb ? h("span", { className: "ck-pb" }, "PB") : null),
-        h("dl", { key: "f", className: "ck-facts" },
-          d.goal ? fact("Goal", d.goal) : null,
-          d.pace ? fact("Pace", d.pace, "/km") : null,
-          d.hr ? fact("Avg HR", d.hr, "bpm") : null),
+          h("dl", { className: "ck-db-side" },
+            d.goal ? side("Goal", d.goal) : null,
+            d.pace ? side("Pace", d.pace, "/km") : null,
+            d.hr ? side("Avg HR", d.hr, "bpm") : null)),
         d.splits.length ? h("div", { key: "sp", className: "ck-db-splits" },
-          splitBars(R, d.splits, Math.min(W, 520), desk ? 150 : 110, { planPace: d.planPace, label: "Pace per km against the plan" })) : null,
+          splitBars(R, d.splits, Math.min(W, 520), desk ? 150 : 64, { planPace: d.planPace, label: "Pace per km against the plan" })) : null,
       ];
     }
     return [

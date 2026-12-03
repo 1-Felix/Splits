@@ -27,8 +27,9 @@ assert.equal(isSuspectSleep(NaN), false);
 // ── usual-week band: interquartile of the complete weeks ────────────────────
 const u = usualWeek([10, 20, 30, 40, 50]);
 assert.deepEqual(u, { lo: 20, mid: 30, hi: 40, weeks: 5 });
-assert.deepEqual(usualWeek([0, 0, 0, 30, 30, null, null]), { lo: 0, mid: 0, hi: 30, weeks: 5 },
-  "zero weeks are real weeks; weeks the series never reached are not");
+assert.equal(usualWeek([0, 0, 0, 0, 0, 0]), null, "a year of empty weeks is an account with no runs yet");
+assert.deepEqual(usualWeek([0, 0, 30, 0, 30, 20, null]), { lo: 15, mid: 25, hi: 30, weeks: 4 },
+  "the weeks before the first run do not count; a zero week after it does");
 assert.equal(usualWeek([12, 14, 15]), null, "three weeks is not a usual yet");
 assert.equal(usualWeek(null), null);
 

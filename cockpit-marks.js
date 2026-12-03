@@ -166,22 +166,23 @@ export function splitBars(R, splits, W, H, opts = {}) {
   const yOf = (p) => top + ((Math.min(p, slow) - fast) / (slow - fast)) * (H - top - 4);
   const kids = [];
   const labelAll = n <= 8;
-  const iFast = sp.reduce((b, s, i) => (s.pace < sp[b].pace ? i : b), 0);
-  const iSlow = sp.reduce((b, s, i) => (s.pace > sp[b].pace ? i : b), 0);
   sp.forEach((s, i) => {
     const x = i * (bw + gap), y = yOf(s.pace);
     kids.push(R.createElement("rect", { key: "s" + i, x: r1(x), y: r1(y), width: r1(bw), height: r1(H - y), fill: Z(s.zone) }));
-    if (labelAll || i === iFast || i === iSlow) {
-      kids.push(text(R, x + bw / 2, y - 4, fmtPace(s.pace), "ck-sp-l", labelAll ? "middle" : (i < n / 2 ? "start" : "end")));
-    }
+    if (labelAll) kids.push(text(R, x + bw / 2, y - 4, fmtPace(s.pace), "ck-sp-l", "middle"));
   });
+  if (!labelAll) {
+    const fast = Math.min(...sp.map((s) => s.pace)), slow = Math.max(...sp.map((s) => s.pace));
+    kids.push(text(R, 0, H + 13, "fastest " + fmtPace(fast), "ck-sp-l", "start"));
+    kids.push(text(R, W, H + 13, "slowest " + fmtPace(slow), "ck-sp-l", "end"));
+  }
   if (opts.planPace) {
     const py = yOf(opts.planPace);
     kids.push(R.createElement("line", { key: "pl0", x1: 0, y1: r1(py), x2: r1(W), y2: r1(py), stroke: "var(--bg)", strokeWidth: 4 }));
     kids.push(R.createElement("line", { key: "pl1", x1: 0, y1: r1(py), x2: r1(W), y2: r1(py), stroke: "var(--ink)", strokeWidth: 2, strokeDasharray: "6 3" }));
     kids.push(text(R, W, py - 6, "plan " + fmtPace(opts.planPace), "ck-sp-plan", "end"));
   }
-  return svg(R, W, H, "ck-splits", opts.label || "Pace per km", kids);
+  return svg(R, W, labelAll ? H : H + 16, "ck-splits", opts.label || "Pace per km", kids);
 }
 
 // ── plan against done ────────────────────────────────────────────────────────

@@ -192,6 +192,7 @@ function clean(model, label) {
   assert.equal(m.today.title, "Free day");
   assert.ok(m.open && m.open.usual && m.open.usual.lo <= m.open.usual.hi, "your usual week, from the complete weeks");
   assert.equal(m.week.mode, "rolling");
+  assert.equal(m.open.longAgo, 34, "days past the last sync are no data, not rest: the 16 km on the sync day still counts");
   assert.equal(m.countdown, null);
   assert.equal(m.debrief, null);
 }

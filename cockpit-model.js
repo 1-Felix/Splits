@@ -167,8 +167,7 @@ export function cockpitModel(D, today) {
     let longAgo = null;
     for (let i = 0; i <= 364; i++) {
       const v = kmOn(addDays(today, -i));
-      if (v == null) break;
-      if (v >= longKm) { longAgo = i; break; }
+      if (v != null && v >= longKm) { longAgo = i; break; }     // a day past the last sync is no data, not a rest day
     }
     open = { week: r1(week), usual: usual && { lo: r1(usual.lo), hi: r1(usual.hi), mid: r1(usual.mid) },
       hardAgo: hard ? daysBetween(hard.date, today) : null, longAgo, longKm: r1(longKm) };

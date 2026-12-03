@@ -347,7 +347,7 @@ function demoSpec(overrides = {}) {
   assert.strictEqual(band.props.width, specBand.width);
   assert.strictEqual(band.props.y, spec.plot.y, "band spans the full plot height, not a data y");
   assert.strictEqual(band.props.height, spec.plot.h);
-  assert.strictEqual(band.props.fill, "var(--accentFade)", "styled via the existing CSS custom property, no new colour");
+  assert.strictEqual(band.props.fill, "var(--panel2)", "a theme token, and not the accent (which means now and you)");
   assert.strictEqual(band.props["aria-hidden"], "true", "decorative — the crosshair/hover card announces the rep, not the band");
 }
 

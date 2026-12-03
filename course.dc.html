@@ -17,7 +17,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./vendor/icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="./vendor/icons/apple-touch-180.png">
-<meta name="theme-color" content="#0E0F12">
+<meta name="theme-color" content="#F5F6F2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
@@ -27,14 +27,21 @@
 <link rel="stylesheet" href="./dashboard.css">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--bg,#0E0F12)}
+  body{background:var(--bg,#F5F6F2)}
   ::-webkit-scrollbar{height:9px;width:9px}
   ::-webkit-scrollbar-thumb{background:var(--line);border-radius:var(--r-md)}
   .crs-tbl{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
-  .crs-tbl th{text-align:right;font-size:var(--fs-2xs);letter-spacing:.14em;color:var(--sub);font-weight:700;padding:var(--sp-2);border-bottom:1px solid var(--line)}
+  .crs-tbl th{text-align:right;font-size:var(--fs-xs);color:var(--sub);font-weight:600;padding:var(--sp-2);border-bottom:1px solid var(--line)}
   .crs-tbl th:first-child{text-align:left}
-  .crs-tbl td{text-align:right;padding:var(--sp-2);border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+  .crs-tbl td{text-align:right;padding:var(--sp-2);border-bottom:1px solid var(--line);font-family:var(--font-table);font-variant-numeric:tabular-nums}
   .crs-tbl td:first-child{text-align:left;font-weight:700}
+  /* a decisive kilometre is tinted with its step of the intensity ramp:
+     a climb is hard (z4), a descent is easy on the lungs (z2) */
+  .crs-row--climb{background:color-mix(in srgb, var(--z4) 14%, transparent)}
+  .crs-row--descent{background:color-mix(in srgb, var(--z2) 14%, transparent)}
+  .crs-seg--climb{border:1.5px solid var(--z4);color:var(--ink)}
+  .crs-seg--descent{border:1.5px solid var(--z2);color:var(--ink)}
+  .crs-stat-v{font-size:var(--fs-lg)}
   /* the pace table scrolls through .scroller now (dashboard.css) */
 </style>
 </helmet>
@@ -46,14 +53,8 @@
   <!-- ===== TOP BAR ===== -->
   <header class="topbar">
     <div style="display:flex;align-items:center;gap:var(--sp-3)">
-      <div style="width:34px;height:34px;border-radius:var(--r-md);background:var(--accent);display:flex;align-items:center;justify-content:center;overflow:hidden">
-        <div style="width:14px;height:3px;background:#0E0F12;transform:skewX(-22deg);box-shadow:0 6px 0 #0E0F12,0 -6px 0 #0E0F12"></div>
-      </div>
-      <div style="line-height:1">
-        <div style="font-weight:900;font-size:var(--fs-xl);letter-spacing:-.04em">SPLITS</div>
-        <div style="font-size:var(--fs-2xs);letter-spacing:.22em;color:var(--sub);font-weight:600;margin-top:var(--sp-0)">TRAINING OS</div>
-      </div>
-      <div style="width:1px;height:26px;background:var(--line);margin:0 var(--sp-1)"></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">SPLITS</span></div>
+      <div class="brand-rule"></div>
       <h1 class="topbar-title">Course</h1>
     </div>
     <div class="topbar-actions">
@@ -86,21 +87,24 @@
           <div class="card-title">{{ h.name }}</div>
           <div class="card-sub">{{ h.sub }}</div>
         </div>
-        <div style="text-align:right">
-          <div style="font-size:var(--fs-2xl);font-weight:900;letter-spacing:-.03em">{{ h.countdown }}</div>
-          <div style="font-size:var(--fs-2xs);letter-spacing:.18em;color:var(--sub);font-weight:700">{{ h.countdownLabel }}</div>
-        </div>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:var(--sp-4);margin-top:var(--sp-3)">
-        <sc-for list="{{ h.stats }}" as="s" hint-placeholder-count="4">
-          <div>
-            <div style="font-size:var(--fs-lg);font-weight:800;font-variant-numeric:tabular-nums">{{ s.v }}</div>
-            <div style="font-size:var(--fs-2xs);letter-spacing:.16em;color:var(--sub);font-weight:700">{{ s.k }}</div>
+        <sc-for list="{{ h.countdown }}" as="cd" hint-placeholder-count="0">
+          <div style="text-align:right;white-space:nowrap">
+            <div class="display" style="font-size:var(--fs-3xl)">{{ cd.v }}</div>
+            <div class="label" style="font-size:var(--fs-xs);margin-top:var(--sp-1)">{{ cd.k }}</div>
           </div>
         </sc-for>
       </div>
+      <div style="display:flex;flex-wrap:wrap;gap:var(--sp-4) var(--sp-6);margin-top:var(--sp-3)">
+        <sc-for list="{{ h.stats }}" as="s" hint-placeholder-count="4">
+          <div>
+            <div class="figure crs-stat-v">{{ s.v }}</div>
+            <div class="label" style="font-size:var(--fs-xs)">{{ s.k }}</div>
+          </div>
+        </sc-for>
+      </div>
+      <!-- suspect data is drawn dotted, not alarmed in red -->
       <sc-for list="{{ h.degraded }}" as="d" hint-placeholder-count="0">
-        <div style="margin-top:var(--sp-3);padding:var(--sp-2) var(--sp-3);border:1px solid var(--warn);border-radius:var(--r-md);color:var(--warn);font-size:var(--fs-sm)">{{ d.t }}</div>
+        <div style="margin-top:var(--sp-3);padding:var(--sp-2) var(--sp-3);border:1px dotted var(--faint);border-radius:var(--r-md);color:var(--sub);font-size:var(--fs-sm)">{{ d.t }}</div>
       </sc-for>
     </div>
   </sc-for>
@@ -113,14 +117,14 @@
           <div class="card-title">{{ pr.title }}</div>
           <div class="card-sub">{{ pr.sub }}</div>
         </div>
-        <div style="text-align:right">
-          <div style="font-size:var(--fs-2xl);font-weight:900;letter-spacing:-.03em;font-variant-numeric:tabular-nums">{{ pr.count }}</div>
-          <div style="font-size:var(--fs-2xs);letter-spacing:.18em;color:var(--sub);font-weight:700">TICKED</div>
+        <div style="text-align:right;white-space:nowrap">
+          <div class="display" style="font-size:var(--fs-3xl)">{{ pr.count }}</div>
+          <div class="label" style="font-size:var(--fs-xs);margin-top:var(--sp-1)">Ticked</div>
         </div>
       </div>
       <sc-for list="{{ pr.sections }}" as="s" hint-placeholder-count="5">
         <div style="margin-top:var(--sp-3)">
-          <div style="font-size:var(--fs-2xs);letter-spacing:.16em;color:var(--sub);font-weight:700;padding-bottom:var(--sp-1);border-bottom:1px solid var(--line)">{{ s.title }}</div>
+          <div class="label" style="font-weight:700;padding-bottom:var(--sp-1);border-bottom:1px solid var(--line)">{{ s.title }}</div>
           <sc-for list="{{ s.items }}" as="i" hint-placeholder-count="6">
             <button class="prep-item" aria-pressed="{{ i.on }}" onClick="{{ i.toggle }}" style="{{ i.style }}">
               <span aria-hidden="true" style="{{ i.box }}">{{ i.mark }}</span>
@@ -145,13 +149,13 @@
       <sc-for list="{{ p.readout }}" as="r" hint-placeholder-count="0">
         <div style="display:flex;gap:var(--sp-4);flex-wrap:wrap;margin-top:var(--sp-2);font-size:var(--fs-sm);font-variant-numeric:tabular-nums">
           <sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="3">
-            <div><span style="color:var(--sub);font-size:var(--fs-2xs);letter-spacing:.14em;font-weight:700">{{ c.k }}</span> {{ c.v }}</div>
+            <div><span class="label">{{ c.k }}</span> {{ c.v }}</div>
           </sc-for>
         </div>
       </sc-for>
       <div style="display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)">
         <sc-for list="{{ p.segments }}" as="s" hint-placeholder-count="2">
-          <button class="crs-seg" aria-label="{{ s.aria }}" onClick="{{ s.pick }}" style="{{ s.style }}">{{ s.label }}</button>
+          <button class="{{ s.cls }}" aria-label="{{ s.aria }}" onClick="{{ s.pick }}">{{ s.label }}</button>
         </sc-for>
       </div>
     </div>
@@ -192,7 +196,7 @@
       <div class="crs-wrap scroller" data-scroller style="margin-top:var(--sp-3)">
         <table class="crs-tbl">
           <thead>
-            <tr><th>KM</th><th>GRADE</th><th>TARGET</th><th>Δ vs FLAT</th><th>ELAPSED</th></tr>
+            <tr><th>km</th><th>Grade</th><th>Target</th><th>Δ vs flat</th><th>Elapsed</th></tr>
           </thead>
           <tbody>
             <sc-for list="{{ pl.rows }}" as="r" hint-placeholder-count="21">
@@ -200,8 +204,8 @@
                    by per-row labelling, so a value read halfway down the plan
                    still says what it is (course-lens: "the pace plan keeps its
                    headers in view") -->
-              <tr style="{{ r.style }}">
-                <td data-label="KM">{{ r.km }}</td><td data-label="GRADE">{{ r.grade }}</td><td data-label="TARGET">{{ r.pace }}</td><td data-label="Δ vs FLAT">{{ r.delta }}</td><td data-label="ELAPSED">{{ r.elapsed }}</td>
+              <tr class="{{ r.cls }}">
+                <td data-label="km">{{ r.km }}</td><td data-label="Grade">{{ r.grade }}</td><td data-label="Target">{{ r.pace }}</td><td data-label="Δ vs flat">{{ r.delta }}</td><td data-label="Elapsed">{{ r.elapsed }}</td>
               </tr>
             </sc-for>
           </tbody>
@@ -224,8 +228,8 @@
       <div style="display:flex;flex-wrap:wrap;gap:var(--sp-4);margin-top:var(--sp-3)">
         <sc-for list="{{ o.stats }}" as="s" hint-placeholder-count="4">
           <div>
-            <div style="font-size:var(--fs-lg);font-weight:800;font-variant-numeric:tabular-nums;color:{{ s.color }}">{{ s.v }}</div>
-            <div style="font-size:var(--fs-2xs);letter-spacing:.16em;color:var(--sub);font-weight:700">{{ s.k }}</div>
+            <div class="figure crs-stat-v" style="color:{{ s.color }}">{{ s.v }}</div>
+            <div class="label" style="font-size:var(--fs-xs)">{{ s.k }}</div>
           </div>
         </sc-for>
       </div>
@@ -242,7 +246,7 @@ class Component extends DCLogic {
   // athleteData.courseLens), so the page renders complete without a fetch. The
   // archive API is used for exactly one thing: the race activity's streams,
   // which only exist after race day (design: deep views may talk to the API).
-  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'volt',
+  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper',
             data: null, target: 'goal', customTarget: '', decline: true,
             cross: null, now: new Date(), prepTicks: {} };
 
@@ -330,15 +334,16 @@ class Component extends DCLogic {
   }
 
   // Riegel from the best stored 10k, the same "honest" projection the briefing
-  // quotes — read from personalBests so the page never invents a number.
+  // quotes. Read from the archive's own all-time best efforts, which honour the
+  // coach's dataExclusions; Garmin's personalBests list does not, so a retired
+  // effort there would still set this target.
   riegelHalf() {
-    const pb = (this.state.data && this.state.data.personalBests) || {};
+    const d = this.state.data || {};
+    const be = d.insights && d.insights.bestEfforts && d.insights.bestEfforts.allTime;
+    const tenK = be && be.tenK && be.tenK.sec;
     const cp = this._cp;
-    if (!cp || !pb.tenK) return null;
-    const tenK = cp.parseTarget(pb.tenK);
-    if (!tenK) return null;
-    const secs = tenK * Math.pow(21.0975 / 10, 1.06);
-    return cp.fmtDuration(secs);
+    if (!cp || !(tenK > 0)) return null;
+    return cp.fmtDuration(tenK * Math.pow(21.0975 / 10, 1.06));
   }
 
   activeTarget() {
@@ -428,9 +433,10 @@ class Component extends DCLogic {
             text: it, on: String(on), mark: on ? '✓' : '',
             style: 'display:flex;align-items:flex-start;gap:var(--sp-2);width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:var(--sp-2) 0;cursor:pointer;font-family:inherit;font-size:var(--fs-sm);line-height:1.45;color:' +
                    (on ? 'var(--sub);text-decoration:line-through' : 'inherit'),
-            box: 'flex:none;display:flex;align-items:center;justify-content:center;width:18px;height:18px;margin-top:1px;border-radius:5px;border:1px solid ' +
-                 (on ? 'var(--accent);background:var(--accent)' : 'var(--line);background:transparent') +
-                 ';color:#0E0F12;font-size:12px;font-weight:900',
+            // outline = still to do, fill = done
+            box: 'flex:none;display:flex;align-items:center;justify-content:center;width:18px;height:18px;margin-top:1px;border-radius:var(--r-sm);border:1.5px solid ' +
+                 (on ? 'var(--ink);background:var(--ink)' : 'var(--sub);background:transparent') +
+                 ';color:var(--bg);font-size:12px;font-weight:900',
             toggle: () => this.togglePrep(key),
           };
         }),
@@ -459,16 +465,18 @@ class Component extends DCLogic {
       name: lens.courseName || 'The course',
       sub: 'From the Garmin course, ' + ((lens.perKm || []).length) + ' kilometre rows over ' +
            ((lens.distanceM || 0) / 1000).toFixed(2) + ' km',
-      countdown: days == null ? '—' : (days > 0 ? String(days) : days === 0 ? 'TODAY' : '—'),
-      countdownLabel: days === 0 ? 'RACE DAY' : days > 0 ? 'DAYS TO GO' : 'RUN',
+      // a race with no date simply has no countdown — never a dash in its place
+      countdown: days == null ? []
+        : days > 0 ? [{ v: String(days), k: days === 1 ? 'day to go' : 'days to go' }]
+        : days === 0 ? [{ v: 'Today', k: 'Race day' }]
+        : [{ v: 'Raced', k: -days === 1 ? 'yesterday' : -days + ' days ago' }],
       stats: [
-        { k: 'DISTANCE', v: ((lens.distanceM || 0) / 1000).toFixed(2) + ' km' },
-        { k: 'CLIMBING', v: gainLine },
-        { k: 'HIGH / LOW', v: (totals.maxElevM != null && totals.minElevM != null)
-            ? Math.round(totals.maxElevM) + ' / ' + Math.round(totals.minElevM) + ' m'
-            : '—' },
-        { k: 'ELEV COST', v: lens.elevationCostFraction != null
-            ? (lens.elevationCostFraction >= 0 ? '+' : '') + (lens.elevationCostFraction * 100).toFixed(2) + '%' : '—' },
+        { k: 'Distance', v: ((lens.distanceM || 0) / 1000).toFixed(2) + ' km' },
+        { k: 'Climbing', v: gainLine },
+        ...((totals.maxElevM != null && totals.minElevM != null)
+          ? [{ k: 'High / low', v: Math.round(totals.maxElevM) + ' / ' + Math.round(totals.minElevM) + ' m' }] : []),
+        ...(lens.elevationCostFraction != null
+          ? [{ k: 'Elevation cost', v: (lens.elevationCostFraction >= 0 ? '+' : '') + (lens.elevationCostFraction * 100).toFixed(2) + '%' }] : []),
       ],
       // Two sources disagree by ~40 % on this course; the page says so rather
       // than silently picking one.
@@ -480,7 +488,7 @@ class Component extends DCLogic {
 
     // ---- profile chart -----------------------------------------------------
     const pts = lens.perKm || [];
-    if (cc && cv && R && pts.length) {
+    if (cc && cv && cp && R && pts.length) {
       // x is DISTANCE in metres; one point per km row edge so the crosshair
       // lands on a kilometre the table also shows.
       const xs = pts.map((r) => r.endM);
@@ -489,10 +497,11 @@ class Component extends DCLogic {
       this._xScale = cc.sharedXScale(xs, 600, 46, 10, this.chartW());
       const ci = this.state.cross;
       const defs = [{
-        id: 'crs-elev', label: 'ELEVATION BY DISTANCE', h: 150, height: '150px',
+        id: 'crs-elev', label: 'Elevation by distance', h: 150, height: '150px',
         ariaLabel: 'Course elevation by distance. Arrow keys to move the crosshair.',
-        policy: { minSpan: 40, tickCount: 4, fmt: cc.fmt.int }, unit: 'm',
-        series: [{ key: 'elev', name: 'Elevation', color: 'var(--series4)', values: elev, width: 1.6 }],
+        // an honest floor: a flat course reads flat (course-plan.js)
+        policy: { minSpan: cp.PROFILE_MIN_SPAN_M, tickCount: 4, fmt: cc.fmt.int }, unit: 'm',
+        series: [{ key: 'elev', name: 'Elevation', color: 'var(--ink)', values: elev, width: 1.6 }],
         hover: { onMove: this.moveCross, onLeave: this.leaveCross, onKey: this.crossKey },
       }];
       const specs = cc.multiTrackSpec(defs, {
@@ -503,9 +512,9 @@ class Component extends DCLogic {
       if (ci != null && pts[ci]) {
         const r = pts[ci];
         readout.push({ cells: [
-          { k: 'AT', v: (r.endM / 1000).toFixed(2) + ' km' },
-          { k: 'ELEV', v: (r.elevEnd == null ? '—' : Math.round(r.elevEnd) + ' m') },
-          { k: 'GRADE', v: cp ? cp.fmtGrade(r.grade) : '—' },
+          { k: 'At', v: (r.endM / 1000).toFixed(2) + ' km' },
+          { k: 'Elevation', v: (r.elevEnd == null ? '—' : Math.round(r.elevEnd) + ' m') },
+          { k: 'Grade', v: cp.fmtGrade(r.grade) },
         ] });
         liveText = 'km ' + r.km + ', ' + Math.round(r.elevEnd) + ' m, grade ' + (cp ? cp.fmtGrade(r.grade) : '');
       }
@@ -522,8 +531,7 @@ class Component extends DCLogic {
                  Math.round(s.changeM) + ' m · ' + grade,
           aria: (up ? 'Climb ' : 'Descent ') + span + ', ' + Math.round(s.changeM) +
                 ' metres at ' + grade + '. Show it on the profile.',
-          style: 'border-color:' + (up ? 'var(--warn)' : 'var(--accent2)') +
-                 ';color:' + (up ? 'var(--warn)' : 'var(--accent2)'),
+          cls: 'crs-seg ' + (up ? 'crs-seg--climb' : 'crs-seg--descent'),
           pick: () => this.showSegment(s),
         };
       });
@@ -590,8 +598,7 @@ class Component extends DCLogic {
             pace: cp.fmtPace(r.paceSecPerKm),
             delta: delta == null ? '—' : (delta >= 0 ? '+' : '−') + Math.abs(Math.round(delta)) + ' s',
             elapsed: cp.fmtDuration(r.cumulativeSeconds),
-            style: kind === 'climb' ? 'background:color-mix(in srgb, var(--warn) 12%, transparent)'
-                 : kind === 'descent' ? 'background:color-mix(in srgb, var(--accent2) 12%, transparent)' : '',
+            cls: kind === 'climb' ? 'crs-row--climb' : kind === 'descent' ? 'crs-row--descent' : '',
           };
         }),
         model: (lens.model && lens.model.calibrated)
@@ -658,7 +665,7 @@ class Component extends DCLogic {
     if (cc && cv && R) {
       const xs = rows.map((r) => r.km * 1000);
       const defs = [{
-        id: 'crs-cmp', label: 'SECONDS LOST (+) OR GAINED (−) PER KILOMETRE', h: 130, height: '130px',
+        id: 'crs-cmp', label: 'Seconds lost (+) or gained (−) per kilometre', h: 130, height: '130px',
         ariaLabel: 'Actual versus target pace per kilometre.',
         policy: { minSpan: 20, tickCount: 4, fmt: cc.fmt.int }, unit: 's',
         series: [{ key: 'delta', name: 'vs target', color: 'var(--series1)', values: rows.map((r) => r.delta), width: 1.6 }],
@@ -668,17 +675,19 @@ class Component extends DCLogic {
     }
 
     const sign = (v) => (v >= 0 ? '+' : '−') + Math.abs(Math.round(v)) + ' s';
-    const col = (v) => (v > 2 ? 'var(--warn)' : v < -2 ? 'var(--accent2)' : 'var(--fg)');
+    // time lost is a fact about the course, not a failure: a real difference
+    // is ink, a rounding-level one recedes
+    const col = (v) => (Math.abs(v) > 2 ? 'var(--ink)' : 'var(--sub)');
     return {
       title: 'How it actually went',
       sub: (comparison.name ? comparison.name + ' · ' : '') +
            'aligned on distance against the ' + target.label + ' plan',
       chart,
       stats: [
-        { k: 'ON THE CLIMBS', v: sign(climbDelta), color: col(climbDelta) },
-        { k: 'ON THE DESCENTS', v: sign(descDelta), color: col(descDelta) },
-        { k: 'ON THE FLAT', v: sign(flatDelta), color: col(flatDelta) },
-        { k: 'OVERALL', v: sign(totalDelta), color: col(totalDelta) },
+        { k: 'On the climbs', v: sign(climbDelta), color: col(climbDelta) },
+        { k: 'On the descents', v: sign(descDelta), color: col(descDelta) },
+        { k: 'On the flat', v: sign(flatDelta), color: col(flatDelta) },
+        { k: 'Overall', v: sign(totalDelta), color: col(totalDelta) },
       ],
       verdict: lastDescentKm == null || !after.length
         ? 'No descent to read the aftermath of.'

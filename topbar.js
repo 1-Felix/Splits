@@ -11,38 +11,56 @@
 // functions are exported for Node (test_topbar.mjs).
 
 export const THEME_KEY = "splits.theme";
-export const DEFAULT_THEME = "volt";
+export const DEFAULT_THEME = "paper";
 
-// Theme registry — every value becomes a CSS variable on the page root; the
-// picker's swatch is each theme's accent.
+// Theme registry — every value becomes a CSS variable on the page root. Pages
+// read ONLY these tokens, so a theme restyles every page without touching a
+// template.
 //
-// Token roles (chart-engine D5) — no token serves two roles:
-//   accent/accent2   UI chrome (buttons, highlights, progress) — NOT chart series
+// Token roles (chart-engine D5, season-cockpit D8) — no token serves two roles:
+//   ink/sub/faint    three text levels; faint also draws a missed plan (dashed)
+//   accent           NOW and YOU only: today, the now cursor, the current week,
+//                    the athlete's own "now" value, the active tab. Never
+//                    "good", never a series, never a zone.
+//   accent2          secondary chrome, a neutral; never a series
 //   series1…series4  chart series identity, assigned in fixed order, never cycled
 //   good/warn        status — reserved meaning, never worn by a series
-//   z1…z5            HR zones — an ORDINAL ramp, monotone in lightness in each
-//                    theme's own hue (a rainbow collapses under deuteranopia)
-//   hm0…hm4          heatmap — sequential single-hue ramp over the surface
+//   record           PB / record marks only
+//   z1…z5            THE intensity ramp, easy → hard: HR zones, session
+//                    intensity, km splits, race sections. One hue, monotone
+//                    lightness, z5 the strongest mark on the theme's surface,
+//                    and never on the accent's hue.
+//   hm0…hm4          heatmap — a sequential ink ramp over the surface
+//   band/bandInk/bandSub  the season strip's own surface and its two text levels
 // series and zone values are VALIDATED, not eyeballed: test_palette.mjs runs
 // the vendored validator (tools/validate-palette.mjs) against each theme's own
 // panel surface — lightness band, chroma floor, adjacent-pair CVD separation,
 // contrast. Edit a value here and the suite tells you if it stopped being legal.
 export const THEMES = {
-  volt: {bg:'#0E0F12',panel:'#15171C',panel2:'#1B1E25',ink:'#F3F5F0',sub:'#8B919B',line:'#23262E',grid:'#1E232B',accent:'#C7F646',accent2:'#4DA3FF',accentFade:'rgba(199,246,70,.13)',good:'#34D399',warn:'#FF6A4D',
-    series1:'#78A326',series2:'#3E89D7',series3:'#CD5A97',series4:'#C0851F',
-    hm0:'#191D24',hm1:'rgba(199,246,70,.22)',hm2:'rgba(199,246,70,.42)',hm3:'rgba(199,246,70,.66)',hm4:'#C7F646',
-    z1:'#4A6125',z2:'#668336',z3:'#83A748',z4:'#A2D055',z5:'#BFFD4A',
-    mapFilter:'grayscale(1) invert(.92) brightness(1.06) contrast(.88)'},
-  track:{bg:'#ECEAE3',panel:'#FFFFFF',panel2:'#F6F4EE',ink:'#181612',sub:'#6E6A60',line:'#E0DCD2',grid:'#ECE9E1',accent:'#E8472B',accent2:'#1F6FEB',accentFade:'rgba(232,71,43,.12)',good:'#1F9D57',warn:'#B45309',
-    series1:'#DA452C',series2:'#245FD4',series3:'#7A41AF',series4:'#009390',
-    hm0:'#E6E3DA',hm1:'rgba(232,71,43,.22)',hm2:'rgba(232,71,43,.42)',hm3:'rgba(232,71,43,.64)',hm4:'#E8472B',
-    z1:'#D79E92',z2:'#CC7867',z3:'#BF4E3A',z4:'#A52C18',z5:'#791B0C',
-    mapFilter:'grayscale(.85) brightness(1.03) contrast(.9)'},
-  sunset:{bg:'#150F0C',panel:'#1E1612',panel2:'#261B15',ink:'#F8EFE7',sub:'#A89486',line:'#2C211A',grid:'#271C16',accent:'#FF7A3D',accent2:'#FFC24B',accentFade:'rgba(255,122,61,.15)',good:'#6BD49A',warn:'#FF5A4D',
-    series1:'#DB703B',series2:'#388EC4',series3:'#BC598C',series4:'#479D73',
-    hm0:'#221813',hm1:'rgba(255,122,61,.24)',hm2:'rgba(255,122,61,.46)',hm3:'rgba(255,122,61,.7)',hm4:'#FF7A3D',
-    z1:'#794B36',z2:'#A36649',z3:'#D57F57',z4:'#FF9C6B',z5:'#FFBD7F',
-    mapFilter:'grayscale(1) invert(.9) sepia(.28) brightness(1.02) contrast(.88)'},
+  // paper and ink: a training log you can read in sunlight after a run
+  paper: {bg:'#F5F6F2',panel:'#F5F6F2',panel2:'#EBEDE7',ink:'#16191D',sub:'#4F555C',faint:'#666C73',line:'#DCDFD8',grid:'#E6E8E2',
+    accent:'#2141CF',accent2:'#3E4B5C',accentFade:'rgba(33,65,207,.10)',good:'#2C7A4B',warn:'#B3261E',record:'#7A3EC0',
+    band:'#F5F6F2',bandInk:'#16191D',bandSub:'#4F555C',
+    series1:'#00876E',series2:'#687C02',series3:'#AE316E',series4:'#3082B5',
+    hm0:'#E8EAE4',hm1:'rgba(22,25,29,.16)',hm2:'rgba(22,25,29,.34)',hm3:'rgba(22,25,29,.58)',hm4:'#16191D',
+    z1:'#E1A447',z2:'#CE7C00',z3:'#B35500',z4:'#8F3500',z5:'#641C00',
+    mapFilter:'grayscale(1) contrast(.85) brightness(1.06)'},
+  // a dark instrument: meaningful colour only, data-ink first
+  night: {bg:'#11171A',panel:'#151C20',panel2:'#1C252A',ink:'#E6EBE8',sub:'#9AA6A8',faint:'#76838C',line:'#253036',grid:'#1D262B',
+    accent:'#C8F53C',accent2:'#A9B8C4',accentFade:'rgba(200,245,60,.12)',good:'#4CC38A',warn:'#FF7A5C',record:'#A98BFF',
+    band:'#151C20',bandInk:'#E6EBE8',bandSub:'#9AA6A8',
+    series1:'#29A895',series2:'#5E86C8',series3:'#A0832A',series4:'#A4529E',
+    hm0:'#1A2226',hm1:'rgba(230,235,232,.16)',hm2:'rgba(230,235,232,.32)',hm3:'rgba(230,235,232,.56)',hm4:'#E6EBE8',
+    z1:'#724F37',z2:'#A26239',z3:'#D3773E',z4:'#FB9344',z5:'#FFB347',
+    mapFilter:'grayscale(1) invert(.9) brightness(1.02) contrast(.85)'},
+  // bands: white ground, one saturated season band, colour and shape lead
+  bands: {bg:'#FFFFFF',panel:'#FFFFFF',panel2:'#EDF1FC',ink:'#14183A',sub:'#5B6388',faint:'#6F7699',line:'#D3D9EE',grid:'#E6EAF6',
+    accent:'#D9480F',accent2:'#3B4A8C',accentFade:'rgba(217,72,15,.10)',good:'#1E7F5C',warn:'#A3123A',record:'#9A7400',
+    band:'#2036B8',bandInk:'#FFFFFF',bandSub:'#D2D8F4',
+    series1:'#00876E',series2:'#7A4ABA',series3:'#5E8A21',series4:'#2382BA',
+    hm0:'#EDF1FC',hm1:'rgba(32,54,184,.18)',hm2:'rgba(32,54,184,.38)',hm3:'rgba(32,54,184,.62)',hm4:'#2036B8',
+    z1:'#DFA3BF',z2:'#D4679F',z3:'#BD307D',z4:'#90145F',z5:'#590D40',
+    mapFilter:'grayscale(1) contrast(.85) brightness(1.04)'},
 };
 
 function defaultStorage() {
@@ -50,7 +68,7 @@ function defaultStorage() {
 }
 
 // ── theme variables on the document root (mobile-chrome D2) ──────────────────
-// The 27 theme tokens are written onto the JS-built root <div> by each page's
+// The theme tokens are written onto the JS-built root <div> by each page's
 // renderVals(), which means getComputedStyle(document.documentElement) returns
 // "" for --accent: anything rendered OUTSIDE that div — the body, the bottom
 // tab bar, a sheet — is unthemed. Applying them to :root as well is purely
@@ -86,6 +104,13 @@ export function persistTheme(name, storage = defaultStorage()) {
   applyThemeVars(name);   // every page's setTheme already calls this — zero page edits
 }
 
+// A swatch shows a theme's ground AND its accent, split on the diagonal: the
+// accent alone could not tell a light theme from a dark one.
+export function themeSwatch(name) {
+  const t = THEMES[name] || THEMES[DEFAULT_THEME];
+  return "linear-gradient(135deg, " + t.bg + " 0 50%, " + t.accent + " 50% 100%)";
+}
+
 // The theme picker's swatch row: pick handlers + current-theme ring. The
 // swatches were three unlabelled circles named only by `title` — invisible to a
 // screen reader and unreachable on touch — so the model now carries the
@@ -94,7 +119,7 @@ export function themePicker(current, pick) {
   return Object.keys(THEMES).map((name) => ({
     name,
     pick: () => pick(name),
-    swatch: THEMES[name].accent,
+    swatch: themeSwatch(name),
     ring: current === name ? THEMES[name].accent : "transparent",
     aria: name + " theme",
     on: String(current === name),
@@ -238,10 +263,9 @@ export const PHONE_MAX = 700;
 // Every chart is drawn in a 600-unit frame and stretched to its card. Passing
 // the rendered CSS width lets the engine make density decisions on screen
 // instead of in frame units. It is DERIVED from the layout contract, not
-// measured: .app-root's padding is clamp(16px, 4vw, 40px), a .card adds 16px of
-// padding and a 1px border on each side, and below the phone tier every chart
-// grid is a single column. That is exactly the 324px the audit measured a
-// cockpit chart at on a 390px viewport.
+// measured: .app-root's padding is clamp(16px, 4vw, 40px), a .card is a
+// rule-separated module with no side padding or side border, and below the
+// phone tier every chart grid is a single column: 358px on a 390px viewport.
 //
 // Above the phone tier it returns null, and the engine then leaves the frame
 // alone: a chart rendered wider than 600 CSS px keeps today's geometry, so
@@ -250,7 +274,7 @@ export function chartCssWidth(vw) {
   const w = vw != null ? vw : (typeof window !== "undefined" ? window.innerWidth : null);
   if (!w || w > PHONE_MAX) return null;
   const pad = Math.min(40, Math.max(16, w * 0.04));
-  const card = 17;   // .card padding (16) + border (1)
+  const card = 0;    // .card is a rule-separated module: no side padding, no side border
   return Math.max(200, Math.round(w - 2 * pad - 2 * card));
 }
 
@@ -387,7 +411,7 @@ function openHeaderSheet(d) {
   if (sync) {
     const h = d.createElement("div");
     h.className = "sheet-section";
-    h.textContent = "TELEMETRY";
+    h.textContent = "Telemetry";
     const line = d.createElement("p");
     line.className = "sheet-p";
     line.textContent = (sync.textContent || "").trim() || "Sync";
@@ -405,14 +429,21 @@ function openHeaderSheet(d) {
   if (themes.length) {
     const h = d.createElement("div");
     h.className = "sheet-section";
-    h.textContent = "THEME";
+    h.textContent = "Theme";
     const row = d.createElement("div");
     row.className = "sheet-row";
     for (const t of themes) {
       const b = d.createElement("button");
       b.type = "button";
-      b.className = "sheet-swatch";
-      b.style.background = THEMES[t.name].accent;
+      b.className = "sheet-theme";
+      const dot = d.createElement("span");
+      dot.className = "sheet-swatch";
+      dot.setAttribute("aria-hidden", "true");
+      dot.style.background = themeSwatch(t.name);
+      const label = d.createElement("span");
+      label.textContent = t.name.charAt(0).toUpperCase() + t.name.slice(1);
+      b.appendChild(dot);
+      b.appendChild(label);
       b.setAttribute("aria-label", t.name + " theme");
       b.setAttribute("aria-pressed", String(t.name === current));
       b.addEventListener("click", () => { t.el.click(); closeSheet(); });
@@ -752,7 +783,7 @@ export function armSwipe(doc) {
 if (typeof window !== "undefined") {
   window.SplitsTopbar = {
     THEME_KEY, DEFAULT_THEME, THEMES, PHONE_MAX,
-    initialTheme, persistTheme, themePicker, applyThemeVars,
+    initialTheme, persistTheme, themePicker, themeSwatch, applyThemeVars,
     navModel, dayBucket, greetingText,
     syncPillModel, syncNow, waitForSync, initSyncStatus,
     tabModel, mountTabBar, mountHeaderMore, openSheet, closeSheet, sheetIsOpen,

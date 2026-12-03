@@ -21,7 +21,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./vendor/icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="./vendor/icons/apple-touch-180.png">
-<meta name="theme-color" content="#0E0F12">
+<meta name="theme-color" content="#F5F6F2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="./dashboard.css">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--bg,#0E0F12)}
+  body{background:var(--bg,#F5F6F2)}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
   ::-webkit-scrollbar{height:9px;width:9px}
   ::-webkit-scrollbar-thumb{background:var(--line);border-radius:var(--r-md)}
@@ -48,14 +48,8 @@
   <!-- ===== TOP BAR ===== -->
   <header class="topbar">
     <div style="display:flex;align-items:center;gap:var(--sp-3)">
-      <div style="width:34px;height:34px;border-radius:var(--r-md);background:var(--accent);display:flex;align-items:center;justify-content:center;overflow:hidden">
-        <div style="width:14px;height:3px;background:#0E0F12;transform:skewX(-22deg);box-shadow:0 6px 0 #0E0F12,0 -6px 0 #0E0F12"></div>
-      </div>
-      <div style="line-height:1">
-        <div style="font-weight:900;font-size:var(--fs-xl);letter-spacing:-.04em">SPLITS</div>
-        <div style="font-size:var(--fs-2xs);letter-spacing:.22em;color:var(--sub);font-weight:600;margin-top:var(--sp-0)">TRAINING OS</div>
-      </div>
-      <div style="width:1px;height:26px;background:var(--line);margin:0 var(--sp-1)"></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">SPLITS</span></div>
+      <div class="brand-rule"></div>
       <h1 class="topbar-title">Run comparison</h1>
     </div>
     <div class="topbar-actions">
@@ -74,7 +68,7 @@
 
   <!-- ===== NOT-READY: loading / offline / prompt / too-few ===== -->
   <sc-for list="{{ notReady }}" as="nr" hint-placeholder-count="0">
-    <div class="card" style="margin-bottom:var(--sp-4);border-style:dashed;border-color:{{ nr.color }}">
+    <div class="card" style="margin-bottom:var(--sp-4);border-top-style:dashed;border-top-color:var(--faint)">
       <div style="font-size:var(--fs-base);font-weight:700;color:{{ nr.color }}">{{ nr.title }}</div>
       <div style="font-size:var(--fs-sm);color:var(--sub);font-weight:500;margin-top:var(--sp-1);line-height:1.5">{{ nr.body }}</div>
       <sc-for list="{{ nr.toArchive }}" as="ta" hint-placeholder-count="0">
@@ -100,7 +94,7 @@
           <span style="font-weight:700">{{ sl.name }}</span>
           <span style="color:var(--sub);font-weight:600">{{ sl.date }}</span>
           <sc-for list="{{ sl.note }}" as="nt" hint-placeholder-count="0">
-            <span style="color:var(--warn);font-size:var(--fs-xs);font-weight:600">{{ nt.t }}</span>
+            <span style="color:var(--sub);font-size:var(--fs-xs);font-weight:600">{{ nt.t }}</span>
           </sc-for>
         </div>
       </sc-for>
@@ -121,9 +115,9 @@
           </span>
         </sc-for>
         <sc-for list="{{ pg.sumRows }}" as="row" hint-placeholder-count="6">
-          <span style="font-size:var(--fs-xs);color:var(--sub);font-weight:700">{{ row.label }}</span>
+          <span class="label" style="font-size:var(--fs-xs)">{{ row.label }}</span>
           <sc-for list="{{ row.cells }}" as="c" hint-placeholder-count="2">
-            <span class="metric" style="font-size:var(--fs-sm);color:{{ c.color }};font-weight:{{ c.weight }}">{{ c.v }}</span>
+            <span class="metric" data-mark="{{ c.mark }}" style="font-size:var(--fs-sm);color:{{ c.color }};font-weight:{{ c.weight }}">{{ c.v }}</span>
           </sc-for>
         </sc-for>
       </div>
@@ -169,11 +163,11 @@
       </div>
     </sc-for>
     <sc-for list="{{ pg.noStreams }}" as="ns" hint-placeholder-count="0">
-      <div style="padding:var(--sp-4);border:1px dashed var(--line);border-radius:var(--r-md);color:var(--sub);font-size:var(--fs-sm);font-weight:600">{{ ns.t }}</div>
+      <div style="padding:var(--sp-4);border:1px dashed var(--faint);border-radius:var(--r-md);color:var(--sub);font-size:var(--fs-sm);font-weight:600">{{ ns.t }}</div>
     </sc-for>
     <sc-for list="{{ pg.tracks }}" as="tk" hint-placeholder-count="0">
       <div style="margin-top:var(--sp-1)">
-        <div style="font-size:var(--fs-2xs);color:var(--sub);font-weight:700;letter-spacing:.04em">{{ tk.label }}</div>
+        <div class="label" style="font-size:var(--fs-xs)">{{ tk.label }}</div>
         {{ tk.chart }}
       </div>
     </sc-for>
@@ -219,7 +213,7 @@ class Component extends DCLogic {
   // The compared runs come ENTIRELY from ?ids= (archive-browser D1): numeric
   // guard per id, duplicates collapsed, at most four kept — a comparison is a
   // URL you can send someone, no selection state required.
-  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'volt',
+  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper',
             slots: [], cross: null, now: new Date() };
 
   tb() { return window.SplitsTopbar; }
@@ -335,9 +329,9 @@ class Component extends DCLogic {
     } else if (!runsSettled || !cc || !cv || !R) {
       notReady = [{ title: 'Loading runs…', body: 'Fetching ' + ids.length + ' runs from the archive.', color: 'var(--sub)', toArchive: [] }];
     } else if (ready.length < 2 && slots.some((s) => s.runStatus === 'offline')) {
-      notReady = [{ title: 'Archive offline', body: 'These runs live in the activity archive, which isn’t reachable right now. The rest of SPLITS keeps working — try again once the archive volume is back.', color: 'var(--warn)', toArchive: [] }];
+      notReady = [{ title: 'Archive offline', body: 'These runs live in the activity archive, which isn’t reachable right now. The rest of SPLITS keeps working — try again once the archive volume is back.', color: 'var(--ink)', toArchive: [] }];
     } else if (ready.length < 2) {
-      notReady = [{ title: 'Not enough runs to compare', body: 'Only ' + ready.length + ' of these ids resolved to an archived run — a comparison needs at least two. Pick runs in the archive.', color: 'var(--warn)', toArchive: [{}] }];
+      notReady = [{ title: 'Not enough runs to compare', body: 'Only ' + ready.length + ' of these ids resolved to an archived run — a comparison needs at least two. Pick runs in the archive.', color: 'var(--ink)', toArchive: [{}] }];
     } else {
       // ---- the comparison renders over the runs that actually resolved ----
       const pg = {};
@@ -364,12 +358,12 @@ class Component extends DCLogic {
       pg.sumGrid = 'grid-template-columns:minmax(76px,110px) repeat(' + ready.length + ',minmax(0,1fr))';
       pg.sumHead = ready.map((s) => ({ dot: color.get(s.id), name: label(s) + ' · ' + shortDate(s) }));
       const ROWS = [
-        { label: 'DISTANCE', get: (s) => km(s), fmt: (v) => v.toFixed(1) + ' km', best: 'max' },
-        { label: 'TIME', get: (s) => s.run.durationS, fmt: (v) => this.fmtHMS(v), best: 'max' },
-        { label: 'AVG PACE', get: paceOf, fmt: (v) => this.fmtPace(v) + '/km', best: 'min' },
-        { label: 'AVG HR', get: (s) => s.run.avgHr, fmt: (v) => v + ' bpm', best: 'min' },
-        { label: 'CADENCE', get: (s) => s.run.avgCadence, fmt: (v) => Math.round(v) + ' spm', best: 'max' },
-        { label: 'ELEVATION', get: (s) => s.run.elevationGainM, fmt: (v) => '+' + Math.round(v) + ' m', best: 'max' },
+        { label: 'Distance', get: (s) => km(s), fmt: (v) => v.toFixed(1) + ' km', best: 'max' },
+        { label: 'Time', get: (s) => s.run.durationS, fmt: (v) => this.fmtHMS(v), best: 'max' },
+        { label: 'Average pace', get: paceOf, fmt: (v) => this.fmtPace(v) + '/km', best: 'min' },
+        { label: 'Average HR', get: (s) => s.run.avgHr, fmt: (v) => v + ' bpm', best: 'min' },
+        { label: 'Cadence', get: (s) => s.run.avgCadence, fmt: (v) => Math.round(v) + ' spm', best: 'max' },
+        { label: 'Elevation', get: (s) => s.run.elevationGainM, fmt: (v) => '+' + Math.round(v) + ' m', best: 'max' },
       ];
       pg.sumRows = ROWS.map((row) => {
         const vals = ready.map(row.get);
@@ -377,13 +371,16 @@ class Component extends DCLogic {
         const best = present.length >= 2
           ? (row.best === 'min' ? Math.min(...present) : Math.max(...present))
           : null;
+        // the best of a row is the strongest ink on it, not the accent: the
+        // accent means "now" and "you", never "good"
         return {
           label: row.label,
           cells: vals.map((v) => ({
             v: (v != null && Number.isFinite(v)) ? row.fmt(v) : '—',
-            color: best != null && v === best ? 'var(--accent)' : 'var(--ink)',
+            color: best != null && v === best ? 'var(--ink)' : 'var(--sub)',
             weight: best != null && v === best ? '800' : '600',
             best: best != null && v === best,
+            mark: best != null && v === best ? 'best' : '',
           })),
         };
       });
@@ -434,13 +431,13 @@ class Component extends DCLogic {
         const has = (col) => col && col.some((x) => x != null);
 
         const MEASURES = [
-          { key: 'pace', label: 'PACE', h: 110, height: '96px', unit: null,
+          { key: 'pace', label: 'Pace', h: 110, height: '96px', unit: null,
             policy: { minSpan: 60, steps: [15, 30, 60, 120], fmt: cc.fmt.pace, dirLabel: 'faster ↓', clip: [0.02, 0.98] } },
-          { key: 'hr', label: 'HEART RATE', h: 100, height: '88px', unit: 'bpm',
+          { key: 'hr', label: 'Heart rate', h: 100, height: '88px', unit: 'bpm',
             policy: { minSpan: 40, tickCount: 4, fmt: cc.fmt.int } },
-          { key: 'cad', label: 'CADENCE', h: 76, height: '64px', unit: 'spm',
+          { key: 'cad', label: 'Cadence', h: 76, height: '64px', unit: 'spm',
             policy: { minSpan: 30, tickCount: 3, fmt: cc.fmt.int } },
-          { key: 'elev', label: 'ELEVATION', h: 76, height: '64px', unit: 'm',
+          { key: 'elev', label: 'Elevation', h: 76, height: '64px', unit: 'm',
             policy: { minSpan: 40, tickCount: 3, fmt: cc.fmt.int } },
         ];
         const defs = [];

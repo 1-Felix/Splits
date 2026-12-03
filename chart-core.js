@@ -505,7 +505,7 @@ export function buildSpec(desc) {
 
   // ── horizontal rules (goals) ──
   for (const r of desc.rules || []) {
-    layers.push({ kind: "rule", y: +ys(r.v).toFixed(1), label: r.label, color: r.color || "var(--accent)", dash: r.dash || "5 5" });
+    layers.push({ kind: "rule", y: +ys(r.v).toFixed(1), label: r.label, color: r.color || "var(--ink)", dash: r.dash || "5 5" });
   }
 
   // ── series marks ──

@@ -25,7 +25,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./vendor/icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="./vendor/icons/apple-touch-180.png">
-<meta name="theme-color" content="#0E0F12">
+<meta name="theme-color" content="#F5F6F2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
@@ -38,11 +38,19 @@
 <link rel="stylesheet" href="./dashboard.css">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--bg,#0E0F12)}
+  body{background:var(--bg,#F5F6F2)}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
   @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   ::-webkit-scrollbar{height:9px;width:9px}
   ::-webkit-scrollbar-thumb{background:var(--line);border-radius:var(--r-md)}
+  /* planned vs done: the plan is an outline, what you ran is a fill in its
+     zone's step of the intensity ramp; a missed plan is a dashed faint outline */
+  .plan-bar      { position: relative; height: 14px; margin-top: var(--sp-3); }
+  .plan-bar-plan { position: absolute; left: 0; top: 0; bottom: 0; border: 1.5px solid var(--ink); border-radius: var(--r-sm); }
+  .plan-bar-plan--missed { border-style: dashed; border-color: var(--faint); }
+  .plan-bar-done { position: absolute; left: 0; top: 3px; bottom: 3px; border-radius: 1px; }
+  .run-best { display: flex; align-items: baseline; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
+  .run-best-k { min-width: 52px; color: var(--sub); font-weight: 600; }
   /* (the rep table's phone composition moved to dashboard.css's phone tier —
      the column widths are class-based now, so it no longer needs !important
      to reach past inline styles, and the deviation bar takes its own line
@@ -57,14 +65,8 @@
   <!-- ===== TOP BAR ===== -->
   <header class="topbar">
     <div style="display:flex;align-items:center;gap:var(--sp-3)">
-      <div style="width:34px;height:34px;border-radius:var(--r-md);background:var(--accent);display:flex;align-items:center;justify-content:center;overflow:hidden">
-        <div style="width:14px;height:3px;background:#0E0F12;transform:skewX(-22deg);box-shadow:0 6px 0 #0E0F12,0 -6px 0 #0E0F12"></div>
-      </div>
-      <div style="line-height:1">
-        <div style="font-weight:900;font-size:var(--fs-xl);letter-spacing:-.04em">SPLITS</div>
-        <div style="font-size:var(--fs-2xs);letter-spacing:.22em;color:var(--sub);font-weight:600;margin-top:var(--sp-0)">TRAINING OS</div>
-      </div>
-      <div style="width:1px;height:26px;background:var(--line);margin:0 var(--sp-1)"></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">SPLITS</span></div>
+      <div class="brand-rule"></div>
       <h1 class="topbar-title">Run detail</h1>
     </div>
     <div class="topbar-actions">
@@ -83,7 +85,7 @@
 
   <!-- ===== NOT-READY STATES: loading / archive offline / unknown run ===== -->
   <sc-for list="{{ notReady }}" as="nr" hint-placeholder-count="0">
-    <div class="card" style="margin-bottom:var(--sp-4);border-style:{{ nr.border }};border-color:{{ nr.color }}">
+    <div class="card" style="margin-bottom:var(--sp-4);border-top-style:{{ nr.border }};border-top-color:{{ nr.rule }}">
       <div style="font-size:var(--fs-base);font-weight:700;color:{{ nr.color }}">{{ nr.title }}</div>
       <div style="font-size:var(--fs-sm);color:var(--sub);font-weight:500;margin-top:var(--sp-1);line-height:1.5">{{ nr.body }}</div>
     </div>
@@ -98,17 +100,17 @@
         <div style="font-size:var(--fs-xl);font-weight:800;letter-spacing:-.02em">{{ pg.name }}</div>
         <div class="card-sub">{{ pg.dateLabel }} · {{ pg.summaryLine }}</div>
       </div>
-      <div style="text-align:right">
-        <div class="metric" style="font-size:var(--fs-2xl)">{{ pg.pace }}<span style="font-size:var(--fs-sm);color:var(--sub)"> /km</span></div>
-        <div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">avg pace</div>
+      <div style="text-align:right;white-space:nowrap">
+        <div class="display" style="font-size:var(--fs-3xl)">{{ pg.pace }}<span class="unit"> /km</span></div>
+        <div class="label" style="font-size:var(--fs-xs);margin-top:var(--sp-1)">Average pace</div>
       </div>
     </div>
     <sc-for list="{{ pg.verdict }}" as="v" hint-placeholder-count="0">
-      <div class="coach-verdict" style="font-size:var(--fs-sm);font-weight:600;color:var(--accent);margin-top:var(--sp-3);line-height:1.45">⚡ {{ v.t }}</div>
+      <div class="coach-verdict" style="font-size:var(--fs-base);font-weight:600;color:var(--ink);margin-top:var(--sp-3);line-height:1.45">{{ v.t }}</div>
     </sc-for>
     <sc-for list="{{ pg.zones }}" as="zr" hint-placeholder-count="0">
       <div style="display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-3)">
-        <span style="font-size:var(--fs-2xs);color:var(--sub);font-weight:700;white-space:nowrap">ZONES · TE {{ zr.te }} · {{ zr.temp }} °C</span>
+        <span class="label" style="font-size:var(--fs-xs);white-space:nowrap">Time in zones · TE {{ zr.te }} · {{ zr.temp }} °C</span>
         <div style="display:flex;height:12px;border-radius:var(--r-sm);overflow:hidden;gap:1px;flex:1">
           <sc-for list="{{ zr.parts }}" as="z" hint-placeholder-count="5"><div style="width:{{ z.pct }}%;background:{{ z.color }}" title="{{ z.title }}"></div></sc-for>
         </div>
@@ -125,20 +127,26 @@
           <div class="card-sub">{{ pl.sub }}</div>
         </div>
         <div style="text-align:right">
-          <span style="font-size:var(--fs-sm);font-weight:800;color:{{ pl.statusColor }}">{{ pl.statusGlyph }} {{ pl.statusWord }}</span>
+          <span class="plan-status" style="font-size:var(--fs-sm);font-weight:800;color:{{ pl.statusColor }}">{{ pl.statusGlyph }} {{ pl.statusWord }}</span>
         </div>
       </div>
+      <sc-for list="{{ pl.bar }}" as="pb" hint-placeholder-count="0">
+        <div class="plan-bar" role="img" aria-label="{{ pb.aria }}">
+          <div class="{{ pb.planCls }}" style="width:{{ pb.planPct }}%"></div>
+          <div class="plan-bar-done" style="width:{{ pb.donePct }}%;background:{{ pb.color }}"></div>
+        </div>
+      </sc-for>
       <div style="display:flex;gap:var(--sp-5);flex-wrap:wrap;margin-top:var(--sp-3)">
-        <div><div style="font-size:var(--fs-2xs);color:var(--sub);font-weight:700">THE PLAN ASKED</div><div style="font-size:var(--fs-sm);font-weight:700;margin-top:var(--sp-0)">{{ pl.planned }}</div></div>
-        <div><div style="font-size:var(--fs-2xs);color:var(--sub);font-weight:700">WHAT HAPPENED</div><div style="font-size:var(--fs-sm);font-weight:700;margin-top:var(--sp-0);font-family:'JetBrains Mono'">{{ pl.actual }}</div></div>
+        <div><div class="label" style="font-size:var(--fs-xs)">The plan asked</div><div style="font-size:var(--fs-sm);font-weight:700;margin-top:var(--sp-0)">{{ pl.planned }}</div></div>
+        <div><div class="label" style="font-size:var(--fs-xs)">What you ran</div><div style="font-size:var(--fs-sm);font-weight:700;margin-top:var(--sp-0)">{{ pl.actual }}</div></div>
       </div>
       <sc-for list="{{ pl.reason }}" as="rr" hint-placeholder-count="0">
-        <div style="font-size:var(--fs-xs);color:var(--warn);font-weight:600;margin-top:var(--sp-2)">{{ rr.t }}</div>
+        <div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600;margin-top:var(--sp-2)">{{ rr.t }}</div>
       </sc-for>
       <sc-for list="{{ pl.quality }}" as="qv" hint-placeholder-count="0">
         <div class="plan-quality" style="display:flex;gap:var(--sp-5);flex-wrap:wrap;margin-top:var(--sp-3)">
-          <div><div style="font-size:var(--fs-2xs);color:var(--sub);font-weight:700">THE SESSION PRESCRIBED</div><div style="font-size:var(--fs-sm);font-weight:700;margin-top:var(--sp-0)">{{ qv.planned }}</div></div>
-          <div><div style="font-size:var(--fs-2xs);color:var(--sub);font-weight:700">REP VERDICT</div><div style="font-size:var(--fs-sm);font-weight:700;margin-top:var(--sp-0);font-family:'JetBrains Mono'">{{ qv.verdict }}</div></div>
+          <div><div class="label" style="font-size:var(--fs-xs)">The session prescribed</div><div style="font-size:var(--fs-sm);font-weight:700;margin-top:var(--sp-0)">{{ qv.planned }}</div></div>
+          <div><div class="label" style="font-size:var(--fs-xs)">Rep verdict</div><div style="font-size:var(--fs-sm);font-weight:700;margin-top:var(--sp-0)">{{ qv.verdict }}</div></div>
         </div>
       </sc-for>
     </div>
@@ -161,11 +169,11 @@
       </div>
     </sc-for>
     <sc-for list="{{ pg.noStreams }}" as="ns" hint-placeholder-count="0">
-      <div style="padding:var(--sp-4);border:1px dashed var(--line);border-radius:var(--r-md);color:var(--sub);font-size:var(--fs-sm);font-weight:600">{{ ns.t }}</div>
+      <div style="padding:var(--sp-4);border:1px dashed var(--faint);border-radius:var(--r-md);color:var(--sub);font-size:var(--fs-sm);font-weight:600">{{ ns.t }}</div>
     </sc-for>
     <sc-for list="{{ pg.tracks }}" as="tk" hint-placeholder-count="0">
       <div style="margin-top:var(--sp-1)">
-        <div style="font-size:var(--fs-2xs);color:var(--sub);font-weight:700;letter-spacing:.04em">{{ tk.label }}</div>
+        <div class="label" style="font-size:var(--fs-xs)">{{ tk.label }}</div>
         {{ tk.chart }}
       </div>
     </sc-for>
@@ -196,9 +204,9 @@
         <div class="card run-card--bests">
           <div class="card-title" style="margin-bottom:var(--sp-2)">Best efforts inside this run</div>
           <sc-for list="{{ bs.rows }}" as="b" hint-placeholder-count="0">
-            <div style="display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-2) 0;border-bottom:1px solid var(--line);font-size:var(--fs-sm)">
-              <span style="min-width:46px;text-align:center;font-size:var(--fs-2xs);font-weight:800;letter-spacing:.04em;padding:3px 8px;border-radius:var(--r-pill);background:var(--accentFade);color:var(--accent)">{{ b.dist }}</span>
-              <span style="font-family:'JetBrains Mono';font-weight:700">{{ b.time }}</span>
+            <div class="run-best">
+              <span class="run-best-k">{{ b.dist }}</span>
+              <span class="figure" style="font-size:var(--fs-md)">{{ b.time }}</span>
               <span style="margin-left:auto;color:var(--sub);font-size:var(--fs-xs);font-weight:600">{{ b.pace }}</span>
             </div>
           </sc-for>
@@ -214,7 +222,7 @@
           <span class="rep-c-dist"></span>
           <span class="rep-c-time"></span>
           <div class="rep-bar rep-bar--head"></div>
-          <span class="rep-head-pace rep-c-pace">PACE</span>
+          <span class="rep-head-pace rep-c-pace">Pace</span>
           <span class="rep-head-gap rep-c-gap">GAP</span>
           <span class="rep-c-hr">HR</span>
         </div>
@@ -256,7 +264,7 @@
     <sc-for list="{{ pg.splits }}" as="sp" hint-placeholder-count="0">
       <div class="card run-card--splits">
         <div class="card-title" style="margin-bottom:var(--sp-1)">Splits</div>
-        <div class="card-sub" style="margin-bottom:var(--sp-3)">Per-kilometre averages — blunt through a rep set, honest on a steady run</div>
+        <div class="card-sub" style="margin-bottom:var(--sp-3)">Per-kilometre averages against the run’s median — blunt through a rep set, honest on a steady run. Each bar wears its heart-rate zone.</div>
         <div style="display:flex;flex-direction:column;gap:var(--sp-1)">
           <sc-for list="{{ sp.rows }}" as="r" hint-placeholder-count="8">
             <div class="split-row">
@@ -283,7 +291,7 @@
 class Component extends DCLogic {
   // theme + nav come from topbar.js (shared, design D8); the id comes from
   // location.pathname — never from the served filename (run-detail D6)
-  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'volt',
+  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper',
             data: null, run: null, streams: null, streamsStatus: 'loading',
             xMode: 'dist', cross: null, traceMap: true, now: new Date() };
 
@@ -310,6 +318,7 @@ class Component extends DCLogic {
     import('./chart-core.js').then((m) => { this._cc = m; this.setState({}); }).catch(() => {});
     import('./chart-view.js').then((m) => { this._cv = m; this.setState({}); }).catch(() => {});
     import('./coach-read.js').then((m) => { this._cr = m; this.setState({}); }).catch(() => {});
+    import('./intensity.js').then((m) => { this._iz = m; this.setState({}); }).catch(() => {});
     import('./running-data.js').then((m) => { if (m && m.athleteData) this.setState({ data: m.athleteData }); }).catch(() => {});
     const id = this.runId();
     if (!id) { this.setState({ run: { status: 'unknown' } }); return; }
@@ -363,16 +372,23 @@ class Component extends DCLogic {
     let liveText = '';
     const st = this.state.run;
 
+    // a not-ready state is not data: its rule is dashed, and nothing here is
+    // the athlete's failure, so nothing is red
     if (!st || st.status === 'loading') {
-      notReady = [{ title: 'Loading run…', body: 'Fetching this run from the archive.', color: 'var(--sub)', border: 'dashed' }];
+      notReady = [{ title: 'Loading run…', body: 'Fetching this run from the archive.', color: 'var(--sub)', rule: 'var(--faint)', border: 'dashed' }];
     } else if (st.status === 'offline') {
-      notReady = [{ title: 'Archive offline', body: 'This run lives in the activity archive, which isn’t reachable right now. The rest of SPLITS keeps working — try again once the archive volume is back.', color: 'var(--warn)', border: 'dashed' }];
+      notReady = [{ title: 'Archive offline', body: 'This run lives in the activity archive, which isn’t reachable right now. The rest of SPLITS keeps working — try again once the archive volume is back.', color: 'var(--ink)', rule: 'var(--faint)', border: 'dashed' }];
     } else if (st.status !== 'ready') {
-      notReady = [{ title: 'Unknown run', body: 'No archived run has this id. Records and recent activities link here from their own pages.', color: 'var(--warn)', border: 'dashed' }];
+      notReady = [{ title: 'Unknown run', body: 'No archived run has this id. Records and recent activities link here from their own pages.', color: 'var(--ink)', rule: 'var(--faint)', border: 'dashed' }];
     } else if (cc && cv && R) {
       const run = st.run;
       const D = this.state.data;
       const S = this.state.streams;
+      // the one intensity ramp: a split, a rep and the done-fill all take their
+      // step from the athlete's own zones (intensity.js)
+      const iz = this._iz;
+      const floors = iz ? iz.zoneFloors(D) : null;
+      const zoneOf = (hr) => (iz ? iz.zoneColor(iz.hrZoneOf(hr, floors)) : 'var(--faint)');
       const iv = run.intervals;   // add-interval-lens: the detected rep structure, shared by the track shading and the rep table below
       const km = run.distanceM ? run.distanceM / 1000 : 0;
       const paceS = km > 0 && run.durationS ? Math.round(run.durationS / km) : null;
@@ -420,14 +436,33 @@ class Component extends DCLogic {
       pg.plan = [];
       if (run.plan) {
         const P = run.plan;
-        const glyph = { done: ['✓', 'var(--good)', 'done'], swapped: ['⇄', 'var(--good)', 'swapped'],
-                        partial: ['◐', 'var(--warn)', 'partial'], missed: ['✕', 'var(--warn)', 'missed'],
+        // the verdict is a word in ink, not a traffic light: partial is still
+        // work done, and missed is drawn (a dashed faint outline), never red
+        const glyph = { done: ['✓', 'var(--ink)', 'done'], swapped: ['⇄', 'var(--ink)', 'swapped'],
+                        partial: ['◐', 'var(--ink)', 'partial'], missed: ['✕', 'var(--faint)', 'missed'],
                         // honest-compliance: calm, never amber — neither is a failure
                         rest: ['✓', 'var(--sub)', 'rest'], untracked: ['—', 'var(--sub)', 'not tracked'] }[P.status] || ['·', 'var(--sub)', P.status];
+        // outline = what the plan asked, fill = what you ran, on one scale —
+        // minutes when the coach wrote minutes, kilometres when kilometres
+        const byTime = !!P.plannedS;
+        const asked = byTime ? P.plannedS : P.plannedKm;
+        const ran = byTime ? run.durationS : km;
+        const bar = [];
+        if (asked > 0 && ran != null) {
+          const scale = Math.max(asked, ran);
+          const unit = byTime ? ((s) => Math.round(s / 60) + ' min') : ((k) => (+k).toFixed(1) + ' km');
+          bar.push({
+            planPct: +(asked / scale * 100).toFixed(1),
+            donePct: +(Math.max(0, ran) / scale * 100).toFixed(1),
+            planCls: 'plan-bar-plan' + (P.status === 'missed' ? ' plan-bar-plan--missed' : ''),
+            color: zoneOf(run.avgHr),
+            aria: 'The plan asked ' + unit(asked) + '; you ran ' + unit(ran),
+          });
+        }
         const reasonWord = { distance: 'shorter than planned', duration: 'shorter than the prescribed time', intensity: 'ran too hard for the intent' }[P.reason] || P.reason;
         pg.plan = [{
           sub: (P.wk ? P.wk + ' · ' : '') + P.date + (P.status === 'swapped' ? ' — matched to a different day than planned' : ''),
-          statusGlyph: glyph[0], statusColor: glyph[1], statusWord: glyph[2],
+          statusGlyph: glyph[0], statusColor: glyph[1], statusWord: glyph[2], bar,
           // a session the coach wrote in minutes is READ in minutes: its km is
           // only a byproduct of an assumed pace the athlete never agreed to
           planned: (P.plannedTitle || P.plannedKind || 'session') + (P.plannedS ? ' · ' + Math.round(P.plannedS / 60) + ' min' : P.plannedKm ? ' · ' + P.plannedKm + ' km' : '') + (P.plannedLoad ? ' · ' + P.plannedLoad : ''),
@@ -443,7 +478,7 @@ class Component extends DCLogic {
       // best efforts inside this run, from run_metrics (6.7)
       pg.bests = [];
       if (run.bests) {
-        const DIST = [['best1kS', '1K', 1], ['bestMileS', 'MILE', 1.609], ['best5kS', '5K', 5], ['best10kS', '10K', 10], ['bestHalfS', 'HALF', 21.0975]];
+        const DIST = [['best1kS', '1 km', 1], ['bestMileS', 'Mile', 1.609], ['best5kS', '5 km', 5], ['best10kS', '10 km', 10], ['bestHalfS', 'Half', 21.0975]];
         const rows = DIST.filter(([k]) => run.bests[k] != null).map(([k, label, dkm]) => ({
           dist: label, time: this.fmtHMS(run.bests[k]),
           pace: this.fmtPace(Math.round(run.bests[k] / dkm)) + ' /km'
@@ -487,32 +522,32 @@ class Component extends DCLogic {
         })) : [];
 
         const defs = [];
-        if (has(pace)) defs.push({ id: 'tr-pace', label: 'PACE' + (gap && has(gap) ? ' · GRADE-ADJUSTED DASHED' : ''), h: 110, height: '96px',
+        if (has(pace)) defs.push({ id: 'tr-pace', label: 'Pace' + (gap && has(gap) ? ' · grade-adjusted dashed' : ''), h: 110, height: '96px',
           ariaLabel: 'Pace by ' + (dist ? 'distance' : 'time') + (gap ? ', with grade-adjusted pace' : '') + '. Arrow keys to move the crosshair.',
           policy: { minSpan: 60, steps: [15, 30, 60, 120], fmt: cc.fmt.pace, dirLabel: 'faster ↓', clip: [0.02, 0.98] },
           series: [
             ...(gap && has(gap) ? [{ key: 'gap', name: 'Grade-adjusted', color: 'var(--series2)', values: gap, width: 1.1, dash: '3 3' }] : []),
             { key: 'pace', name: 'Pace', color: 'var(--series1)', values: pace, width: 1.6 }
           ] });
-        if (has(S.hr)) defs.push({ id: 'tr-hr', label: 'HEART RATE · ZONES SHADED', h: 100, height: '88px',
+        if (has(S.hr)) defs.push({ id: 'tr-hr', label: 'Heart rate · zones shaded', h: 100, height: '88px',
           ariaLabel: 'Heart rate over zone bands. Arrow keys to move the crosshair.',
           policy: { minSpan: 40, tickCount: 4, fmt: cc.fmt.int }, unit: 'bpm', spans,
           series: [{ key: 'hr', name: 'HR', color: 'var(--series2)', values: S.hr, width: 1.6 }] });
-        if (has(S.cad)) defs.push({ id: 'tr-cad', label: 'CADENCE', h: 76, height: '64px',
+        if (has(S.cad)) defs.push({ id: 'tr-cad', label: 'Cadence', h: 76, height: '64px',
           ariaLabel: 'Cadence. Arrow keys to move the crosshair.',
           policy: { minSpan: 30, tickCount: 3, fmt: cc.fmt.int }, unit: 'spm',
           series: [{ key: 'cad', name: 'Cadence', color: 'var(--series3)', values: S.cad, width: 1.3 }] });
-        if (has(S.elev)) defs.push({ id: 'tr-elev', label: 'ELEVATION', h: 76, height: '64px',
+        if (has(S.elev)) defs.push({ id: 'tr-elev', label: 'Elevation', h: 76, height: '64px',
           ariaLabel: 'Elevation. Arrow keys to move the crosshair.',
           policy: { minSpan: 40, tickCount: 3, fmt: cc.fmt.int }, unit: 'm',
           series: [{ key: 'elev', name: 'Elevation', color: 'var(--series4)', values: S.elev, width: 1.3 }] });
         // power and performance condition only when their columns carry data,
         // and their absence is silent (D4)
-        if (has(S.pwr)) defs.push({ id: 'tr-pwr', label: 'POWER', h: 76, height: '64px',
+        if (has(S.pwr)) defs.push({ id: 'tr-pwr', label: 'Power', h: 76, height: '64px',
           ariaLabel: 'Running power. Arrow keys to move the crosshair.',
           policy: { minSpan: 120, tickCount: 3, fmt: cc.fmt.int }, unit: 'W',
           series: [{ key: 'pwr', name: 'Power', color: 'var(--series1)', values: S.pwr, width: 1.3 }] });
-        if (has(S.pc)) defs.push({ id: 'tr-pc', label: 'PERFORMANCE CONDITION', h: 64, height: '54px',
+        if (has(S.pc)) defs.push({ id: 'tr-pc', label: 'Performance condition', h: 64, height: '54px',
           ariaLabel: 'Performance condition. Arrow keys to move the crosshair.',
           policy: { minSpan: 10, tickCount: 3, fmt: cc.fmt.int },
           series: [{ key: 'pc', name: 'Perf condition', color: 'var(--series2)', values: S.pc, width: 1.3 }] });
@@ -631,10 +666,13 @@ class Component extends DCLogic {
                 hr: s.hr != null ? s.hr : '—',
                 left: dev < 0 ? +(50 - half).toFixed(1) : 50,
                 width: +half.toFixed(1) || 0.5,
-                color: dev <= 0 ? 'var(--series1)' : 'var(--sub)',
+                color: zoneOf(s.hr),
                 rec: rc ? [{
                   time: Math.round(rc.durS) + ' s',
-                  drop: rc.hr != null && s.hr != null ? '−' + (s.hr - rc.hr) + ' bpm' : '',
+                  // HR lags a short rep, so recovery can read HIGHER than the
+                  // rep: sign the change, never print a minus before a minus
+                  drop: rc.hr != null && s.hr != null
+                    ? (rc.hr <= s.hr ? '−' + (s.hr - rc.hr) : '+' + (rc.hr - s.hr)) + ' bpm' : '',
                 }] : [],
               };
             }),
@@ -668,7 +706,7 @@ class Component extends DCLogic {
               hr: s.hr != null ? s.hr : '—',
               left: dev < 0 ? +(50 - half).toFixed(1) : 50,
               width: +half.toFixed(1) || 0.5,
-              color: dev <= 0 ? 'var(--series1)' : 'var(--sub)'
+              color: zoneOf(s.hr)
             };
           })
         }];
@@ -676,7 +714,7 @@ class Component extends DCLogic {
 
       page = [pg];
     } else {
-      notReady = [{ title: 'Loading…', body: 'Preparing the chart engine.', color: 'var(--sub)', border: 'dashed' }];
+      notReady = [{ title: 'Loading…', body: 'Preparing the chart engine.', color: 'var(--sub)', rule: 'var(--faint)', border: 'dashed' }];
     }
 
     return { rootStyle, themes, nav, notReady, page, liveText };

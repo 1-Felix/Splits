@@ -28,10 +28,14 @@ assert.deepEqual(s.week, { index: 0, of: 2, wk: "Wk 1", phase: "Re-entry", mon: 
 assert.equal(seasonOf({ race, block }, "2026-09-01").week, null);
 assert.equal(seasonOf({ race, block }, "2026-08-01").week, null);
 
-// race week: the edge is inclusive, and race day is daysToRace 0
-assert.equal(seasonOf({ race, block }, "2026-10-10").phase, "building");
-assert.equal(seasonOf({ race, block }, "2026-10-11").phase, "raceWeek");
-assert.equal(seasonOf({ race, block }, "2026-10-11").daysToRace, RACE_WEEK_DAYS);
+// race week: the seven days that end on race day, and race day is daysToRace 0
+assert.equal(RACE_WEEK_DAYS, 6);
+s = seasonOf({ race, block }, "2026-10-11");
+assert.equal(s.phase, "building", "a week out is still the plan's week, not race week");
+assert.equal(seasonOf({ race, block: [...block, { wk: "Wk 8", mon: "2026-10-05", sun: "2026-10-11" }] }, "2026-10-11").week.wk, "Wk 8",
+  "and that week stays current");
+assert.equal(seasonOf({ race, block }, "2026-10-12").phase, "raceWeek");
+assert.equal(seasonOf({ race, block }, "2026-10-12").daysToRace, RACE_WEEK_DAYS);
 s = seasonOf({ race, block }, "2026-10-18");
 assert.equal(s.phase, "raceWeek");
 assert.equal(s.daysToRace, 0);

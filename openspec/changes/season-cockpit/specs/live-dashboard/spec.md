@@ -16,8 +16,8 @@ The cockpit SHALL read the season phase from `seasonOf(data, displayToday)` on e
 - **THEN** the hero is today's planned session, with its size, target and zone
 
 #### Scenario: Race week takes the hero
-- **WHEN** the live date is within the 7 days before the race
-- **THEN** the hero is the countdown with the race week drawn, and today is a one-line row beneath it
+- **WHEN** the live date is within the seven days that end on race day
+- **THEN** the hero is the countdown with those seven days drawn, today among them, and today is a one-line row beneath it
 
 ### Requirement: A season strip heads the cockpit
 The cockpit SHALL open with a strip carrying the phase word (Open, Building, Race week, Race done), its facts, and a ribbon of weeks: plan as an outline, done kilometres as a fill, the current week marked now in the accent, races flagged, gate weeks ticked, and the open season ahead dotted. A gate SHALL be a session titled test, TT, time trial or benchmark, and not a pre-test. The countdown SHALL sit on the strip only while building.

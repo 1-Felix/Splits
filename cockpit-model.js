@@ -216,11 +216,17 @@ export function cockpitModel(D, today) {
   }
   if (week) week.max = Math.max(5, ...week.days.map((d) => Math.max(d.plan, d.done)));
 
-  // ── race week: the countdown and the race week ──────────────────────────────
+  // ── race week: the countdown and the seven days that end on race day ────────
+  // Not the race's calendar week: for a Saturday race, or on the Sunday six days
+  // out, that week would leave today and the days already done out of the hero.
   let countdown = null;
   if (season.phase === "raceWeek") {
-    const bw = blockWeekOf(block, race.date);
-    const days = bw ? weekOf(bw) : weekOf({ mon: mondayOf(race.date), days: [] });
+    const planDays = block.flatMap((w) => (w && Array.isArray(w.days) ? w.days : []));
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const iso = addDays(race.date, -i);
+      days.push(dayCol(iso, planDays.find((d) => d && d.date === iso) || null));
+    }
     const goal = parseTime(race.goalTime);
     countdown = { n: season.daysToRace, race: race.name, date: wdMon(race.date),
       goal: goal ? fmtTime(goal) : null, goalPace: num(race.goalPaceSecPerKm) ? fmtPace(race.goalPaceSecPerKm) : null,

@@ -6,10 +6,10 @@
 //
 //   open      no goal race: none set, or the last one ended more than DEBRIEF_DAYS ago
 //   building  a goal race more than RACE_WEEK_DAYS away
-//   raceWeek  the race is RACE_WEEK_DAYS or fewer days away (0 = race day)
+//   raceWeek  the seven days that end on race day: 0..RACE_WEEK_DAYS days away
 //   raceDone  the race was 1..DEBRIEF_DAYS days ago: the debrief window
 
-export const RACE_WEEK_DAYS = 7;
+export const RACE_WEEK_DAYS = 6;
 export const DEBRIEF_DAYS = 14;
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;

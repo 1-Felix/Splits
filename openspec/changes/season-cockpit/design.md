@@ -8,8 +8,8 @@ facts each phase needs (`daysToRace`, `daysSinceRace`, `lastRace`, the current b
 | Phase | Rule |
 |---|---|
 | open | no race, a race without a valid ISO date, or a race more than 14 days past |
-| building | race more than 7 days away |
-| raceWeek | race 0 to 7 days away (0 is race day) |
+| building | race more than 6 days away |
+| raceWeek | the seven days that end on race day (0 to 6 days away) |
 | raceDone | race 1 to 14 days past |
 
 The date is the live local date the page already computes (`displayToday`), so the phase moves

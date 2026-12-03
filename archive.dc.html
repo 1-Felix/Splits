@@ -17,8 +17,10 @@
 <script type="module" src="./topbar.js"></script>
 <title>Archive — SPLITS</title>
 <!-- installable shell (mobile-chrome): manifest + icons are served from our own
-     origin; theme-color is kept in step with the active theme by topbar.js. -->
-<link rel="manifest" href="./manifest.webmanifest">
+     origin; theme-color is kept in step with the active theme by topbar.js.
+     crossorigin="use-credentials" sends the SSO cookie: without it the proxy 401s
+     the manifest and Android cannot install the app. -->
+<link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
 <link rel="icon" href="./vendor/icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="./vendor/icons/apple-touch-180.png">
 <meta name="theme-color" content="#F5F6F2">

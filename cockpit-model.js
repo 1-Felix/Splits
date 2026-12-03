@@ -75,6 +75,32 @@ function dayWord(day) {
   return head && head.length <= 8 ? head : (KIND_WORD[day.kind] || "");
 }
 
+// What a planned day holds when it is opened: its steps, how it went, and the
+// coach's words. c is the day's compliance entry, if the sync judged it.
+const STATUS_WORD = { done: "done", swapped: "swapped, done on another day", partial: "partial", missed: "missed",
+  rest: "rest", untracked: "not tracked" };
+const REASON_WORD = { distance: "shorter than planned", duration: "shorter than the prescribed time",
+  intensity: "ran too hard for the intent" };
+export function dayDetail(day, c) {
+  let status = null;
+  if (c && c.plannedKind && STATUS_WORD[c.status]) {
+    status = STATUS_WORD[c.status];
+    if (c.reason) status += ", " + (REASON_WORD[c.reason] || c.reason);
+    if (num(c.actualKm)) {
+      status += ": " + c.actualKm + " km";
+      if (num(c.actualS)) status += " · " + Math.round(c.actualS / 60) + " min";
+      if (num(c.actualPaceS)) status += " @ " + fmtPace(c.actualPaceS) + "/km";
+      if (num(c.actualHr)) status += " · HR " + c.actualHr;
+    }
+  }
+  const text = (v) => (v ? String(v) : null);
+  return {
+    segments: (Array.isArray(day.segments) ? day.segments : []).filter(Boolean)
+      .map((s) => ({ label: text(s.label) || "", val: text(s.val) || "", rest: text(s.rest) })),
+    status, note: text(day.detail), extra: text(day.extra), fuel: text(day.fuel),
+  };
+}
+
 export function cockpitModel(D, today) {
   const data = D || {};
   const season = seasonOf(data, today);
@@ -154,7 +180,7 @@ export function cockpitModel(D, today) {
   const todayM = pd
     ? { kind: "plan", title: pd.title || KIND_WORD[pd.kind] || "Planned", dur: durationOf(pd), target: targetOf(pd),
         zone: planZone(pd), steps: pd.kind !== "run" ? (pd.segments || []).map((s) => s && s.label).filter(Boolean).slice(0, 5) : [],
-        day: pd, ceiling }
+        day: pd, detail: dayDetail(pd, compByDate[today]), ceiling }
     : { kind: "free", title: "Free day", dur: null, target: null, zone: null, steps: [], day: null, ceiling };
 
   // ── the open season: this week against your usual week, and the last hard/long run
@@ -195,6 +221,7 @@ export function cockpitModel(D, today) {
       word: done > 0 ? fmtKm(done) : plan > 0 ? fmtKm(plan) : planned ? dayWord(planned) : "",
       title: planned ? planned.title || KIND_WORD[planned.kind] || "Planned" : done > 0 ? "Run" : "",
       size: done > 0 ? fmtKm(done) + " km" : planned ? durationOf(planned) : null,
+      detail: planned ? dayDetail(planned, c) : null,
       day: planned || null };
   };
   const planWeek = season.week ? block[season.week.index] : null;

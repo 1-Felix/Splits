@@ -314,18 +314,27 @@ try {
       await page.keyboard.press("Escape");
       await page.waitForSelector(".sheet[role='dialog']", { state: "detached", timeout: 5000 });
     };
-    await page.click("#ck-week button.ck-day[aria-current='date']");
-    await page.waitForSelector(".sheet[role='dialog']", { timeout: 5000 });
-    let sheet = await page.innerText(".sheet");
-    assert.match(sheet, /Wed · 5K Time Trial/, "a plan day opens its sheet");
-    assert.match(sheet, /Time trial/, "with its segments");
-    assert.match(sheet, /Status\s+done: 8.4 km/, "and how it went");
-    await closeSheet();
+    const todayRow = page.locator("#ck-week button.ck-day[aria-current='date']");
+    assert.match(await todayRow.innerText(), /5K Time Trial/);
+    await todayRow.click();
+    assert.strictEqual(await todayRow.getAttribute("aria-expanded"), "true", "a plan day opens in place");
+    const opened = await page.innerText("#ck-week .ck-detail");
+    assert.match(opened, /Time trial/, "with its segments");
+    assert.match(opened, /Status\s+done: 8.4 km/, "and how it went");
+    assert.strictEqual(await page.locator(".sheet").count(), 0, "not in a sheet");
+    await todayRow.click();
+    assert.strictEqual(await page.locator("#ck-week .ck-detail").count(), 0, "and closes again");
+    const firstRow = page.locator("#ck-week button.ck-day").first();
+    await firstRow.click();
+    await todayRow.click();
+    assert.strictEqual(await page.locator("#ck-week .ck-detail").count(), 1, "one day is open at a time");
+    assert.strictEqual(await firstRow.getAttribute("aria-expanded"), "false", "opening a second day closes the first");
+    await todayRow.click();
 
     await page.click("#ck-hero .ck-link");
-    await page.waitForSelector(".sheet[role='dialog']", { timeout: 5000 });
-    assert.match(await page.innerText(".sheet"), /5K Time Trial/, "today's session details open in the sheet");
-    await closeSheet();
+    assert.match(await page.innerText("#ck-hero .ck-detail"), /Time trial/, "today's session details open in the hero");
+    await page.click("#ck-hero .ck-link");
+    assert.strictEqual(await page.locator("#ck-hero .ck-detail").count(), 0);
 
     assert.strictEqual((await page.textContent("#ck-coach .ck-note")).trim(), "Keep the long run easy and sleep early this week.",
       "the coach note is the athlete's note");

@@ -520,8 +520,8 @@
 
 .tabbar, .hdr-more { display: none; }
 
-/* ---- the bottom sheet (every width: it is also the desktop drill container's
-   phone form, and the coach note's "read the full note" destination) ---- */
+/* ---- the bottom sheet (a centred dialog on a desk; the plan-change log, the
+   coach's full note and settings) ---- */
 .sheet-backdrop {
   position: fixed; inset: 0; z-index: 70;
   background: rgba(0, 0, 0, .48);
@@ -555,6 +555,12 @@
 .sheet-swatch { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); }
 .sheet-theme[aria-pressed="true"] .sheet-swatch { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); }
 .sheet-theme[aria-pressed="true"] { font-weight: var(--fw-extrabold); }
+/* a desk has no thumb and no bottom edge to pull from: the sheet is a dialog */
+@media (min-width: 901px) {
+  .sheet-backdrop { align-items: center; padding: var(--sp-6); }
+  .sheet { max-width: 640px; max-height: 80dvh; border-bottom: 1px solid var(--line); border-radius: var(--r-lg); padding-bottom: 0; }
+  .sheet-grip { display: none; }
+}
 
 /* ---- view transitions: NOT enabled, and the reason is measured ----
    The design expected `@view-transition { navigation: auto }` to be free

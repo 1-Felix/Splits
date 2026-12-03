@@ -77,7 +77,7 @@ const heightFor = (w) => (w <= 700 ? 844 : 1600);
 const LAYOUT = {
   "#ck-strip":   { 1920: 3, 1600: 3, 1200: 3, 768: 3, 390: 0, 360: 0 },
   ".ck-grid":    { 1920: 3, 1600: 3, 1200: 3, 768: 2, 390: 0, 360: 0 },
-  ".ck-ag-row":  { 1920: 4, 1600: 4, 1200: 4, 768: 4, 390: 4, 360: 4 },
+  ".ck-ag-row":  { 1920: 5, 1600: 5, 1200: 5, 768: 5, 390: 5, 360: 5 },
 };
 
 // /progress (progress-views 8.1): the relocated chart grid reflows like the

@@ -41,6 +41,24 @@ export function renderCockpit(R, m, o) {
   const lbl = (text, when, tag) => h(tag || "h2", { className: "ck-lbl" }, text, when ? h("span", { className: "ck-when" }, when) : null);
   const sec = (key, extra, ...kids) => h("section", { key, id: "ck-" + key, "data-section": key, className: "ck-sec ck-" + key + (extra ? " " + extra : "") }, ...kids);
   const more = (label, onClick) => h("button", { type: "button", className: "ck-more", onClick }, label);
+  // a planned day opens in place, under what was activated; one at a time
+  const isOpen = (key) => o.openDay === key;
+  const chev = (open) => h("span", { className: "ck-chev", "aria-hidden": "true" }, open ? "▾" : "▸");
+  const detail = (key, det, head) => {
+    const line = (k, v) => h("p", { className: "ck-dt-line" }, h("span", { className: "ck-dt-k" }, k), " ", v);
+    const empty = !det.segments.length && !det.status && !det.note && !det.extra && !det.fuel;
+    return h("div", { key: "dt", id: "ck-dt-" + key.replace(/[^\w-]/g, ""), className: "ck-detail" },
+      head ? h("p", { className: "ck-dt-head" }, head) : null,
+      det.note ? h("p", { className: "ck-dt-note" }, det.note) : null,
+      det.segments.length ? h("dl", { className: "ck-dt-segs" }, det.segments.map((s, i) => h("div", { key: i },
+        h("dt", null, s.label), h("dd", null, s.val, s.rest ? h("span", { className: "ck-dt-rest" }, " · " + s.rest) : null)))) : null,
+      det.status ? line("Status", det.status) : null,
+      det.extra ? line("Also", det.extra) : null,
+      det.fuel ? line("Fuel", det.fuel) : null,
+      empty ? h("p", { className: "ck-dt-note" }, "No further detail was written for this day.") : null);
+  };
+  const opener = (key) => ({ "aria-expanded": String(isOpen(key)), "aria-controls": "ck-dt-" + key.replace(/[^\w-]/g, ""),
+    onClick: () => o.onDay(key) });
   const fact = (k, v, unit, key) => h("div", { key: key || k, className: "ck-fact" }, h("dt", null, k),
     h("dd", null, h("b", { className: "ck-num" }, v), unit ? h("span", { className: "ck-unit" }, " " + unit) : null));
 
@@ -65,17 +83,20 @@ export function renderCockpit(R, m, o) {
 
   // ── a planned week: one row a day, named, a plan day opens its sheet ──────
   const agenda = (days, max) => h("ol", { className: "ck-agenda" }, days.map((d) => {
-    const cls = "ck-day ck-ag-row" + (d.today ? " is-today" : "") + (d.missed ? " is-missed" : "");
+    const key = "wk:" + d.date, open = !!d.day && isOpen(key);
+    const cls = "ck-day ck-ag-row" + (d.today ? " is-today" : "") + (d.missed ? " is-missed" : "") + (open ? " is-open" : "");
     const kids = [
       h("span", { key: "d", className: "ck-ag-d" }, h("span", { className: "ck-ag-dow" }, d.dow), " ", h("span", { className: "ck-ag-num ck-num" }, d.dnum)),
       h("span", { key: "b", className: "ck-ag-bar" }, dayHBar(R, d, max, 48)),
       h("span", { key: "t", className: "ck-ag-t" }, d.title),
       h("span", { key: "s", className: "ck-ag-s ck-num" }, d.size || ""),
+      d.day ? h("span", { key: "c" }, chev(open)) : h("span", { key: "c" }),
     ];
     const common = { className: cls, "aria-label": dayAria(d), "aria-current": d.today ? "date" : undefined };
     return h("li", { key: d.date }, d.day
-      ? h("button", { ...common, type: "button", onClick: () => o.onDay(d.day) }, ...kids)
-      : h("div", common, ...kids));
+      ? h("button", { ...common, type: "button", ...opener(key) }, ...kids)
+      : h("div", common, ...kids),
+      open ? detail(key, d.detail) : null);
   }));
 
   // ── a week of days: one column each, a plan day opens its sheet ───────────
@@ -91,8 +112,8 @@ export function renderCockpit(R, m, o) {
       ];
       const aria = dayAria(d);
       return d.day
-        ? h("button", { key: d.date, type: "button", className: "ck-day is-plan" + (d.today ? " is-today" : ""), "aria-label": aria,
-            "aria-current": d.today ? "date" : undefined, onClick: () => o.onDay(d.day) }, ...kids)
+        ? h("button", { key: d.date, type: "button", className: "ck-day is-plan" + (d.today ? " is-today" : "") + (isOpen("cd:" + d.date) ? " is-open" : ""),
+            "aria-label": aria, "aria-current": d.today ? "date" : undefined, ...opener("cd:" + d.date) }, ...kids)
         : h("div", { key: d.date, className: "ck-day" + (d.today ? " is-today" : ""), "aria-label": aria,
             "aria-current": d.today ? "date" : undefined }, ...kids);
     }));
@@ -102,25 +123,27 @@ export function renderCockpit(R, m, o) {
   const today = (big, W) => {
     const t = m.today;
     if (!big) {
-      // a row: the label, the session (it opens the sheet) and its size on one line
+      // a row: the label, the session (it opens below) and its size on one line
       const dur = [t.dur, t.target].filter(Boolean).join(" · ");
       const kids = [h("div", { key: "lr", className: "ck-t-row" }, lbl("Today"),
-        t.day ? h("button", { type: "button", className: "ck-t-title ck-t-btn", onClick: () => o.onDay(t.day) }, t.title)
+        t.day ? h("button", { type: "button", className: "ck-t-title ck-t-btn", ...opener("today") }, t.title, " ", chev(isOpen("today")))
           : h("p", { className: "ck-t-title" }, t.title),
         dur ? h("span", { className: "ck-t-dur ck-num" }, dur) : null)];
+      if (t.day && isOpen("today")) kids.push(detail("today", t.detail));
       if (t.ceiling != null || t.zone != null) kids.push(h("div", { key: "zs", className: "ck-zs" }, zScale(R, { ceiling: t.ceiling, planned: t.zone }, Math.min(W, 380))));
       return kids;
     }
     // the session's detail sits on the label row, so it costs the first screen
     // no height of its own
     const kids = [h("div", { key: "lr", className: "ck-lbl-row" }, lbl("Today"),
-      t.day ? h("button", { type: "button", className: "ck-link", onClick: () => o.onDay(t.day) }, "Session details") : null)];
+      t.day ? h("button", { type: "button", className: "ck-link", ...opener("today") }, "Session details ", chev(isOpen("today"))) : null)];
     kids.push(h("div", { key: "th", className: "ck-t-head" },
       h("p", { className: "ck-hero-t" + (t.title.length > 12 ? " is-long" : "") }, t.title),
       t.dur ? h("span", { className: "ck-t-dur ck-num" }, t.dur) : null));
     if (t.target) kids.push(h("p", { key: "tg", className: "ck-t-target ck-num" }, t.target));
     if (t.steps.length) kids.push(h("ul", { key: "st", className: "ck-steps" }, t.steps.map((s, i) => h("li", { key: i }, s))));
     if (t.ceiling != null || t.zone != null) kids.push(h("div", { key: "zs", className: "ck-zs" }, zScale(R, { ceiling: t.ceiling, planned: t.zone }, Math.min(W, 380))));
+    if (t.day && isOpen("today")) kids.push(detail("today", t.detail));
     if (m.open) kids.push(openFacts(W));
     return kids;
   };
@@ -154,6 +177,8 @@ export function renderCockpit(R, m, o) {
           c.goal ? h("p", { className: "ck-cd-goal" }, "Goal ", h("b", { className: "ck-num" }, c.goal),
             c.goalPace ? h("span", { className: "ck-num" }, " · " + c.goalPace + " /km") : null) : null)),
       dayStrip(c.days, c.max, W, true),
+      ...c.days.filter((d) => d.day && isOpen("cd:" + d.date))
+        .map((d) => detail("cd:" + d.date, d.detail, d.dow + " · " + d.title)),
     ];
   };
   const side = (k, v, unit) => h("div", { key: k, className: "ck-db-f" }, h("dt", null, k),

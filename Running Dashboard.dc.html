@@ -174,7 +174,7 @@
   .ck-d-word{max-width:100%;overflow:hidden;font-size:11px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
   .ck-d-word.is-missed{font-weight:500;color:var(--ck-faint)}
   .ck-agenda{margin:0;padding:0;border-top:1px solid var(--line);list-style:none}
-  .ck-ag-row{display:grid;grid-template-columns:50px 48px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font:inherit;text-align:left}
+  .ck-ag-row{display:grid;grid-template-columns:50px 48px minmax(0,1fr) auto 12px;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font:inherit;text-align:left}
   .ck-ag-row.is-today{box-shadow:inset 3px 0 0 var(--accent)}
   .ck-ag-dow{font-size:12px;color:var(--sub)}
   .ck-ag-num{font-size:15px;font-weight:700}
@@ -182,6 +182,17 @@
   .ck-ag-t{overflow:hidden;font-size:14px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
   .ck-ag-s{font-size:13px;color:var(--sub);white-space:nowrap}
   .ck-ag-row.is-missed .ck-ag-t,.ck-ag-row.is-missed .ck-ag-s{color:var(--ck-faint)}
+  button.ck-ag-row:hover,.ck-ag-row.is-open,button.ck-day.is-open{background:var(--panel)}
+  .ck-chev{font-size:11px;color:var(--sub)}
+  .ck-detail{display:flex;flex-direction:column;gap:8px;padding:10px 8px 14px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px;line-height:1.45}
+  .ck-dt-head{font-size:14px;font-weight:700}
+  .ck-dt-note{color:var(--sub)}
+  .ck-dt-segs{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:0}
+  .ck-dt-segs>div{display:contents}
+  .ck-dt-segs dt{font-weight:600}
+  .ck-dt-segs dd{margin:0}
+  .ck-dt-rest{color:var(--sub)}
+  .ck-dt-k{font-weight:700}
 
   /* coach */
   .ck-note{font-size:15px;line-height:1.45}
@@ -277,12 +288,13 @@
 class Component extends DCLogic {
   // theme, registry, sync machine, greeting and nav all live in topbar.js
   // (shared across pages, design D8); this component only holds the state.
-  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper', data: null, expandedRun: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false };
+  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper', data: null, expandedRun: null, openDay: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false };
 
   tb() { return window.SplitsTopbar; }
 
   setTheme = (name) => { this.tb() && this.tb().persistTheme(name); this.setState({ theme: name }); };
   toggleRun = (i) => { this.setState({ expandedRun: this.state.expandedRun === i ? null : i }); };
+  toggleDay = (k) => { this.setState({ openDay: this.state.openDay === k ? null : k }); };
 
   // ---- sync pill (machine in topbar.js — one implementation, every page) ----
   syncNow = () => { this.tb() && this.tb().syncNow(this); };
@@ -362,58 +374,6 @@ class Component extends DCLogic {
       wrap.appendChild(item);
     }
     tb.openSheet({ title: 'Plan changes', node: wrap });
-  };
-
-  // A planned day opens in the sheet at every width: its segments, how it
-  // went (compliance), and the coach's detail text.
-  openDaySheet = (d) => {
-    const tb = this.tb(); if (!tb || !tb.openSheet || !d) return;
-    const D = this.data() || {};
-    const cd = ((D.compliance && D.compliance.days) || []).find((c) => c && c.date === d.date && c.plannedKind) || null;
-    const WORD = { done: 'done', swapped: 'swapped, done on another day', partial: 'partial', missed: 'missed',
-                   rest: 'rest', untracked: 'not tracked' };
-    const REASON = { distance: 'shorter than planned', duration: 'shorter than the prescribed time',
-                     intensity: 'ran too hard for the intent' };
-    const doc = document, wrap = doc.createElement('div');
-    const line = (label, text, cls) => {
-      const row = doc.createElement('div');
-      row.className = cls || 'wk-extra';
-      if (label) {
-        const l = doc.createElement('span');
-        l.className = 'wk-lbl';
-        l.textContent = label + ' ';
-        row.appendChild(l);
-      }
-      row.appendChild(doc.createTextNode(text));
-      wrap.appendChild(row);
-    };
-    for (const s of d.segments || []) {
-      const row = doc.createElement('div');
-      row.className = 'wk-seg';
-      for (const [cls, t] of [['wk-seg-l', s.label], ['wk-seg-v', s.val], ['wk-seg-r', s.rest ? '· ' + s.rest : '']]) {
-        const el = doc.createElement('span');
-        el.className = cls;
-        el.textContent = t || '';
-        row.appendChild(el);
-      }
-      wrap.appendChild(row);
-    }
-    if (cd && WORD[cd.status]) {
-      let t = WORD[cd.status];
-      if (cd.reason) t += ', ' + (REASON[cd.reason] || cd.reason);
-      if (cd.actualKm != null) {
-        t += ': ' + cd.actualKm + ' km';
-        if (cd.actualS) t += ' · ' + Math.round(cd.actualS / 60) + ' min';
-        if (cd.actualPaceS) t += ' @ ' + this.fmtPace(cd.actualPaceS) + '/km';
-        if (cd.actualHr) t += ' · HR ' + cd.actualHr;
-      }
-      line('Status', t);
-    }
-    if (d.extra) line('Also', d.extra);
-    if (d.fuel) line('Fuel', d.fuel);
-    if (d.detail) line('', d.detail, 'wk-note');
-    if (!wrap.childNodes.length) line('', 'No further detail was written for this day.', 'wk-note');
-    tb.openSheet({ title: (d.day ? d.day + ' · ' : '') + (d.title || 'Planned'), node: wrap });
   };
 
   data() { return this.state.data || this.buildData(); }
@@ -536,8 +496,8 @@ class Component extends DCLogic {
     if (R && this._model && this._view) {
       const lay = this.layout();
       body = this._view.renderCockpit(R, this._model.cockpitModel(D, displayToday), {
-        mode: lay.mode, cw: lay.cw, expandedRun: this.state.expandedRun,
-        onRun: this.toggleRun, onDay: this.openDaySheet, onNote: this.openNote, onLog: this.openLog,
+        mode: lay.mode, cw: lay.cw, expandedRun: this.state.expandedRun, openDay: this.state.openDay,
+        onRun: this.toggleRun, onDay: this.toggleDay, onNote: this.openNote, onLog: this.openLog,
       });
     }
 

@@ -621,23 +621,24 @@ try {
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"), null, { timeout: 5000 });
 
-    // a planned day's detail opens in the sheet; the week below it does not move
+    // a planned day opens in place, right under its row, and closes again
     const dayBtn = page.locator("#ck-week button.ck-day").first();
     assert.ok(await dayBtn.count(), "the week offers its planned days");
     const beforeH = await page.evaluate(() => document.querySelector(".app-root").scrollHeight);
     await dayBtn.click();
-    await page.waitForSelector(".sheet-backdrop .sheet", { timeout: 5000 });
-    const day = await page.evaluate(() => ({
-      body: document.querySelector(".sheet-body").innerText.trim().length,
-      top: Math.round(document.querySelector(".sheet").getBoundingClientRect().top),
-      vh: window.innerHeight,
-      docH: document.querySelector(".app-root").scrollHeight,
-    }));
-    assert.ok(day.body > 0, "the day's detail is in the sheet");
-    assert.ok(day.top < day.vh, "and the sheet's head is in the viewport");
-    assert.strictEqual(day.docH, beforeH, "the week below it did not move");
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"), null, { timeout: 5000 });
+    const day = await page.evaluate(() => {
+      const row = document.querySelector("#ck-week button.ck-day[aria-expanded='true']");
+      const det = document.querySelector("#ck-week .ck-detail");
+      return { open: !!row, body: det ? det.innerText.trim().length : 0,
+               under: !!(row && det && Math.abs(det.getBoundingClientRect().top - row.getBoundingClientRect().bottom) <= 2),
+               scrollW: document.documentElement.scrollWidth, sheet: !!document.querySelector(".sheet") };
+    });
+    assert.ok(day.open && day.body > 0, "the day's detail opens");
+    assert.ok(day.under, "right under its row");
+    assert.ok(!day.sheet, "not in a sheet");
+    assert.ok(day.scrollW <= PHONE.width + 1, "the detail does not widen the document");
+    await dayBtn.click();
+    assert.strictEqual(await page.evaluate(() => document.querySelector(".app-root").scrollHeight), beforeH, "closing it restores the page");
 
     // every day of the week is a whole touch target
     const dayW = await page.evaluate(() => Math.min(...[...document.querySelectorAll("#ck-week .ck-day")]

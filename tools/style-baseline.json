@@ -17,7 +17,7 @@
   },
   ".ck-ag-row": {
     "display": "grid",
-    "grid-template-columns": "50px 48px 142.047px 38.9531px",
+    "grid-template-columns": "50px 48px 120.047px 38.9531px 12px",
     "gap": "10px"
   },
   "#ck-hero": {

@@ -68,7 +68,7 @@ The cockpit SHALL place, for 5K, 10K, half and marathon on one pace axis, the be
 - **THEN** the 5K row shows no best from that activity
 
 ### Requirement: The week is drawn in the plan grammar
-The cockpit SHALL show seven days: the current plan week when it carries days, otherwise the last seven days. Each day SHALL draw its plan as an outline in its intensity zone and its done kilometres as a fill; a missed day SHALL be a dashed outline in the faint colour and never red; today SHALL be marked in the accent. A day with a plan SHALL be a button of at least 44 px that opens the day in the sheet. In race week the week is the hero's and is not repeated.
+The cockpit SHALL show seven days: the current plan week when it carries days, otherwise the last seven days. Each day SHALL draw its plan as an outline in its intensity zone and its done kilometres as a fill; a missed day SHALL be a dashed outline in the faint colour and never red; today SHALL be marked in the accent. A day with a plan SHALL be a button of at least 44 px that opens the day in place, under it. In race week the week is the hero's and is not repeated.
 
 #### Scenario: A missed run is not an alarm
 - **WHEN** a planned run day has passed with no kilometres
@@ -137,15 +137,15 @@ The dashboard SHALL compute a live "display-today" from the viewer's current loc
 - **THEN** the cockpit reads the open season with no edit to the plan
 
 ### Requirement: Planned workouts expand to a structured detail view
-A planned day SHALL open its detail in the sheet. A run day SHALL present a structured breakdown (its target pace, target zone and segments such as warm-up, reps with rest and cool-down) together with how the day went when compliance data exists. Non-run days SHALL show their title and descriptive detail. Opening a day SHALL be operable by keyboard and SHALL NOT move the page beneath the sheet.
+A planned day SHALL open its detail in place, directly under the week row, today's session or the race-week day that was activated, one day at a time; a second activation SHALL close it. A run day SHALL present its segments together with how the day went when compliance data exists. Non-run days SHALL show their title and descriptive detail. Opening a day SHALL be operable by keyboard.
 
 #### Scenario: Expanding a quality run shows its segments and pace
 - **WHEN** the viewer activates today's time-trial day in the week
-- **THEN** the sheet shows the session's target, its segments and its status, such as "done: 8.4 km"
+- **THEN** the day opens under its row with its segments and its status, such as "done: 8.4 km", and no sheet opens
 
 #### Scenario: Expanding a second day collapses the first
-- **WHEN** one day's sheet has been closed and the viewer activates a different day
-- **THEN** the sheet shows the newly activated day only; one day is open at a time
+- **WHEN** one day is open and the viewer activates a different day
+- **THEN** the first closes and only the newly activated day is open
 
 #### Scenario: A non-run day expands without a pace breakdown
 - **WHEN** the viewer activates a strength or cross-training day

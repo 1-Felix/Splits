@@ -120,6 +120,8 @@ function clean(model, label) {
   assert.equal(wed.title, "5K Time Trial", "a planned day is named by its session");
   assert.equal(wed.size, "11.4 km", "a day run states what was run");
   assert.equal(tue.size, tue.plan + " km", "a missed day states what was planned");
+  assert.ok(wed.detail && Array.isArray(wed.detail.segments), "a planned day carries what opens under it");
+  assert.equal(m.today.detail.segments.length, wed.detail.segments.length, "today's details are the same day's");
   assert.equal(m.last.plan.label, "5K Time Trial", "the planned entry judges the day, not the extra run");
   assert.deepEqual(m.stand.rows.map((r) => [r.dist, r.goal]), [["5K", null], ["10K", null], ["Half", 7199], ["Marathon", null]],
     "the goal sits on its own distance only");

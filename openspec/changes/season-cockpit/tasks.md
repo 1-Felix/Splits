@@ -39,5 +39,5 @@
 
 ## 9. Verification
 - [x] 9.1 `pnpm test`, `pnpm run test:layout`, pytest all green.
-- [ ] 9.2 Screenshots of every phase for both athletes at 390 and 1440, before and after.
+- [x] 9.2 Screenshots of every phase for both athletes at 390 and 1440, before and after.
 - [ ] 9.3 Real-phone check on both instances (carried from make-mobile-native 10.7) after deploy.

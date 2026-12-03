@@ -263,10 +263,9 @@ export const PHONE_MAX = 700;
 // Every chart is drawn in a 600-unit frame and stretched to its card. Passing
 // the rendered CSS width lets the engine make density decisions on screen
 // instead of in frame units. It is DERIVED from the layout contract, not
-// measured: .app-root's padding is clamp(16px, 4vw, 40px), a .card adds 16px of
-// padding and a 1px border on each side, and below the phone tier every chart
-// grid is a single column. That is exactly the 324px the audit measured a
-// cockpit chart at on a 390px viewport.
+// measured: .app-root's padding is clamp(16px, 4vw, 40px), a .card is a
+// rule-separated module with no side padding or side border, and below the
+// phone tier every chart grid is a single column: 358px on a 390px viewport.
 //
 // Above the phone tier it returns null, and the engine then leaves the frame
 // alone: a chart rendered wider than 600 CSS px keeps today's geometry, so
@@ -275,7 +274,7 @@ export function chartCssWidth(vw) {
   const w = vw != null ? vw : (typeof window !== "undefined" ? window.innerWidth : null);
   if (!w || w > PHONE_MAX) return null;
   const pad = Math.min(40, Math.max(16, w * 0.04));
-  const card = 17;   // .card padding (16) + border (1)
+  const card = 0;    // .card is a rule-separated module: no side padding, no side border
   return Math.max(200, Math.round(w - 2 * pad - 2 * card));
 }
 

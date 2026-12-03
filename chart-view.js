@@ -58,7 +58,7 @@ export function renderChart(spec, React) {
     svgKids.push(h("rect", {
       key: "repband-" + i, className: "rep-band",
       x: b.x, y: plot.y, width: b.width, height: plot.h,
-      fill: "var(--accentFade)", "aria-hidden": "true",
+      fill: "var(--panel2)", "aria-hidden": "true",
     }));
   });
 
@@ -94,7 +94,7 @@ export function renderChart(spec, React) {
     if (l.kind === "band") {
       svgKids.push(h("path", {
         key: "L" + li, d: l.d,
-        style: { fill: l.fill || (l.role === "ribbon" ? "var(--accentFade)" : "var(--grid)") },
+        style: { fill: l.fill || (l.role === "ribbon" ? "color-mix(in srgb, var(--ink) 9%, transparent)" : "var(--grid)") },
         opacity: l.opacity != null ? l.opacity : (l.role === "ribbon" ? 1 : 0.9),
       }));
     } else if (l.kind === "rule") {
@@ -369,7 +369,7 @@ export function renderChart(spec, React) {
         }, r.t)
       : h("div", {
           key: "r" + ri,
-          style: { color: r.em ? "var(--ink)" : "var(--sub)", fontWeight: r.em ? "800" : "600", fontFamily: "'JetBrains Mono',monospace" },
+          style: { color: r.em ? "var(--ink)" : "var(--sub)", fontWeight: r.em ? "800" : "600", fontFamily: "inherit" },
         }, r.t))));
   }
 

@@ -106,6 +106,20 @@ at a glance. The answer is depth in the marks, not sentences beside them:
 - The zone scale prints each zone's bpm under its name; the ready-for bracket's card names the
   top bpm it allows. These are labels a runner uses on the watch, not prose.
 - The year grid keeps the chart engine's own card; both cards share one look.
+- Whatever stands for a run leads to it (Felix: "clicking one of the bars … should go to the run").
+  A run day's bar first opens the run in place (Felix's call on review: details under the chart,
+  the full run one link away), the same view as an opened recent run, from data already on the
+  page. A PB knows its activity id, so it is a plain link: its card is already the preview.
+  Everything else knows only a date; the
+  year grid's lazy archive lookup becomes the page's one `lookupDay(from, …)`: one run opens,
+  several list in the section that asked (`from`), so the chooser appears where the finger was.
+  Nothing is fetched until a run is asked for, and without an archive nothing is a link. The
+  lookup draws nothing for its first half second: most lookups end in a navigation, and a
+  loading line that flashes for 100 ms reads as a glitch.
+- A click on a button or link puts the hover card away: it would cover what the click opened.
+- A PB that sits under the "now" ring would be unreachable, so when the two are within 24 px one
+  card holds both, and run links are drawn over every other target.
+- A mouse focus on a chart draws no ring; only the keyboard does (`:focus:not(:focus-visible)`).
 
 ## D9. Plan contract widens, carefully
 

@@ -142,6 +142,36 @@ Every cockpit mark that stands for more than its label SHALL carry a card with w
 - **THEN** its card shows, and a second tap or a tap elsewhere puts it away
 - **AND** a tap on a planned day's bar opens the day in place and shows no card over it
 
+### Requirement: Whatever stands for a run leads to it
+A run day's bar SHALL open the run in place, as an opened recent run shows it. When the archive is present, every mark that stands for a run SHALL lead to its page: a PB by the run that set it; an opened run day, the last run, an opened recent run and the race result by their date, looked up only when asked. One run SHALL open; several SHALL be listed in the section that asked. Without an archive nothing SHALL be a link.
+
+#### Scenario: A run day's bar
+- **WHEN** the viewer clicks the bar of a past day with a run
+- **THEN** the run opens under the week, with its line, splits, minutes per zone and an Open run link, and nothing is fetched
+
+#### Scenario: Open run
+- **WHEN** the viewer follows Open run on a day with one run
+- **THEN** that run's page opens, and the archive was asked about that day alone
+
+#### Scenario: A PB
+- **WHEN** the viewer clicks the 5K PB on Where you stand
+- **THEN** the run that set it opens, with no lookup
+
+#### Scenario: A day of two runs
+- **WHEN** the viewer opens the race result and race day holds two runs
+- **THEN** both are listed under the result, and nothing opens on its own
+
+#### Scenario: No archive
+- **WHEN** the instance has no archive
+- **THEN** a run day still opens what the page holds, and no PB, day or row offers a link
+
+### Requirement: A click on the year draws no ring
+A click or a tap on the year grid SHALL focus it, so its arrow keys work from there, and SHALL draw no focus ring; the keyboard SHALL still draw one.
+
+#### Scenario: Clicking a day
+- **WHEN** the viewer clicks a day of the year
+- **THEN** its card shows, no ring is drawn, and the arrow keys walk on from that day
+
 ### Requirement: A run day's bar shows how hard it was
 A day bar SHALL split what was run by the minutes the day's runs spent in each heart-rate zone, easiest at the base (or the left, lying down), on the one intensity ramp; a day without zone minutes SHALL keep one fill in its zone.
 

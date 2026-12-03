@@ -328,6 +328,9 @@
    tokens — identity is carried by the swatch/mark beside them, never by
    colouring the text itself. */
 .chart-svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+/* a click or a tap focuses the chart too (its arrow keys work from there), but
+   only the keyboard gets a ring: the browser's own ring on a mouse focus is noise */
+.chart-svg:focus:not(:focus-visible) { outline: none; }
 .chart-ytick { font-size: 9.5px; font-weight: var(--fw-semibold); color: var(--sub); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chart-xtick { font-size: 9.5px; font-weight: var(--fw-semibold); color: var(--sub); line-height: 1; white-space: nowrap; }
 .chart-flag  { font-size: 9px; font-weight: var(--fw-bold); color: var(--sub); line-height: 1; }

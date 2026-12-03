@@ -319,35 +319,52 @@ export function paceAxis(R, rows, W) {
   }
   kids.push(text(R, L - 8, y0 + Hh + 8, "per km", "ck-st-ax", "end"));
   kids.push(text(R, Rt, y0 + Hh + 8, "faster", "ck-st-ax ck-st-f", "end"));
-  const hits = [];
-  const mark = (key, x, cy, lines) => hits.push(R.createElement("circle", { key, className: "ck-hit", cx: r1(x), cy, r: 12, "data-tip": tipOf(...lines) }));
+  const hits = [], links = [];
+  const mark = (key, x, cy, lines, href) => {
+    if (!href) { hits.push(R.createElement("circle", { key, className: "ck-hit", cx: r1(x), cy, r: 12, "data-tip": tipOf(...lines) })); return; }
+    // a PB is a run: its mark is a link to it, drawn over every other target,
+    // and the link carries the card so focusing it shows the card too
+    // a finger-sized target (46 px: the svg may render a little scaled down),
+    // and a ring that shows on hover and focus
+    links.push(R.createElement("a", { key, href, className: "ck-runmark", "data-tip": tipOf(...lines, "open the run →"),
+      "aria-label": lines.slice(0, 2).join(", ") + ", open the run" },
+      R.createElement("circle", { key: "r", className: "ck-runmark-ring", cx: r1(x), cy, r: 9 }),
+      R.createElement("circle", { key: "h", className: "ck-hit", cx: r1(x), cy, r: 23 })));
+  };
   rs.forEach((r, i) => {
     const cy = y0 + i * rowH + 26, k = "r" + i;
     kids.push(text(R, 0, cy + 5, r.dist, "ck-st-d"));
     kids.push(R.createElement("line", { key: k + "l", x1: L, y1: cy, x2: Rt, y2: cy, stroke: "var(--ck-faint)", strokeWidth: 1 }));
     const above = [], below = [], flags = [];
+    // marks closer than their targets are wide would hide one another: the PB's
+    // card holds them instead (a link's target is wider, so it reaches further)
+    const pbX = r.pb ? X(per(r, r.pb)) : null, near = r.href ? 36 : 24;
+    const pbLines = r.pb ? [r.dist + " PB", fmtTime(r.pb) + " · " + fmtPace(per(r, r.pb)) + " /km", r.pbOn] : null;
+    const folds = (x) => pbX != null && Math.abs(x - pbX) < near;
     if (r.goal) {
       const x = X(per(r, r.goal));
       flags.push([x - 3, x + 11]);                                           // the pole and its pennant
       kids.push(R.createElement("line", { key: k + "gl", x1: r1(x), y1: cy + 8, x2: r1(x), y2: cy - 15, stroke: "var(--ink)", strokeWidth: 1.5 }));
       kids.push(R.createElement("path", { key: k + "gf", d: `M${r1(x)} ${cy - 15} l8 3.5 l-8 3.5 Z`, fill: "var(--ink)" }));
       below.push({ x, t: "goal " + fmtTime(r.goal), cls: "ck-st-goal" });   // under the line, clear of the flag
-      mark(k + "hg", x, cy - 4, [r.dist + " goal", fmtTime(r.goal) + " · " + fmtPace(per(r, r.goal)) + " /km"]);
+      if (folds(x)) pbLines.push(r.dist + " goal " + fmtTime(r.goal));
+      else mark(k + "hg", x, cy - 4, [r.dist + " goal", fmtTime(r.goal) + " · " + fmtPace(per(r, r.goal)) + " /km"]);
     }
     if (r.pb) {
-      const x = X(per(r, r.pb));
-      kids.push(R.createElement("circle", { key: k + "pb", cx: r1(x), cy, r: 5, fill: "var(--ck-record)" }));
-      below.push({ x, t: "PB " + fmtTime(r.pb), cls: "ck-st-pb" });
-      mark(k + "hp", x, cy, [r.dist + " PB", fmtTime(r.pb) + " · " + fmtPace(per(r, r.pb)) + " /km", r.pbOn]);
+      kids.push(R.createElement("circle", { key: k + "pb", cx: r1(pbX), cy, r: 5, fill: "var(--ck-record)" }));
+      below.push({ x: pbX, t: "PB " + fmtTime(r.pb), cls: "ck-st-pb" });
     }
     if (r.now) {
       const x = X(per(r, r.now));
       kids.push(R.createElement("circle", { key: k + "nw", cx: r1(x), cy, r: 7.5, fill: "none", stroke: "var(--accent)", strokeWidth: 2,
         strokeDasharray: r.est ? "3 2.5" : undefined }));
       above.push({ x, t: fmtTime(r.now) + (r.est ? " est." : ""), cls: "ck-st-now" });
-      mark(k + "hn", x, cy, [r.dist + (r.est ? " estimate" : " now"), fmtTime(r.now) + " · " + fmtPace(per(r, r.now)) + " /km",
-        r.est ? "from your half prediction" : "Garmin's prediction"]);
+      const nowLines = [r.dist + (r.est ? " estimate" : " now"), fmtTime(r.now) + " · " + fmtPace(per(r, r.now)) + " /km",
+        r.est ? "from your half prediction" : "Garmin's prediction"];
+      if (folds(x)) pbLines.push(nowLines[0] + " " + fmtTime(r.now));
+      else mark(k + "hn", x, cy, nowLines);
     }
+    if (r.pb) mark(k + "hp", pbX, cy, pbLines, r.href);
     // right to left so no label runs off the edge, into its neighbour or
     // through the goal flag (a label that would cross the flag steps beside it)
     const place = (arr, y, avoid = []) => {
@@ -370,5 +387,5 @@ export function paceAxis(R, rows, W) {
     place(above, cy - 13, flags);
     place(below, cy + 21);
   });
-  return svg(R, W, y0 + Hh + 12, "ck-stand", "Race times: personal bests against what you could run now", kids.concat(hits));
+  return svg(R, W, y0 + Hh + 12, "ck-stand", "Race times: personal bests against what you could run now", kids.concat(hits, links));
 }

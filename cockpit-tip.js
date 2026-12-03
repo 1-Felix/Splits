@@ -3,8 +3,8 @@
 // A mark says what it holds in a data-tip attribute: lines joined by "\n", the
 // first a heading. installTips(root) listens once on the page root and shows
 // the card for the mark a mouse is over, a finger taps or the keyboard
-// focuses. A tap inside a button is the button's own action (a day opens in
-// place), so it shows no card. The card wears the chart engine's .pop look, sits
+// focuses. A tap or a click inside a button is the button's own action (a day
+// opens in place), so it shows no card and puts one away. The card wears the chart engine's .pop look, sits
 // above the mark (below when there is no room) and never leaves the screen.
 // It lives inside root because the theme's tokens are set there.
 
@@ -58,9 +58,11 @@ export function installTips(root) {
     }],
     ["pointerleave", (e) => { if (e.pointerType !== "touch" && !pinned) hide(); }],
     ["click", (e) => {
-      if (!touch) { if (pinned) hide(); return; }
+      // a click on a button or a link acts: the card it showed would cover what opens
+      const acts = !!(e.target.closest && e.target.closest("button, a"));
+      if (!touch) { if (pinned || acts) hide(); return; }
       const el = markOf(e.target);
-      if (!el || (e.target.closest && e.target.closest("button, a"))) { hide(); return; }
+      if (!el || acts) { hide(); return; }
       if (el === cur && pinned) { hide(); return; }
       show(el); pinned = true;
     }],

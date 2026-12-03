@@ -265,7 +265,7 @@ export function cockpitModel(D, today) {
     if (missed) tip.push("missed");
     else if (doneOther) tip.push("done");
     else if (!planned && !(done > 0)) tip.push(iso > today ? "nothing planned" : isToday ? "no run yet" : "no run");
-    return { date: iso, dow: dow(iso), dnum: +iso.slice(8, 10), plan, done: r1(done), zone, zones, missed, today: isToday, tip: tip.join("\n"),
+    return { date: iso, label: wdMon(iso), dow: dow(iso), dnum: +iso.slice(8, 10), plan, done: r1(done), zone, zones, missed, today: isToday, tip: tip.join("\n"),
       race: !!(race && iso === race.date && (season.phase === "building" || season.phase === "raceWeek" || season.phase === "raceDone")),
       doneOther,
       word: done > 0 ? fmtKm(done) : plan > 0 ? fmtKm(plan) : planned ? dayWord(planned) : "",
@@ -329,7 +329,7 @@ export function cockpitModel(D, today) {
       const goal = parseTime(race.goalTime);
       const splits = (resultRun.detail && Array.isArray(resultRun.detail.splits) ? resultRun.detail.splits : [])
         .filter((s) => s && num(s.pace)).map(splitOf);
-      debrief = { kind: "result", race: race.name, date: wdMon(race.date), time: secs ? fmtTime(secs) : null,
+      debrief = { kind: "result", race: race.name, iso: race.date, date: wdMon(race.date), time: secs ? fmtTime(secs) : null,
         pace: num(resultRun.pace) ? fmtPace(resultRun.pace) : null, hr: num(resultRun.hr) ? resultRun.hr : null,
         goal: goal ? fmtTime(goal) : null, pb, splits, planPace: num(race.goalPaceSecPerKm) ? race.goalPaceSecPerKm : null };
     } else {
@@ -392,7 +392,7 @@ export function cockpitModel(D, today) {
     }
     const splits = (lr.detail && Array.isArray(lr.detail.splits) ? lr.detail.splits : [])
       .filter((s) => s && num(s.pace)).map(splitOf);
-    last = { date: wdMon(lr.date), ago: agoText(daysBetween(lr.date, today)), type: lr.type || null,
+    last = { iso: lr.date, date: wdMon(lr.date), ago: agoText(daysBetween(lr.date, today)), type: lr.type || null,
       km: num(lr.km) ? fmtKm(lr.km) : null, pace: num(lr.pace) ? fmtPace(lr.pace) : null, hr: num(lr.hr) ? lr.hr : null,
       zone: zoneOfRun(lr, floors), plan, splits };
   }
@@ -405,15 +405,16 @@ export function cockpitModel(D, today) {
       .map((x) => String(x && typeof x === "object" ? x.activityId : x)));
     const pbOf = (k) => (be[k] && num(be[k].sec) && !ex.has(String(be[k].activityId)) ? be[k].sec : null);
     const pbOn = (k) => (pbOf(k) && ISO.test(be[k].date || "") ? dMonY(be[k].date) : null);
+    const pbId = (k) => (pbOf(k) && be[k].activityId != null ? String(be[k].activityId) : null);
     const pred = data.predictions || {};
     const halfNow = parseTime(pred.halfNow);
     const goalPhase = season.phase === "building" || season.phase === "raceWeek";
     const goal = goalPhase && race ? parseTime(race.goalTime) : null;
     const rows = [
-      { dist: "5K", km: 5, pb: pbOf("fiveK"), pbOn: pbOn("fiveK"), now: parseTime(pred.fiveK), est: false },
-      { dist: "10K", km: 10, pb: pbOf("tenK"), pbOn: pbOn("tenK"), now: parseTime(pred.tenK), est: false },
-      { dist: "Half", km: 21.0975, pb: pbOf("half"), pbOn: pbOn("half"), now: halfNow, est: false },
-      { dist: "Marathon", km: 42.195, pb: pbOf("marathon"), pbOn: pbOn("marathon"), now: halfNow ? Math.round(halfNow * Math.pow(2, 1.06)) : null, est: true },
+      { dist: "5K", km: 5, pb: pbOf("fiveK"), pbOn: pbOn("fiveK"), pbId: pbId("fiveK"), now: parseTime(pred.fiveK), est: false },
+      { dist: "10K", km: 10, pb: pbOf("tenK"), pbOn: pbOn("tenK"), pbId: pbId("tenK"), now: parseTime(pred.tenK), est: false },
+      { dist: "Half", km: 21.0975, pb: pbOf("half"), pbOn: pbOn("half"), pbId: pbId("half"), now: halfNow, est: false },
+      { dist: "Marathon", km: 42.195, pb: pbOf("marathon"), pbOn: pbOn("marathon"), pbId: pbId("marathon"), now: halfNow ? Math.round(halfNow * Math.pow(2, 1.06)) : null, est: true },
     ].map((r) => ({ ...r, goal: goal && race && Math.abs(race.distanceKm - r.km) < 0.6 ? goal : null }))
       .filter((r) => r.pb || r.now || r.goal);
     if (rows.length) stand = { rows };
@@ -440,7 +441,7 @@ export function cockpitModel(D, today) {
   // ── recent runs ─────────────────────────────────────────────────────────────
   const recent = runs.map((r, i) => {
     const d = r.detail || null;
-    return { i, date: dMon(r.date), type: r.type || "Run", km: num(r.km) ? fmtKm(r.km) : "", time: r.time || "",
+    return { i, iso: r.date, date: dMon(r.date), type: r.type || "Run", km: num(r.km) ? fmtKm(r.km) : "", time: r.time || "",
       pace: num(r.pace) ? fmtPace(r.pace) : "", hr: num(r.hr) ? String(r.hr) : "", zone: zoneOfRun(r, floors),
       detail: d && {
         splits: (Array.isArray(d.splits) ? d.splits : []).filter((s) => s && num(s.pace)).map(splitOf),

@@ -176,6 +176,12 @@ function clean(model, label) {
   assert.equal(m.debrief.splits.length, 21);
   assert.equal(m.last.date, "Tue 11 Aug", "the last run is the one after the race; a run after today is not shown");
   assert.ok(m.stand.rows.every((r) => r.goal == null), "no goal flag once the race is run");
+  // everything that stands for a run knows which run: a PB its id, the rest
+  // their date for the page's archive lookup
+  assert.deepEqual(m.stand.rows.map((r) => r.pbId), ["11", "12", "99", null], "a PB carries the run that set it");
+  assert.equal(m.debrief.iso, "2026-08-09");
+  assert.equal(m.last.iso, "2026-08-11");
+  assert.ok(m.runs.length && m.runs.every((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.iso)), "every recent run carries its date");
   assert.deepEqual(m.strip.facts, [["Race", "Lakeside, Sun 9 Aug"], ["Block", "3 weeks"]]);
   assert.equal(m.strip.ribbon.future, 4);
   assert.ok(m.runs.every((r) => r.date !== "12 Aug"), "recent runs stop at today");

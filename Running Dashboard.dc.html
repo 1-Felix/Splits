@@ -217,6 +217,10 @@
   .ck-zdot{flex:none;width:8px;height:8px;border-radius:50%}
   .ck-rt-chev{font-size:11px;color:var(--sub);text-align:right}
   .ck-rt-drill{display:flex;flex-direction:column;gap:10px;padding:10px 4px 14px;border-bottom:1px solid var(--line)}
+  /* a run opened from its day: the same view, inside the day's panel */
+  .ck-detail .ck-rt-drill{padding:0;border-bottom:0}
+  .ck-detail .ck-rt-drill + .ck-rt-drill{padding-top:10px;border-top:1px solid var(--line)}
+  .ck-pk-head{font-size:13px;font-weight:600;color:var(--ink)}
   .ck-zbar{display:flex;gap:1px;height:10px;overflow:hidden;border-radius:3px}
   .ck-rt-bits{font-size:12px;color:var(--sub)}
 
@@ -228,6 +232,8 @@
   .ck-hit{fill:transparent}
   .ck-hit.is-tip{fill:var(--ink);fill-opacity:.08}
   .ck-ribbon .ck-hit.is-tip{fill:var(--ck-band-ink);fill-opacity:.1}
+  .ck-runmark-ring{fill:none;stroke:var(--ink);stroke-width:1.5;opacity:0}
+  .ck-runmark.is-tip .ck-runmark-ring,.ck-runmark:focus-visible .ck-runmark-ring{opacity:1}
   .ck-days .ck-day.is-tip{background:var(--panel)}
   .ck-ag-bar.is-tip{outline:2px solid var(--line);outline-offset:3px;border-radius:2px}
   .ck-svg .ck-zs-bpm{font-size:11px}
@@ -246,6 +252,10 @@
   .ck-yd-warn{color:var(--warn);font-weight:700}
   .ck-yd-runs{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:8px}
   .ck-yd-run{padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel2);color:var(--ink);font-weight:700;text-decoration:none}
+  .ck-runlink{align-self:flex-start;min-height:32px;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .ck--phone .ck-runlink{min-height:44px}
+  .ck-runlink:hover,.ck-link:hover{color:var(--accent)}
+  .ck-runmark{cursor:pointer}
   .ck-yd-x{flex:none;width:24px;height:24px;border:1px solid var(--line);border-radius:var(--r-pill);background:transparent;color:var(--sub);font-family:inherit;cursor:pointer}
   .ck--desk .ck-year{display:grid;grid-template-columns:250px minmax(0,1fr);gap:0 32px;align-items:start}
   .ck--desk .ck-yr-head{flex-direction:column;align-items:flex-start;gap:12px}
@@ -320,7 +330,7 @@
 class Component extends DCLogic {
   // theme, registry, sync machine, greeting and nav all live in topbar.js
   // (shared across pages, design D8); this component only holds the state.
-  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper', data: null, expandedRun: null, openDay: null, hover: null, heatDrill: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false };
+  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper', data: null, expandedRun: null, openDay: null, hover: null, dayDrill: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false };
 
   tb() { return window.SplitsTopbar; }
 
@@ -333,7 +343,7 @@ class Component extends DCLogic {
   leaveChart = (chart) => { const h = this.state.hover; if (h && !h.pinned && h.chart === chart) this.setState({ hover: null }); };
   pinPoint = (chart, i, e) => { if (e && e.stopPropagation) e.stopPropagation(); const h = this.state.hover; if (h && h.pinned && h.chart === chart && h.i === i) { this.setState({ hover: null }); return; } this.setState({ hover: { chart, i, pinned: true } }); };
   dismissHover = () => {
-    if (this.state.heatDrill) this.closeHeatDrill();
+    if (this.state.dayDrill) this.closeDayDrill();
     if (this.state.hover && this.state.hover.pinned) this.setState({ hover: null });
   };
   // the grid walks a calendar: left/right by day, up/down by week; functional
@@ -347,18 +357,21 @@ class Component extends DCLogic {
     else if (k === 'Escape') { this.setState({ hover: null }); }
   };
 
-  // ---- a year cell's drill (chart-drill D9): lazy lookup on activation ------
-  // The grid never needs the API; this fetch happens only when a pinned run day
-  // is activated. One archived run navigates straight to its page, several
-  // render a chooser under the grid, an unreachable archive an inline note.
-  heatLookup = (i, dateISO, label) => {
-    const seq = this._heatSeq = (this._heatSeq || 0) + 1;
-    this.setState({ heatDrill: { i, date: dateISO, label, state: 'loading', runs: [] } });
-    const settle = (patch) => {
-      const cur = this.state.heatDrill;
-      if (seq !== this._heatSeq || !cur || cur.i !== i) return; // superseded
-      this.setState({ heatDrill: { ...cur, ...patch } });
+  // ---- a day's runs (chart-drill D9): lazy lookup on activation -------------
+  // Nothing on the cockpit needs the API to render; this fetch happens only
+  // when a run day is activated (a year cell, a week bar, an "Open run" link).
+  // One archived run navigates straight to its page, several render a chooser
+  // in the section that asked (`from`), an unreachable archive an inline note.
+  lookupDay = (from, key, dateISO, label) => {
+    const seq = this._daySeq = (this._daySeq || 0) + 1;
+    this.setState({ dayDrill: { from, key, date: dateISO, label, state: 'loading', runs: [] } });
+    const settle = (patch, only) => {
+      const cur = this.state.dayDrill;
+      if (seq !== this._daySeq || !cur || cur.key !== key || (only && cur.state !== only)) return; // superseded
+      this.setState({ dayDrill: { ...cur, ...patch } });
     };
+    // most lookups end in a navigation: say nothing unless the archive is slow
+    setTimeout(() => settle({ state: 'slow' }, 'loading'), 500);
     fetch('./api/archive/activities?type=running&from=' + dateISO + '&to=' + dateISO)
       .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then((j) => {
@@ -368,18 +381,19 @@ class Component extends DCLogic {
       })
       .catch(() => settle({ state: 'offline' }));
   };
-  closeHeatDrill = () => {
-    if (!this.state.heatDrill) return;
-    this._heatSeq = (this._heatSeq || 0) + 1;
-    this.setState({ heatDrill: null });
+  closeDayDrill = () => {
+    if (!this.state.dayDrill) return;
+    this._daySeq = (this._daySeq || 0) + 1;
+    this.setState({ dayDrill: null });
   };
-  renderHeatDrill() {
-    const hd = this.state.heatDrill;
+  renderDayDrill() {
+    const hd = this.state.dayDrill;
     const R = window.React;
     if (!hd || !R) return null;
     const h = R.createElement;
     let body;
-    if (hd.state === 'loading') body = h('span', { className: 'ck-yd-sub' }, hd.label + '…');
+    if (hd.state === 'loading') return null;
+    if (hd.state === 'slow') body = h('span', { className: 'ck-yd-sub' }, hd.label + '…');
     else if (hd.state === 'offline') body = h('span', { className: 'ck-yd-warn' }, 'Archive offline: ' + hd.label + ' can’t be looked up right now.');
     else if (!(hd.runs || []).length) body = h('span', { className: 'ck-yd-sub' }, hd.label + ': no archived run.');
     else body = h('span', { className: 'ck-yd-runs' },
@@ -388,7 +402,7 @@ class Component extends DCLogic {
         (r.name || 'Run') + ' ', h('span', { key: 'km', className: 'ck-yd-sub' }, ((r.distanceM || 0) / 1000).toFixed(1) + ' km'))));
     return h('div', { className: 'heat-drill ck-yd', role: 'status', onClick: (e) => { if (e.stopPropagation) e.stopPropagation(); } },
       body,
-      h('button', { key: 'x', type: 'button', className: 'ck-yd-x', 'aria-label': 'Dismiss the day lookup', onClick: () => this.closeHeatDrill() }, '✕'));
+      h('button', { key: 'x', type: 'button', className: 'ck-yd-x', 'aria-label': 'Dismiss the day lookup', onClick: () => this.closeDayDrill() }, '✕'));
   }
 
   // The year, one cell a day through the engine (cells), Monday on top. The
@@ -422,7 +436,7 @@ class Component extends DCLogic {
         lines: [{ t: label, em: false }, { t: c.km > 0 ? c.km.toFixed(1) + ' km' : 'rest', em: true }] });
       // only a run day resolves, lazily on activation; no archive, no link
       drill.push(c.km > 0 && this.state.archiveAvail !== false
-        ? { label: 'view this day →', action: () => this.heatLookup(i, c.date, label) } : null);
+        ? { label: 'view this day →', action: () => this.lookupDay('year', i, c.date, label) } : null);
       if (dt.getMonth() !== lastMonth && row <= 1) { lastMonth = dt.getMonth(); months.push({ x: col * P, y: 1, label: M[dt.getMonth()] }); }
     });
     const w = (col + 1) * P + 4, H = TOP + 7 * P;
@@ -437,14 +451,14 @@ class Component extends DCLogic {
         hoverPoints: hp, drill,
         hover: { index: idx, pinned: !!(hh && hh.pinned),
                  onKey: (e) => this.heatKey(n, e), onLeave: () => this.leaveChart('heat'),
-                 drilled: !!this.state.heatDrill, onDrillExit: () => this.closeHeatDrill() }
+                 drilled: !!(this.state.dayDrill && this.state.dayDrill.from === 'year'), onDrillExit: () => this.closeDayDrill() }
       });
       this._heatSpec = spec;
       chart = cv.renderChart(spec, R);
     } else {
       chart = R.createElement('div', { style: { height: H + 'px' } });
     }
-    return { chart, w, drill: this.renderHeatDrill() };
+    return { chart, w };
   }
 
   // ---- sync pill (machine in topbar.js — one implementation, every page) ----
@@ -666,6 +680,9 @@ class Component extends DCLogic {
         mode: lay.mode, cw: lay.cw, expandedRun: this.state.expandedRun, openDay: this.state.openDay,
         onRun: this.toggleRun, onDay: this.toggleDay, onNote: this.openNote, onLog: this.openLog,
         year: this.yearChart(m.year, room, lay.mode),
+        archive: this.state.archiveAvail !== false,
+        onRunDay: (from, iso, label) => this.lookupDay(from, iso, iso, label),
+        dayDrill: this.state.dayDrill ? { from: this.state.dayDrill.from, el: this.renderDayDrill() } : null,
       });
       const sp = this._heatSpec;
       if (sp && sp.hover.card) liveText = sp.hover.card.rows.map((r) => r.t).join(', ');

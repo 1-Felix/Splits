@@ -35,6 +35,8 @@
 ## 6b. Marks carry their detail (Felix's review)
 - [x] 6.4 `cockpit-tip.js`: one card for every mark, on hover, focus and tap; never over a button's tap.
 - [x] 6.5 Day bars split by minutes per zone; the zone scale prints bpm; cards on ribbon weeks, days, zones, nights, splits, the pace axis and the usual week.
+- [x] 6.6 Run links: a run day's bar opens the run in place (the recent-run view); PB marks link by activity id; opened run days, the last run, opened recent runs and the race result look their date up (one run opens, several list in place); no archive, no link.
+- [x] 6.7 A mouse or touch focus on a chart draws no ring; the keyboard keeps it.
 
 ## 7. Coach skill
 - [x] 7.1 `/coach` write contract: `athleteNote` (second person, ≤3 sentences, plain words) and a `line` on every new log entry.

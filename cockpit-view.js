@@ -44,12 +44,48 @@ export function renderCockpit(R, m, o) {
   const lbl = (text, when, tag) => h(tag || "h2", { className: "ck-lbl" }, text, when ? h("span", { className: "ck-when" }, when) : null);
   const sec = (key, extra, ...kids) => h("section", { key, id: "ck-" + key, "data-section": key, className: "ck-sec ck-" + key + (extra ? " " + extra : "") }, ...kids);
   const more = (label, onClick) => h("button", { type: "button", className: "ck-more", onClick }, label);
+  // Anything that stands for a run leads to it. The page looks the date up in
+  // the archive (one run: straight to it; several: a chooser in the section
+  // that asked, `from`); without an archive there is nowhere to go, so no link.
+  const canRun = !!(o.archive && o.onRunDay);
+  const goRun = (from, iso, label) => (e) => { if (e && e.stopPropagation) e.stopPropagation(); o.onRunDay(from, iso, label); };
+  const runLink = (from, iso, label, cls) => (canRun
+    ? h("button", { key: "run", type: "button", className: cls || "ck-runlink", onClick: goRun(from, iso, label) }, "Open run →") : null);
+  const drillIn = (k) => (o.dayDrill && o.dayDrill.from === k ? o.dayDrill.el : null);
   // a planned day opens in place, under what was activated; one at a time
   const isOpen = (key) => o.openDay === key;
   const chev = (open) => h("span", { className: "ck-chev", "aria-hidden": "true" }, open ? "▾" : "▸");
-  const detail = (key, det, head) => {
+  // ── a run in place: splits, minutes per zone, the HR line, then its page ──
+  // An opened recent run and an opened run day show the same thing; the data
+  // is already on the page, so opening costs no lookup.
+  const runsOn = (iso) => m.runs.filter((r) => r.iso === iso && r.detail);
+  const peek = (r, W, from, head) => {
+    const d = r.detail;
+    const zsum = (d.zoneMin || []).reduce((a, b) => a + b, 0);
+    const bits = [];
+    if (d.hrFrom != null && d.hrTo != null) bits.push("HR " + d.hrFrom + " → " + d.hrTo + (d.drift != null ? " · drift " + (d.drift >= 0 ? "+" : "") + d.drift + " bpm" : ""));
+    if (d.te != null) bits.push("TE " + d.te);
+    if (d.tempC != null) bits.push(d.tempC + " °C");
+    return h("div", { key: "pk" + r.i, className: "ck-rt-drill" },
+      head ? h("p", { className: "ck-pk-head ck-num" },
+        [r.type, r.km && r.km + " km", r.pace && r.pace + " /km", r.hr && "HR " + r.hr].filter(Boolean).join(" · ")) : null,
+      d.splits.length ? splitBars(R, d.splits, Math.min(W - 8, 420), 56, { label: "Pace per km" }) : null,
+      zsum > 0 ? h("div", { className: "ck-zbar", role: "img", "aria-label": "Time in zones: " + d.zoneMin.map((v, i) => "Z" + (i + 1) + " " + v + " min").join(", ") },
+        d.zoneMin.map((v, i) => (v > 0 ? h("i", { key: i, style: { flexGrow: v, background: "var(--z" + (i + 1) + ")" } }) : null))) : null,
+      bits.length ? h("p", { className: "ck-rt-bits ck-num" }, bits.join(" · ")) : null,
+      runLink(from, r.iso, r.date));
+  };
+  // a past day with a run opens when there is something to show or somewhere to go
+  const canOpenRun = (d) => d.done > 0 && (runsOn(d.date).length > 0 || canRun);
+  const runsIn = (date, label, W, from) => {
+    const rs = runsOn(date);
+    return rs.length ? rs.map((r) => peek(r, W, from, true)) : [runLink(from, date, label)];
+  };
+  const runDetail = (key, d, W, from) => h("div", { key: "dt", id: "ck-dt-" + key.replace(/[^\w-]/g, ""), className: "ck-detail" },
+    h("p", { className: "ck-dt-head" }, d.label), ...runsIn(d.date, d.label, W, from));
+  const detail = (key, det, head, run, W) => {
     const line = (k, v) => h("p", { className: "ck-dt-line" }, h("span", { className: "ck-dt-k" }, k), " ", v);
-    const empty = !det.segments.length && !det.status && !det.note && !det.extra && !det.fuel;
+    const empty = !run && !det.segments.length && !det.status && !det.note && !det.extra && !det.fuel;
     return h("div", { key: "dt", id: "ck-dt-" + key.replace(/[^\w-]/g, ""), className: "ck-detail" },
       head ? h("p", { className: "ck-dt-head" }, head) : null,
       det.note ? h("p", { className: "ck-dt-note" }, det.note) : null,
@@ -58,7 +94,8 @@ export function renderCockpit(R, m, o) {
       det.status ? line("Status", det.status) : null,
       det.extra ? line("Also", det.extra) : null,
       det.fuel ? line("Fuel", det.fuel) : null,
-      empty ? h("p", { className: "ck-dt-note" }, "No further detail was written for this day.") : null);
+      empty ? h("p", { className: "ck-dt-note" }, "No further detail was written for this day.") : null,
+      ...(run ? runsIn(run.date, run.label, W, run.from) : []));
   };
   const opener = (key) => ({ "aria-expanded": String(isOpen(key)), "aria-controls": "ck-dt-" + key.replace(/[^\w-]/g, ""),
     onClick: () => o.onDay(key) });
@@ -88,21 +125,23 @@ export function renderCockpit(R, m, o) {
     ready: m.ready ? "Readiness " + m.ready.score + (m.ready.status ? " · " + m.ready.status : "") : null }, Math.min(W, 380));
 
   // ── a planned week: one row a day, named, a plan day opens in place ───────
-  const agenda = (days, max) => h("ol", { className: "ck-agenda" }, days.map((d) => {
-    const key = "wk:" + d.date, open = !!d.day && isOpen(key);
+  const agenda = (days, max, W) => h("ol", { className: "ck-agenda" }, days.map((d) => {
+    const key = "wk:" + d.date, opens = !!d.day || canOpenRun(d), open = opens && isOpen(key);
     const cls = "ck-day ck-ag-row" + (d.today ? " is-today" : "") + (d.missed ? " is-missed" : "") + (open ? " is-open" : "");
     const kids = [
       h("span", { key: "d", className: "ck-ag-d" }, h("span", { className: "ck-ag-dow" }, d.dow), " ", h("span", { className: "ck-ag-num ck-num" }, d.dnum)),
       h("span", { key: "b", className: "ck-ag-bar", "data-tip": d.tip }, dayHBar(R, d, max, 48)),
       h("span", { key: "t", className: "ck-ag-t" }, d.title),
       h("span", { key: "s", className: "ck-ag-s ck-num" }, d.size || ""),
-      d.day ? h("span", { key: "c" }, chev(open)) : h("span", { key: "c" }),
+      opens ? h("span", { key: "c" }, chev(open)) : h("span", { key: "c" }),
     ];
     const common = { className: cls, "aria-label": dayAria(d), "aria-current": d.today ? "date" : undefined };
-    return h("li", { key: d.date }, d.day
+    return h("li", { key: d.date }, opens
       ? h("button", { ...common, type: "button", ...opener(key) }, ...kids)
       : h("div", common, ...kids),
-      open ? detail(key, d.detail) : null);
+      !open ? null : d.day
+        ? detail(key, d.detail, null, canOpenRun(d) ? { from: "week", date: d.date, label: d.label } : null, W)
+        : runDetail(key, d, W, "week"));
   }));
 
   // ── a week of days: one column each, a plan day opens in place ────────────
@@ -120,10 +159,14 @@ export function renderCockpit(R, m, o) {
       return d.day
         ? h("button", { key: d.date, type: "button", className: "ck-day is-plan" + (d.today ? " is-today" : "") + (isOpen("cd:" + d.date) ? " is-open" : ""),
             "aria-label": aria, "aria-current": d.today ? "date" : undefined, "data-tip": d.tip, ...opener("cd:" + d.date) }, ...kids)
-        : h("div", { key: d.date, className: "ck-day" + (d.today ? " is-today" : ""), "aria-label": aria,
-            "aria-current": d.today ? "date" : undefined, "data-tip": d.tip }, ...kids);
+        : canOpenRun(d)
+          ? h("button", { key: d.date, type: "button", className: "ck-day is-run" + (d.today ? " is-today" : "") + (isOpen("rd:" + d.date) ? " is-open" : ""),
+              "aria-label": aria, "aria-current": d.today ? "date" : undefined, "data-tip": d.tip, ...opener("rd:" + d.date) }, ...kids)
+          : h("div", { key: d.date, className: "ck-day" + (d.today ? " is-today" : ""), "aria-label": aria,
+              "aria-current": d.today ? "date" : undefined, "data-tip": d.tip }, ...kids);
     }));
   };
+  const stripRun = (days, W, from) => days.filter((d) => isOpen("rd:" + d.date)).map((d) => runDetail("rd:" + d.date, d, W, from));
 
   // ── today ─────────────────────────────────────────────────────────────────
   const today = (big, W) => {
@@ -184,7 +227,9 @@ export function renderCockpit(R, m, o) {
             c.goalPace ? h("span", { className: "ck-num" }, " · " + c.goalPace + " /km") : null) : null)),
       dayStrip(c.days, c.max, W, true),
       ...c.days.filter((d) => d.day && isOpen("cd:" + d.date))
-        .map((d) => detail("cd:" + d.date, d.detail, d.dow + " · " + d.title)),
+        .map((d) => detail("cd:" + d.date, d.detail, d.dow + " · " + d.title, canOpenRun(d) ? { from: "hero", date: d.date, label: d.label } : null, W)),
+      ...stripRun(c.days, W, "hero"),
+      drillIn("hero"),
     ];
   };
   const side = (k, v, unit) => h("div", { key: k, className: "ck-db-f" }, h("dt", null, k),
@@ -193,7 +238,7 @@ export function renderCockpit(R, m, o) {
     const d = m.debrief;
     if (d.kind === "result") {
       return [
-        lbl("Race", d.date),
+        h("div", { key: "lr", className: "ck-lbl-row" }, lbl("Race", d.date), runLink("hero", d.iso, d.date, "ck-link")),
         h("p", { key: "rn", className: "ck-db-race" }, d.race, d.pb ? h("span", { className: "ck-pb" }, "PB") : null),
         h("div", { key: "top", className: "ck-db-top" },
           d.time ? h("span", { className: "ck-huge ck-num" }, d.time) : null,
@@ -203,6 +248,7 @@ export function renderCockpit(R, m, o) {
             d.hr ? side("Avg HR", d.hr, "bpm") : null)),
         d.splits.length ? h("div", { key: "sp", className: "ck-db-splits" },
           splitBars(R, d.splits, Math.min(W, 520), desk ? 150 : 64, { planPace: d.planPace, label: "Pace per km against the plan" })) : null,
+        drillIn("hero"),
       ];
     }
     return [
@@ -247,7 +293,7 @@ export function renderCockpit(R, m, o) {
     if (!l) return null;
     const pw = Math.min(W, 380);
     return sec("last", null,
-      lbl("Last run", l.date + " · " + l.ago),
+      h("div", { className: "ck-lbl-row" }, lbl("Last run", l.date + " · " + l.ago), runLink("last", l.iso, l.date, "ck-link")),
       h("div", { className: "ck-lr-nums" },
         l.km ? h("div", null, h("b", { className: "ck-num" }, l.km), h("span", { className: "ck-unit" }, " km")) : null,
         l.pace ? h("div", null, h("b", { className: "ck-num" }, l.pace), h("span", { className: "ck-unit" }, " /km")) : null,
@@ -256,11 +302,13 @@ export function renderCockpit(R, m, o) {
         h("div", { className: "ck-pd-row" }, h("span", { className: "ck-pd-l" }, l.plan.label),
           h("span", { className: "ck-pd-n ck-num" }, l.plan.done + " of " + l.plan.plan + " " + l.plan.unit)),
         planBar(R, { plan: l.plan.plan, done: l.plan.done, zone: l.zone, label: l.plan.done + " of " + l.plan.plan + " " + l.plan.unit + " planned" }, pw)) : null,
-      l.splits.length ? h("div", { className: "ck-lr-splits" }, splitBars(R, l.splits, Math.min(W, desk ? 360 : 300), desk ? 64 : 48)) : null);
+      l.splits.length ? h("div", { className: "ck-lr-splits" }, splitBars(R, l.splits, Math.min(W, desk ? 360 : 300), desk ? 64 : 48)) : null,
+      drillIn("last"));
   };
 
   // ── where you stand ───────────────────────────────────────────────────────
-  const stand = (W) => (m.stand ? sec("stand", null, lbl("Where you stand"), paceAxis(R, m.stand.rows, Math.min(W, 520))) : null);
+  const stand = (W) => (m.stand ? sec("stand", null, lbl("Where you stand"),
+    paceAxis(R, m.stand.rows.map((r) => ({ ...r, href: o.archive && r.pbId ? "./run/" + r.pbId : null })), Math.min(W, 520))) : null);
 
   // ── today, as a row (race week, race done) ───────────────────────────────
   const todaySmall = (W) => sec("today", null, ...today(false, W));
@@ -271,7 +319,8 @@ export function renderCockpit(R, m, o) {
     if (!w) return null;
     return sec("week", null,
       w.mode === "plan" ? lbl("This week", w.wk) : lbl("Last 7 days"),
-      w.days.some((d) => d.day) ? agenda(w.days, w.max) : dayStrip(w.days, w.max, W));
+      ...(w.days.some((d) => d.day) ? [agenda(w.days, w.max, W)] : [dayStrip(w.days, w.max, W), ...stripRun(w.days, W, "week")]),
+      drillIn("week"));
   };
 
   // ── coach ─────────────────────────────────────────────────────────────────
@@ -309,18 +358,9 @@ export function renderCockpit(R, m, o) {
             h("span", { className: "ck-rt-n" }, r.hr),
             h("span", { className: "ck-rt-chev", "aria-hidden": "true" }, d ? (open ? "▾" : "▸") : ""));
           if (!open || !d) return h("div", { key: r.i, className: "ck-rt-item" }, row);
-          const zsum = (d.zoneMin || []).reduce((a, b) => a + b, 0);
-          const bits = [];
-          if (d.hrFrom != null && d.hrTo != null) bits.push("HR " + d.hrFrom + " → " + d.hrTo + (d.drift != null ? " · drift " + (d.drift >= 0 ? "+" : "") + d.drift + " bpm" : ""));
-          if (d.te != null) bits.push("TE " + d.te);
-          if (d.tempC != null) bits.push(d.tempC + " °C");
-          return h("div", { key: r.i, className: "ck-rt-item" }, row,
-            h("div", { className: "ck-rt-drill" },
-              d.splits.length ? splitBars(R, d.splits, Math.min(W - 8, 420), 56, { label: "Pace per km" }) : null,
-              zsum > 0 ? h("div", { className: "ck-zbar", role: "img", "aria-label": "Time in zones: " + d.zoneMin.map((v, i) => "Z" + (i + 1) + " " + v + " min").join(", ") },
-                d.zoneMin.map((v, i) => (v > 0 ? h("i", { key: i, style: { flexGrow: v, background: "var(--z" + (i + 1) + ")" } }) : null))) : null,
-              bits.length ? h("p", { className: "ck-rt-bits ck-num" }, bits.join(" · ")) : null));
-        })));
+          return h("div", { key: r.i, className: "ck-rt-item" }, row, peek(r, W, "runs", false));
+        })),
+      drillIn("runs"));
   };
 
   // ── the year: a GitHub-style grid of run days ─────────────────────────────
@@ -336,7 +376,7 @@ export function renderCockpit(R, m, o) {
         h("dl", { className: "ck-facts ck-facts--row" }, fact("Distance", y.km, "km"), fact("Run days", y.runDays)), key),
       h("div", { className: "ck-yr-body" },
         h("div", { className: "scroller ck-yr-grid", "data-scroller": "end" }, h("div", { style: { width: g.w + "px" } }, g.chart)),
-        g.drill || null));
+        drillIn("year")));
   };
 
   const BUILD = { hero, today: todaySmall, ready, last, stand, week, year, coach, runs };

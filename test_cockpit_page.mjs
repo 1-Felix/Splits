@@ -123,9 +123,10 @@ async function waitReady(errRef) {
 }
 
 // Open the cockpit with the browser clock fixed at `date` (08:00 local).
-async function openAt(browser, date, viewport, errs, touch) {
+async function openAt(browser, date, viewport, errs, touch, prep) {
   const ctx = await browser.newContext({ viewport, hasTouch: !!touch, isMobile: !!touch });
   const page = await ctx.newPage();
+  if (prep) await prep(page);
   page.on("console", (m) => { if (m.type() === "error") errs.push(date + " " + viewport.width + ": " + m.text()); });
   page.on("pageerror", (e) => errs.push(date + " " + viewport.width + ": " + String(e)));
   await page.clock.setFixedTime(new Date(date + "T08:00:00"));
@@ -400,11 +401,15 @@ try {
   {
     const { ctx, page } = await openAt(browser, "2026-08-12", PHONE, errs, true);
     const shown = () => page.evaluate(() => { const t = document.querySelector("#ck-tip"); return !!t && !t.hidden; });
-    const tue = page.locator("#ck-week .ck-day[data-tip^='Tue 11 Aug']");
-    await tue.tap();
+    const rest = page.locator("#ck-week div.ck-day[data-tip]").first();
+    await rest.tap();
     assert.ok(await shown(), "a tap on a day shows its card");
-    await tue.tap();
+    await rest.tap();
     assert.ok(!(await shown()), "a second tap puts it away");
+    const tue = page.locator("#ck-week button.ck-day[data-tip^='Tue 11 Aug']");
+    await tue.tap();
+    assert.strictEqual(await tue.getAttribute("aria-expanded"), "true", "a tap on a run day opens the run");
+    assert.ok(!(await shown()), "with no card over it");
     await ctx.close();
   }
   {
@@ -414,6 +419,88 @@ try {
     assert.strictEqual(await row.getAttribute("aria-expanded"), "true", "a tap on a plan day's bar opens the day");
     assert.ok(await page.evaluate(() => { const t = document.querySelector("#ck-tip"); return !t || t.hidden; }),
       "and shows no card over it");
+    await ctx.close();
+  }
+
+  // ── whatever stands for a run leads to it; no archive, no link ─────────────
+  step = "run links";
+  {
+    const { ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs);
+    assert.strictEqual(await page.locator("#ck-stand a.ck-runmark").count(), 0, "no archive: a PB is no link");
+    await page.locator("#ck-week button.ck-day.is-run[data-tip^='Tue 11 Aug']").click();
+    assert.match(await page.innerText("#ck-week .ck-detail"), /5 km · 6:00 \/km · HR 150/, "no archive: a run day still opens what the page holds");
+    assert.strictEqual(await page.locator(".ck-link, .ck-runlink").filter({ hasText: "Open run" }).count(), 0, "no archive: no Open run");
+    await ctx.close();
+  }
+  {
+    // the archive faked in the browser: one run on 11 and 12 Aug, two on race day
+    const asked = [];
+    const archive = async (page) => {
+      await page.route("**/api/status", (r) => r.fulfill({ json: { syncing: false, lastSync: null, lastResult: null, ingestFed: false, archive: true } }));
+      await page.route(/\/api\/archive\/activities\?/, (r) => {
+        const from = new URL(r.request().url()).searchParams.get("from");
+        asked.push(from);
+        const runs = { "2026-08-12": [{ activityId: 812, name: "Easy", distanceM: 6000 }],
+          "2026-08-11": [{ activityId: 811, name: "Easy", distanceM: 5000 }],
+          "2026-08-09": [{ activityId: 901, name: "Lakeside Half", distanceM: 21100 }, { activityId: 902, name: "Cool-down", distanceM: 1500 }] }[from] || [];
+        return r.fulfill({ json: { activities: runs } });
+      });
+      await page.route(/\/run\/\d+$/, (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>run</title>" }));
+    };
+    const card = (page) => page.evaluate(() => { const t = document.querySelector("#ck-tip"); return t && !t.hidden ? t.innerText : null; });
+    let { ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs, false, archive);
+    await page.waitForSelector("#ck-stand a.ck-runmark", { timeout: 5000 });
+    assert.deepStrictEqual(await page.locator("#ck-stand a.ck-runmark").evaluateAll((as) => as.map((a) => a.getAttribute("href"))),
+      ["./run/11", "./run/12", "./run/99"], "every PB links to the run that set it");
+    await page.locator("#ck-stand a.ck-runmark").first().hover();
+    assert.match(await card(page) || "", /^5K PB\n25:00[^]*open the run →$/, "the PB's card says where a click goes");
+    assert.strictEqual(asked.length, 0, "nothing is looked up until a run is asked for");
+
+    const tue = page.locator("#ck-week button.ck-day.is-run[data-tip^='Tue 11 Aug']");
+    await tue.click();
+    assert.strictEqual(await tue.getAttribute("aria-expanded"), "true", "a run day's bar opens the run in place");
+    const panel = await page.innerText("#ck-week .ck-detail");
+    assert.match(panel, /Tue 11 Aug\n+Run · 5 km · 6:00 \/km · HR 150/, "with its line");
+    assert.ok(await page.locator("#ck-week .ck-detail svg.ck-splits").count(), "and its splits");
+    assert.strictEqual(await card(page), null, "the click put the day's card away");
+    assert.strictEqual(asked.length, 0, "opening a run day looks nothing up");
+    await page.locator("#ck-week .ck-runlink").click();
+    await page.waitForURL(/\/run\/811$/, { timeout: 10000, waitUntil: "commit" });
+    assert.deepStrictEqual(asked, ["2026-08-11"], "Open run looks up exactly its day and opens its one run");
+    await ctx.close();
+
+    step = "run links: last run";
+    ({ ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs, false, archive));
+    await page.locator("#ck-last .ck-link").filter({ hasText: "Open run" }).click();
+    await page.waitForURL(/\/run\/812$/, { timeout: 10000, waitUntil: "commit" });
+    await ctx.close();
+
+    step = "run links: race day";
+    ({ ctx, page } = await openAt(browser, "2026-08-12", PHONE, errs, true, archive));
+    await page.locator("#ck-hero .ck-link").filter({ hasText: "Open run" }).tap();
+    await page.waitForSelector("#ck-hero .ck-yd-run", { timeout: 10000 });
+    assert.deepStrictEqual(await page.locator("#ck-hero .ck-yd-run").evaluateAll((as) => as.map((a) => a.getAttribute("href"))),
+      ["./run/901", "./run/902"], "a day of two runs offers both, in the section that asked");
+    assert.strictEqual(await page.locator("#ck-year .ck-yd").count(), 0, "and nowhere else");
+    await page.locator("#ck-hero .ck-yd-x").tap();
+    assert.strictEqual(await page.locator(".ck-yd").count(), 0, "the chooser dismisses");
+    step = "run links: recent run";
+    const row = page.locator("#ck-runs button").first();
+    await row.tap();
+    await page.locator("#ck-runs .ck-runlink").tap();
+    await page.waitForURL(/\/run\/812$/, { timeout: 10000, waitUntil: "commit" });
+    await ctx.close();
+  }
+
+  // ── a click focuses the year (its keys work) but draws no ring ─────────────
+  step = "year focus";
+  {
+    const { ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs);
+    await page.locator("#ck-year rect[data-hb='heat']").last().click();
+    const ring = await page.evaluate(() => { const a = document.activeElement; return a.matches("svg.chart-svg") ? getComputedStyle(a).outlineStyle : "unfocused"; });
+    assert.strictEqual(ring, "none", "a mouse focus draws no ring");
+    await page.keyboard.press("ArrowLeft");
+    assert.match(await page.innerText("#ck-year [data-card='heat']"), /Tue 11 Aug/, "the keys walk on from the click");
     await ctx.close();
   }
 

@@ -404,11 +404,13 @@ def render_briefing(conn, plan: dict, data: dict, today: dt.date) -> str:
         traj = insights.get("trajectory") or {}
         weekly = [w for w in traj.get("weekly") or [] if w.get("riegelSec")]
         goal = traj.get("goalSec")
-        if weekly and goal:
+        if weekly:
+            # an open season has no goal, but the demonstrated half is the
+            # number the coach picks the next race with: print it, no gap
             last = weekly[-1]
-            L.append(f"- honest (Riegel from best efforts): **{_fmt_hms(last['riegelSec'])}** — "
-                     f"gap to goal {_fmt_hms(goal)}: "
-                     f"{_fmt_hms(last['riegelSec'] - goal)}")
+            gap = (f" — gap to goal {_fmt_hms(goal)}: {_fmt_hms(last['riegelSec'] - goal)}"
+                   if goal else "")
+            L.append(f"- honest (Riegel from best efforts): **{_fmt_hms(last['riegelSec'])}**{gap}")
             if last.get("garminSec"):
                 L.append(f"- Garmin's predictor: {_fmt_hms(last['garminSec'])}")
         trend = (data.get("predictions") or {}).get("trend")

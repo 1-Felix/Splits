@@ -33,12 +33,17 @@ assert.deepEqual(usualWeek([0, 0, 30, 0, 30, 20, null]), { lo: 15, mid: 25, hi: 
 assert.equal(usualWeek([12, 14, 15]), null, "three weeks is not a usual yet");
 assert.equal(usualWeek(null), null);
 
-// ── planned-low: under 60 % of the trailing 8-week median ───────────────────
-assert.equal(plannedLow(12, [28, 34, 30, 40, 27, 35, 28, 32]), true, "a taper week reads as planned");
-assert.equal(plannedLow(20, [28, 34, 30, 40, 27, 35, 28, 32]), false);
-assert.equal(plannedLow(6.2, [10.5, 3.7, 12.8, 4.2, 0, 0, 0, 0]), false,
-  "after five weeks off the plan is not low against what was run");
-assert.equal(plannedLow(5, [0, 0, 0]), false, "no running is no usual to be under");
+// ── planned-low: under 60 % of the median of the plan's previous 8 weeks ─────
+// Felix's taper: Wk 9 asks 12 km after Wk 1-8
+assert.equal(plannedLow(12, [18, 24, 28, 32, 28, 35, 40, 28]), true, "a taper week reads as planned");
+assert.equal(plannedLow(28, [18, 24, 28, 32, 28, 35, 40]), false, "a step-back week is not a cut");
+// Max's return: Wk 20 asks 6.2 km after Wk 12-19, with five weeks of nothing run
+assert.equal(plannedLow(6.2, [10.3, 13.1, 14.5, 13.2, 11.5, 19.5, 20.5, 21.5], [10.4, 3.7, 12.7, 4.2, 0, 0, 0, 0]), true,
+  "the return weeks the plan cut read as planned, though the runs were near zero");
+assert.equal(plannedLow(9.5, [14.5, 13.2, 11.5, 19.5, 20.5, 21.5, 6.2, 6.5]), false, "the rebuild climbs out of it");
+// the first plan week has no earlier weeks: the weeks actually run decide
+assert.equal(plannedLow(12, [], [28, 34, 30, 40, 27, 35, 28, 32]), true, "no earlier plan week: against what was run");
+assert.equal(plannedLow(5, [], [0, 0, 0]), false, "no running is no usual to be under");
 assert.equal(plannedLow(5, []), false);
 assert.equal(plannedLow(null, [30, 30]), false);
 assert.equal(plannedLow(11, [50, 50, 50, 10, 10, 10, 10, 20, 20, 20]), false, "only the last eight weeks count");

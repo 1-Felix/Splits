@@ -274,8 +274,9 @@ export function cockpitModel(D, today) {
   const rd = data.readiness;
   if (rd && num(rd.score)) {
     const nights = (data.history && Array.isArray(data.history.sleep)) ? data.history.sleep : [];
-    const trailing = completeWeeks(kmOn, today, PLANNED_LOW_WEEKS);
-    const low = !!(planWeek && num(planWeek.km) && plannedLow(planWeek.km, trailing));
+    const trailingRun = completeWeeks(kmOn, today, PLANNED_LOW_WEEKS);
+    const trailingPlan = season.week ? block.slice(Math.max(0, season.week.index - PLANNED_LOW_WEEKS), season.week.index).map((w) => w && w.km) : [];
+    const low = !!(planWeek && num(planWeek.km) && plannedLow(planWeek.km, trailingPlan, trailingRun));
     ready = { score: rd.score, status: rd.status || null, ceiling,
       hrv: num(rd.hrv) ? rd.hrv : null, hrvSeries: nights.map((n) => n && n.hrv),
       sleep: num(rd.sleepHours) ? rd.sleepHours : null, sleepSeries: nights.map((n) => n && n.hours),

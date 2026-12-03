@@ -75,7 +75,7 @@ The cockpit SHALL show seven days: the current plan week when it carries days, o
 - **THEN** its outline is dashed in the faint colour and labelled missed for assistive technology
 
 ### Requirement: Readiness names its ceiling and its doubts
-The readiness section SHALL translate the status into the hardest zone it supports (prime Z5, high Z4, moderate Z3, low Z2, poor Z1), drawn as a "ready for" bracket over the zone scale with today's planned zone marked. A night under 3 hours of sleep SHALL be drawn dotted and tagged "suspect". A plan week under 60 % of the trailing 8-week median SHALL read "planned low". A missing measure SHALL be omitted.
+The readiness section SHALL translate the status into the hardest zone it supports (prime Z5, high Z4, moderate Z3, low Z2, poor Z1), drawn as a "ready for" bracket over the zone scale with today's planned zone marked. A night under 3 hours of sleep SHALL be drawn dotted and tagged "suspect". A plan week under 60 % of the median of the plan's previous 8 weeks (the weeks actually run when the plan has none) SHALL read "planned low". A missing measure SHALL be omitted.
 
 #### Scenario: A calibrating watch draws no bracket
 - **WHEN** the readiness status is a score label rather than a readiness level
@@ -86,7 +86,11 @@ The readiness section SHALL translate the status into the hardest zone it suppor
 - **THEN** that night is drawn as a dotted outline and the measure carries the "suspect" tag
 
 #### Scenario: A taper is not detraining
-- **WHEN** the race week plans 12 km against a trailing median of 40 km
+- **WHEN** the race week plans 12 km and the plan's previous weeks have a median of 28 km
+- **THEN** the load status reads "planned low"
+
+#### Scenario: A return from injury is not detraining
+- **WHEN** the plan's return week asks 6.2 km after weeks planned at a median of 13.9 km, and almost nothing was run for five weeks
 - **THEN** the load status reads "planned low"
 
 #### Scenario: A watch without resting HR

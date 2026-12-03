@@ -63,13 +63,18 @@ export function usualWeek(weeklyKm) {
 
 // ── planned-low load ──────────────────────────────────────────────────────────
 // Garmin reads a planned cut (a taper, a return from injury) as detraining. When
-// this plan week asks for under 60 % of the athlete's trailing 8-week median,
-// the low load is the plan's doing and the cockpit says so.
+// this plan week asks for under 60 % of the median of the plan's previous eight
+// weeks, the low load is the plan's doing and the cockpit says so. The plan's
+// own weeks are the measure, not what was run: after an injury the runs are
+// near zero, and the return weeks the plan cut on purpose would never read as
+// cut. A plan with no earlier weeks falls back to the weeks actually run.
 export const PLANNED_LOW_SHARE = 0.6;
 export const PLANNED_LOW_WEEKS = 8;
-export function plannedLow(plannedKm, trailingWeeklyKm) {
+export function plannedLow(plannedKm, trailingPlannedKm, trailingRunKm = []) {
   if (typeof plannedKm !== "number" || !Number.isFinite(plannedKm)) return false;
-  const m = median(finite(trailingWeeklyKm).slice(-PLANNED_LOW_WEEKS));
+  const pick = (a) => finite(a).slice(-PLANNED_LOW_WEEKS);
+  const planned = pick(trailingPlannedKm);
+  const m = median(planned.some((v) => v > 0) ? planned : pick(trailingRunKm));
   return m != null && m > 0 && plannedKm < PLANNED_LOW_SHARE * m;
 }
 

@@ -116,7 +116,7 @@ In the open phase the hero SHALL show this week's kilometres against your usual 
 - **THEN** the last long run reads 34 days ago, not nothing
 
 ### Requirement: The year of run days stays on the cockpit
-The cockpit SHALL draw the last 52 weeks as one cell a day, shaded by the km run, with the total distance and the number of run days beside it. On a phone it SHALL follow the week and open on today; on a desk it SHALL run across the page under the columns.
+The cockpit SHALL draw the last 52 weeks as one cell a day, with the total distance and the number of run days beside it. A run day's shade SHALL be its rank among the athlete's own run days in the window, in quarters, ties sharing the middle of their rank. On a phone it SHALL follow the week and open on today; on a desk it SHALL run across the page under the columns.
 
 #### Scenario: The year on a desk
 - **WHEN** the cockpit renders at 1440 px with `heatmapKm`
@@ -125,6 +125,14 @@ The cockpit SHALL draw the last 52 weeks as one cell a day, shaded by the km run
 #### Scenario: The year on a phone
 - **WHEN** the cockpit renders at 390 px
 - **THEN** the year follows the week in a scroller that opens on today, and the page stays within three screens
+
+#### Scenario: A year of short runs
+- **WHEN** an athlete's run days are 2, 3, 4 and 5 km
+- **THEN** they take the four shades from lightest to darkest, as 6, 9, 14 and 20 km runs would for another athlete
+
+#### Scenario: Equal runs
+- **WHEN** every run day is 4 km
+- **THEN** every run day takes the third shade, not the lightest or the darkest
 
 ### Requirement: The cockpit's marks answer a pointer, a tap and the keyboard
 Every cockpit mark that stands for more than its label SHALL carry a card with what it holds. The card SHALL show on hover and on keyboard focus, SHALL never leave the screen, and SHALL hide when the pointer leaves or the page scrolls.

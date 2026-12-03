@@ -77,7 +77,6 @@ function zoneMinutes(dayRuns) {
 }
 const runLine = (km, pace, hr) => [num(km) && km > 0 ? fmtKm(km) + " km" : null, num(pace) ? fmtPace(pace) + " /km" : null,
   num(hr) ? "HR " + hr : null].filter(Boolean).join(" · ");
-const LEVEL_KM = [6, 9, 14];      // a year cell's shade: rest, then under 6, 9, 14 km, then more
 
 // "Côte Indigo, 25 Apr"; a race without a name is just its date
 const named = (name, date) => (name ? name + ", " + date : date);
@@ -458,10 +457,16 @@ export function cockpitModel(D, today) {
   const hk = Array.isArray(data.heatmapKm) ? data.heatmapKm : [];
   if (hk.length) {
     const syncDay = ISO.test(data.today || "") ? data.today : today;
-    const cells = hk.map((v, i) => {
-      const km = num(v) && v > 0 ? r1(v) : 0;
-      return { date: addDays(syncDay, i - (hk.length - 1)), km, lvl: km === 0 ? 0 : 1 + LEVEL_KM.filter((t) => km >= t).length };
-    });
+    const kms = hk.map((v) => (num(v) && v > 0 ? r1(v) : 0));
+    // A run day's shade is its rank among this athlete's own run days, in
+    // quarters (GitHub's way): a year of 3 km runs uses the whole ramp as
+    // a year of 15 km runs does. Ties share the middle of their rank, so a
+    // year of equal runs sits mid-ramp, not at either end.
+    const runs = kms.filter((km) => km > 0).sort((a, b) => a - b);
+    const rank = new Map();
+    runs.forEach((km, i) => { if (!rank.has(km)) rank.set(km, (i + (runs.lastIndexOf(km) - i + 1) / 2) / runs.length); });
+    const cells = kms.map((km, i) => ({ date: addDays(syncDay, i - (hk.length - 1)), km,
+      lvl: km === 0 ? 0 : 1 + Math.min(3, Math.floor(4 * rank.get(km))) }));
     year = { cells, today, km: Math.round(cells.reduce((a, x) => a + x.km, 0)), runDays: cells.filter((x) => x.km > 0).length };
   }
 

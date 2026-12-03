@@ -133,6 +133,11 @@ function clean(model, label) {
   assert.equal(m.year.cells[364].date, "2026-08-12", "ending on the sync day");
   assert.equal(m.year.cells[0].date, back("2026-08-12", 364));
   assert.deepEqual([m.year.cells[364].lvl, m.year.cells[363].lvl, m.year.cells[362].lvl], [4, 2, 0], "16 km, 7 km, rest");
+  // the shades are this athlete's own: a year of short runs uses the whole ramp
+  const shortYear = (kms) => cockpitModel({ ...athlete(), heatmapKm: kms }, "2026-07-29").year.cells.map((c) => c.lvl);
+  assert.deepEqual(shortYear([0, 2, 3, 4, 5]), [0, 1, 2, 3, 4], "2–5 km runs span every shade");
+  assert.deepEqual(shortYear([4, 4, 4, 0]), [3, 3, 3, 0], "equal runs sit mid-ramp");
+  assert.deepEqual(shortYear([5, 0]), [3, 0], "a lone run too");
   assert.equal(m.year.runDays, m.year.cells.filter((c) => c.km > 0).length);
   assert.equal(m.last.plan.label, "5K Time Trial", "the planned entry judges the day, not the extra run");
   assert.deepEqual(m.stand.rows.map((r) => [r.dist, r.goal]), [["5K", null], ["10K", null], ["Half", 7199], ["Marathon", null]],

@@ -62,6 +62,12 @@ its label column as wide as the strip's, so the page opens on the season and clo
 It still draws through the chart engine, which brings its hover card, arrow keys and run-day
 drill with it.
 
+Its shades are the athlete's own (Felix, on review: Max's grid was almost all the lightest grey).
+The old fixed steps (6, 9, 14 km) were Felix's distances: 44 of Max's 47 run days fell under 6 km.
+A run day now takes its rank among that athlete's run days in the window, in quarters, as GitHub
+does; the key already says only "less … more" and the card gives the km. The price is that a shade
+means different km on the two pages, and drifts as an athlete's runs grow.
+
 ## D5. Coach copy splits by reader
 
 - `coach.athleteNote`: optional string, written to the athlete in second person, at most three

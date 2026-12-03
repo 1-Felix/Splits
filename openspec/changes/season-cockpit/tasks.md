@@ -24,6 +24,7 @@
 ## 5. Progress hosts the moved sections
 - [x] 5.1 Race trajectory, HR zones, sleep, HRV, resting HR, full block rail on `/progress`.
 - [x] 5.4 The year of run days back on the cockpit (Felix's review): after the week on a phone, across the page on a desk; its drill and keys move with it.
+- [x] 5.5 Year shades rank each athlete's own run days in quarters (Max's grid was nearly all the lightest shade under the fixed 6/9/14 km steps).
 - [x] 5.2 Collecting state for thin charts (chart policy `minPoints`).
 - [x] 5.3 Progress reads the season result; tests; delta spec progress-views, chart-engine.
 

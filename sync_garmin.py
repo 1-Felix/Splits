@@ -991,6 +991,10 @@ def fetch_readiness(client, sleep: list[dict], max_hr: int) -> dict | None:
     return {
         "score": int(round(score)),
         "status": str(status).title()[:16],
+        # Garmin's own level, or None while the watch calibrates. The status
+        # falls back to a score label then, and "Low" is both a level and a
+        # label, so the cockpit's ready-for bracket reads this field only.
+        "level": str(level).title()[:16] if level else None,
         "hrv": int(hrv),
         **({"restingHR": int(rhr)} if rhr else {}),
         "sleepHours": round(sleep_h, 1),

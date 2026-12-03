@@ -15,6 +15,11 @@ assert.equal(readyCeiling({ status: "POOR" }), 1);
 for (const r of [null, undefined, {}, { status: "Primed" }, { status: "Ready" }, { status: "" }, { status: 70 }]) {
   assert.equal(readyCeiling(r), null, JSON.stringify(r));
 }
+// the level field decides: a score label "Low" (score under 35) is not the level Low
+assert.equal(readyCeiling({ status: "Low", level: null }), null, "calibrating watch, score label Low: no bracket");
+assert.equal(readyCeiling({ status: "Low", level: "Low" }), 2);
+assert.equal(readyCeiling({ status: "Strained", level: null }), null);
+assert.equal(readyCeiling({ status: "High", level: "Poor" }), 1, "the level wins over the status");
 
 // ── suspect sleep: under three hours ────────────────────────────────────────
 assert.equal(isSuspectSleep(2.2), true, "Max's 2.2 h night");

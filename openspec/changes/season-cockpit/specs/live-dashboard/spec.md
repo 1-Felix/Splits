@@ -78,7 +78,7 @@ The cockpit SHALL show seven days: the current plan week when it carries days, o
 The readiness section SHALL translate the status into the hardest zone it supports (prime Z5, high Z4, moderate Z3, low Z2, poor Z1), drawn as a "ready for" bracket over the zone scale with today's planned zone marked. A night under 3 hours of sleep SHALL be drawn dotted and tagged "suspect". A plan week under 60 % of the median of the plan's previous 8 weeks (the weeks actually run when the plan has none) SHALL read "planned low". A missing measure SHALL be omitted.
 
 #### Scenario: A calibrating watch draws no bracket
-- **WHEN** the readiness status is a score label rather than a readiness level
+- **WHEN** the sync writes `readiness.level` as null because the watch is still calibrating, even with a status of "Low"
 - **THEN** the zone scale shows no "ready for" bracket
 
 #### Scenario: Two hours of sleep is doubted, not believed

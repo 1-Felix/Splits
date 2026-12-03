@@ -31,12 +31,15 @@ function quantile(sorted, q) {
 
 // ── ready-for ceiling ─────────────────────────────────────────────────────────
 // The hardest intensity zone today's Garmin readiness level supports. The sync
-// writes the level (title-cased) into readiness.status; a calibrating watch has
-// no level and the sync writes a score label instead, which maps to nothing:
-// no readiness level, no bracket.
+// writes Garmin's level into readiness.level, null while the watch calibrates;
+// the status then holds a score label, and "Low" is both a label and a level,
+// so the status is never read when the level field exists. Telemetry written
+// before the field existed falls back to the status for its one night.
 const LEVEL_CEILING = { prime: 5, high: 4, moderate: 3, low: 2, poor: 1 };
 export function readyCeiling(readiness) {
-  const level = readiness && typeof readiness.status === "string" ? readiness.status.trim().toLowerCase() : "";
+  if (!readiness || typeof readiness !== "object") return null;
+  const src = "level" in readiness ? readiness.level : readiness.status;
+  const level = typeof src === "string" ? src.trim().toLowerCase() : "";
   return LEVEL_CEILING[level] || null;
 }
 

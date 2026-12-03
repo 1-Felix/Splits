@@ -14,7 +14,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { paceTable, parseTarget, fmtDuration, fmtPace, fmtGrade, decisiveKm } from "./course-plan.js";
+import { paceTable, parseTarget, fmtDuration, fmtPace, fmtGrade, decisiveKm, PROFILE_MIN_SPAN_M } from "./course-plan.js";
+import { resolveDomain } from "./chart-core.js";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PORT = 8188 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
@@ -33,6 +34,9 @@ const garminDataFor = (lens) => {
     hrZones: [], predictions: { fiveK: "24:44", tenK: "52:52", halfNow: "2:01:48", halfGoal: "1:59:59", trend: "flat" },
     personalBests: { oneK: "4:51", mile: "8:18", fiveK: "27:06", tenK: "1:00:57", half: "2:19:07" },
     recentRuns: [], history: { monthly: [], weekly: [] }, heatmapKm: {},
+    // the archive's own bests honour the coach's dataExclusions; Garmin's
+    // personalBests above do not (its 1:00:57 10k must NOT set the target)
+    insights: { bestEfforts: { allTime: { tenK: { sec: 3480, date: "2026-06-28", activityId: 9102 } } } },
   };
   if (lens) d.courseLens = lens;      // absent entirely when the race names no course
   return `export const garminData = ${JSON.stringify(d)};
@@ -109,6 +113,22 @@ async function waitReady(errRef) {
   const dec = decisiveKm(LENS);
   assert.ok(dec.get(13) === "climb", "km 13 is flagged as the climb");
   assert.ok([...dec.values()].includes("descent"), "a descent km is flagged too");
+
+  // ── an honest profile: a flat course reads flat ──────────────────────────
+  // The profile's y-range has a floor in metres. Without it a 19 m rolling
+  // course was stretched floor-to-ceiling and drew like a mountain stage.
+  const rolling = Array.from({ length: 22 }, (_, i) => 432 + 9.5 * Math.sin(i / 3));   // 19 m of relief
+  const flatDom = resolveDomain(rolling, { minSpan: PROFILE_MIN_SPAN_M, tickCount: 4 });
+  const relief = Math.max(...rolling) - Math.min(...rolling);
+  assert.ok(relief <= 19.01, "fixture precondition: the rolling course has 19 m of relief");
+  assert.ok(flatDom.max - flatDom.min >= 100, `the profile spans at least 100 m (got ${flatDom.max - flatDom.min})`);
+  assert.ok(relief / (flatDom.max - flatDom.min) <= 0.2, "19 m of relief fills at most a fifth of the profile");
+  // a real climb is not squashed: the floor only ever widens a NARROW course
+  const hilly = Array.from({ length: 22 }, (_, i) => 700 + (i > 11 && i < 14 ? 102 * (i - 11) / 2 : 0));
+  const hillDom = resolveDomain(hilly, { minSpan: PROFILE_MIN_SPAN_M, tickCount: 4 });
+  assert.ok(hillDom.max - hillDom.min < 160, "a 102 m climb keeps a tight, readable range");
+  const pageSrcEarly = await readFile(join(ROOT, "course.dc.html"), "utf8");
+  assert.ok(/minSpan:\s*cp\.PROFILE_MIN_SPAN_M/.test(pageSrcEarly), "the course page draws its profile with that floor");
 }
 
 const dataDir = await mkdtemp(join(tmpdir(), "splits-coursepage-"));
@@ -155,6 +175,10 @@ try {
   assert.ok(rowCount >= 21, "a row per kilometre, got " + rowCount);
   assert.ok(/1:59:59/.test(text), "the goal target is offered");
   assert.ok(/2:01:48/.test(text), "Garmin's prediction is offered");
+  // Riegel from the archive's best 10k (58:00 -> 2:07:58), never from Garmin's
+  // personal-best list (1:00:57 -> 2:14:29), which ignores data exclusions
+  assert.ok(/Honest 2:07:58/.test(text), "the honest target comes from insights.bestEfforts");
+  assert.ok(!/2:14:29/.test(text), "Garmin's personalBests 10k does not set the honest target");
 
   // the model line states its own accuracy rather than implying precision
   assert.ok(/minetti-2002/.test(text), "the curve is named");

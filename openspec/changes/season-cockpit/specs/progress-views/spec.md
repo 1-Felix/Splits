@@ -35,13 +35,20 @@ two projections without a goal rule and without "vs goal" readings.
 - **THEN** the trajectory renders both lines and no goal rule or goal words
 
 ### Requirement: The cockpit's long-range charts render on the progress page
-The progress page SHALL render the charts the cockpit gives up (season-cockpit D4), in an order
-that reads as a long game: race trajectory, the block, training load (weekly volume, the running
-streak heatmap with its day drill, fitness and fatigue, heart-rate zones this week), fitness
-(VO₂ max, pace, cadence, pace at reference HR, cadence at reference pace), recovery (sleep, HRV,
-resting HR, grouped), records, year over year. Each card SHALL hide when its data key is absent.
-Heart-rate zone bars SHALL wear the z1..z5 intensity ramp. A sleep night under 3 hours SHALL be
-tagged suspect and left out of the sleep average.
+The progress page SHALL render the charts the cockpit gives up (season-cockpit D4), in the order
+race trajectory, the block, training load, fitness, recovery, records, year over year. Each card
+SHALL hide when its data key is absent.
+
+#### Scenario: The sections and what they hold
+- **WHEN** the progress page renders with full data
+- **THEN** training load holds weekly volume, the running streak heatmap with its day drill, fitness and fatigue, and heart-rate zones this week
+- **AND** fitness holds VO₂ max, pace, cadence, pace at reference HR and cadence at reference pace
+- **AND** recovery groups sleep, HRV and resting HR
+
+#### Scenario: Zones and suspect sleep
+- **WHEN** the heart-rate zone bars and the sleep chart render
+- **THEN** the zone bars wear the z1..z5 intensity ramp
+- **AND** a night under 3 hours is tagged suspect, drawn as a dotted outline and left out of the average
 
 #### Scenario: The moved charts keep their behavior
 - **WHEN** the progress page renders with `heatmapKm`, `hrZones` and `history.sleep`
@@ -74,14 +81,19 @@ token (falling back to ink while a theme lacks it); no other mark uses it.
 - **THEN** the wall shows the `insights.bestEfforts` value
 
 ### Requirement: The progress page speaks the season grammar
-The progress page SHALL follow the shared grammar: outline is the plan and fill is what was done
-(a block day is an outline box filled to its planned load on the z1..z5 ramp; a missed day is a
-dashed faint outline, never red; untracked work is dotted; a rest day is a flat mark; the phase
-strip's weeks are outlines filled to the share of planned km that was run); the accent marks only
-now (the current week, today's heatmap cell, the active scope); no good/warn colours judge a
-number; labels are sentence case without letter-spaced capitals; monospace appears only in
-tables. Page CSS SHALL live in the page's `<helmet>` and read tokens through
+The progress page SHALL follow the shared grammar: outline is the plan and fill is what was done;
+the accent marks only now; no good/warn colour judges a number; labels are sentence case; monospace
+appears only in tables. Page CSS SHALL live in the page's `<helmet>` and read tokens through
 `var(--token, fallback)`.
+
+#### Scenario: Block days and weeks
+- **WHEN** the block renders
+- **THEN** a done day is an outline box filled on the z1..z5 ramp by its planned load, untracked work is dotted and a rest day is a flat mark
+- **AND** the phase strip's weeks are outlines filled to the share of planned km that was run
+
+#### Scenario: Where the accent appears
+- **WHEN** the progress page renders
+- **THEN** the accent marks only the current week, today's heatmap cell and the active scope
 
 #### Scenario: A missed day is not an alarm
 - **WHEN** a block week holds missed days

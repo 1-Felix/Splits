@@ -1,17 +1,24 @@
 ## ADDED Requirements
 
 ### Requirement: A policy can declare the points a series needs before it draws
-A chart policy MAY declare `minPoints`. When no series in a descriptor carries that many
-readable points (finite values, and for weighted series only points at or above the confidence
-floor), `buildSpec` SHALL return a collecting spec instead of a chart: no layers, ticks, legend or
-hover points, `collecting: { have, need, unit }` (unit from the descriptor's `pointUnit`, default
-"points"), and an accessible label "<series name>: collecting data, <have> of <need> <unit>". A
-spec that draws SHALL carry `collecting: null`. `renderChart` SHALL render a collecting spec as a
-labelled "Collecting data" mark with one filled mark per point it has and one open, dotted mark
-per point still missing, and no svg. Policies without `minPoints` SHALL never collect.
+A chart policy MAY declare `minPoints`. When no series carries that many readable points,
+`buildSpec` SHALL return a collecting spec (`collecting: { have, need, unit }`, no layers, ticks,
+legend or hover) and `renderChart` SHALL draw it as a labelled "Collecting data" mark instead of
+a chart. A spec that draws SHALL carry `collecting: null`; a policy without `minPoints` SHALL never
+collect.
 
-The shipped policies declare `minPoints` 4 for VO₂ max and cadence, and 3 for pace at reference HR
-and cadence at reference pace.
+#### Scenario: What counts as a readable point
+- **WHEN** a series holds finite values, some of them weighted below the confidence floor
+- **THEN** only the finite values at or above the floor count toward `minPoints`
+
+#### Scenario: The collecting mark says how much exists
+- **WHEN** a VO₂ max series (minPoints 4) has 3 monthly values and `pointUnit` "months"
+- **THEN** the card shows "Collecting data" with three filled and one open dotted mark, no svg
+- **AND** its accessible label reads "VO₂ max: collecting data, 3 of 4 months"
+
+#### Scenario: The shipped thresholds
+- **WHEN** the policies are read
+- **THEN** VO₂ max and cadence declare `minPoints` 4, pace at reference HR and cadence at reference pace declare 3
 
 #### Scenario: Three flat months are not a trend
 - **WHEN** a VO₂ max descriptor holds the values 43, 43, 43

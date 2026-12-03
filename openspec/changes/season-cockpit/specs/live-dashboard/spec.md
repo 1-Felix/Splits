@@ -68,15 +68,18 @@ The cockpit SHALL place, for 5K, 10K, half and marathon on one pace axis, the be
 - **THEN** the 5K row shows no best from that activity
 
 ### Requirement: The week is drawn in the plan grammar
-The cockpit SHALL show seven days: the current plan week when it carries days, otherwise the last seven days. Each day SHALL draw its plan as an outline in its intensity zone and its done kilometres as a fill; a missed day SHALL be a dashed outline in the faint colour and never red; today SHALL be marked in the accent. A plan week SHALL list its days as rows, each naming its session and its size (the kilometres run, else the kilometres or minutes planned). A day with a plan SHALL be a button of at least 44 px that opens the day in the sheet. In race week the week is the hero's and is not repeated.
-
-#### Scenario: The week names its sessions
-- **WHEN** the current plan week carries days
-- **THEN** each day is a row with its session's title and size, and its plan and done kilometres drawn as a bar on the week's shared scale
+The cockpit SHALL show seven days: the current plan week when it carries days, otherwise the last seven days. Each day SHALL draw its plan as an outline in its intensity zone and its done kilometres as a fill; a missed day SHALL be a dashed outline in the faint colour and never red; today SHALL be marked in the accent. A day with a plan SHALL be a button of at least 44 px that opens the day in the sheet. In race week the week is the hero's and is not repeated.
 
 #### Scenario: A missed run is not an alarm
 - **WHEN** a planned run day has passed with no kilometres
 - **THEN** its outline is dashed in the faint colour and labelled missed for assistive technology
+
+### Requirement: A plan week names its sessions
+A plan week SHALL list its days as rows, each naming its session and its size: the kilometres run, else the kilometres or minutes planned.
+
+#### Scenario: The week names its sessions
+- **WHEN** the current plan week carries days
+- **THEN** each day is a row with its session's title and size, and its plan and done kilometres drawn as a bar on the week's shared scale
 
 ### Requirement: Readiness names its ceiling and its doubts
 The readiness section SHALL translate the status into the hardest zone it supports (prime Z5, high Z4, moderate Z3, low Z2, poor Z1), drawn as a "ready for" bracket over the zone scale with today's planned zone marked. A night under 3 hours of sleep SHALL be drawn dotted and tagged "suspect". A plan week under 60 % of the median of the plan's previous 8 weeks (the weeks actually run when the plan has none) SHALL read "planned low". A missing measure SHALL be omitted.

@@ -54,13 +54,15 @@ The manifest SHALL declare a relative start URL, standalone display, and a theme
 - **THEN** they render completely, and no manifest or icon request goes to another origin
 
 ### Requirement: Long-form and secondary content opens in a sheet
-Detail that would otherwise be dumped inline SHALL open in a shared bottom sheet below the phone breakpoint, rather than expanding the document.
-
-The sheet SHALL be dismissible by Escape, by tapping outside it, and by dragging it down; it SHALL trap focus while open; and a scroll gesture inside it SHALL NOT chain to the page behind it. Content routed to a sheet SHALL remain fully present — nothing is removed, only relocated.
+Long-form detail (the coach note, the coach log, a chart's evidence panel, settings) SHALL open in a shared sheet rather than expanding the document: a bottom sheet below the phone breakpoint, a centred dialog on a desk. The sheet SHALL be dismissible by Escape, by tapping outside it, and by dragging it down on a phone; it SHALL trap focus; a scroll inside it SHALL NOT chain to the page. Content routed to a sheet SHALL remain fully present.
 
 #### Scenario: Nothing is lost to the sheet
-- **WHEN** a viewer opens the coach note, the coach log, a chart's evidence panel, or a planned day's detail on a phone
+- **WHEN** a viewer opens the coach note, the coach log or a chart's evidence panel
 - **THEN** the full content is present inside the sheet, reachable in one activation from where it was summarised
+
+#### Scenario: A desk gets a dialog, not a bottom sheet
+- **WHEN** the coach log opens on a screen wider than the tablet tier
+- **THEN** it is a centred dialog with no drag handle
 
 #### Scenario: The sheet does not leak scroll
 - **WHEN** the viewer flings past the end of a sheet's scrollable content

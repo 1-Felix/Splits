@@ -1936,7 +1936,7 @@ class Component extends DCLogic {
         height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() },
         x: { kind: 'band', dates: nightDates },
         y: { policy: cc ? cc.POLICIES.sleepHours : {}, label: 'h' },
-        series: [{ key: 'h', name: 'Sleep', color: 'var(--series2)', marks: ['bars'], values: sl.map((n) => n.hours) }],
+        series: [{ key: 'h', name: 'Sleep', color: 'var(--series2)', marks: ['bars'], values: sl.map((n) => n.hours), suspect }],
         hoverPoints: sl.map((n, i) => ({ i,
           aria: 'Night ' + this.relLabel(i, sN, 'night') + ', ' + n.hours.toFixed(1) + ' hours' + (suspect[i] ? ', suspect' : ''),
           lines: [

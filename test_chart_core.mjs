@@ -795,4 +795,16 @@ const baseDescriptor = {
   assert.strictEqual(buildSpec({ ...base, ribbonFill: "var(--line)" }).layers.find((l) => l.role === "ribbon").fill, "var(--line)");
 }
 
+// ── suspect bars: a flagged reading keeps its bar and is marked suspect ─────
+{
+  const dates = datesBackFrom("2026-12-02", 3, 1);
+  const spec = buildSpec({ id: "s", x: { kind: "band", dates }, y: { policy: POLICIES.sleepHours },
+    series: [{ key: "h", name: "Sleep", marks: ["bars"], values: [7.5, 2.2, 8], suspect: [false, true, false] }] });
+  const bars = spec.layers.find((l) => l.kind === "bars").bars;
+  assert.deepStrictEqual(bars.map((b) => b.suspect), [false, true, false], "only the flagged night is suspect");
+  const plain = buildSpec({ id: "s", x: { kind: "band", dates }, y: { policy: POLICIES.sleepHours },
+    series: [{ key: "h", name: "Sleep", marks: ["bars"], values: [7.5, 2.2, 8] }] });
+  assert.ok(plain.layers.find((l) => l.kind === "bars").bars.every((b) => b.suspect === false), "no flags, no suspects");
+}
+
 console.log("ALL PASS");

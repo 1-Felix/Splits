@@ -321,7 +321,7 @@ function timeTickLabel(d, first) {
 //   x: { kind:'time'|'band'|'point', dates?: Date[], n?, label? },
 //   y: { policy, include?: number[], label? },
 //   series: [{ key, name, color, values, marks:['line'|'bars'|'dots'...],
-//              width?, dash?, weights? }],
+//              width?, dash?, weights?, suspect?: bool[] }],  // suspect bar = dotted outline
 //   ref?: policy.ref override | null to suppress,
 //   ribbon?: [keyA, keyB],                  // shaded gap between two series
 //   ribbonFill?: css colour,                // the gap's fill (view default otherwise)
@@ -533,6 +533,7 @@ export function buildSpec(desc) {
           w: +(bw - (nBarSeries > 1 ? gap : 0)).toFixed(1),
           h: +Math.max(1, Math.abs(y0 - y)).toFixed(1),
           color: s.color,
+          suspect: !!(s.suspect && s.suspect[i]),
         });
       });
       layers.push({ kind: "bars", bars, name: s.name });

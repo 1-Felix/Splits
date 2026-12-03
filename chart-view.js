@@ -116,7 +116,11 @@ export function renderChart(spec, React) {
       });
     } else if (l.kind === "bars") {
       l.bars.forEach((b, bi) => {
-        svgKids.push(h("rect", { key: "L" + li + "b" + bi, x: b.x, y: b.y, width: b.w, height: b.h, rx: 1.5, style: { fill: b.color } }));
+        // a suspect reading is drawn, not hidden: a dotted outline, no fill
+        svgKids.push(h("rect", { key: "L" + li + "b" + bi, x: b.x, y: b.y, width: b.w, height: b.h, rx: 1.5,
+          style: b.suspect
+            ? { fill: "none", stroke: b.color, strokeWidth: 1.5, strokeDasharray: "2 2", vectorEffect: "non-scaling-stroke" }
+            : { fill: b.color } }));
       });
     } else if (l.kind === "dots") {
       l.dots.forEach((d, di) => {

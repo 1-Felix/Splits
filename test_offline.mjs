@@ -148,34 +148,36 @@ try {
   });
 
   // ── cockpit ────────────────────────────────────────────────────────────────
+  // The cockpit is date-driven (season-cockpit): the clock is fixed on the demo
+  // data's own day, five and a half weeks before its race — a building season.
+  await page.clock.setFixedTime(new Date("2026-07-01T08:00:00"));
   await page.goto(ORIGIN + "/", { waitUntil: "domcontentloaded" });
-  // wait until React has mounted the demo cockpit (heatmap cells + week cards)
+  // wait until React has mounted the demo cockpit (the strip and a week of days)
   await page.waitForFunction(
-    () => document.querySelectorAll('rect[data-hb="heat"]').length > 50 &&
-          document.querySelectorAll(".week-grid .day").length >= 7,
+    () => document.querySelector("#ck-strip") &&
+          document.querySelectorAll("#ck-week .ck-day").length === 7,
     null, { timeout: 15000 });
 
   const cockpit = await page.evaluate(() => {
-    const hero = document.querySelector("#card-hero");
+    const strip = document.querySelector("#ck-strip");
     return {
       reactVersion: window.React && window.React.version,
       reactDomPresent: typeof window.ReactDOM !== "undefined",
-      heroText: hero ? hero.innerText : "",
-      weekDays: document.querySelectorAll(".week-grid .day").length,
-      heatCells: document.querySelectorAll('rect[data-hb="heat"]').length,
+      stripText: strip ? strip.innerText : "",
+      sections: [...document.querySelectorAll("#cockpit [data-section]")].map((s) => s.dataset.section),
     };
   });
 
   // React is the vendored 18.3.1 global → support.js short-circuited, no unpkg.
   assert.strictEqual(cockpit.reactVersion, "18.3.1", "window.React is the vendored 18.3.1 UMD");
   assert.ok(cockpit.reactDomPresent, "window.ReactDOM is present (vendored)");
-  // hero: race name + a live countdown
-  assert.ok(/Half Marathon|Lakeside Half/.test(cockpit.heroText), "hero shows the race name");
-  assert.ok(/\bweeks out\b/.test(cockpit.heroText) && /\bdays\b/.test(cockpit.heroText),
-    "hero shows the countdown (days / weeks out)");
-  // THIS WEEK: seven day cards; heatmap: a full grid
-  assert.ok(cockpit.weekDays >= 7, "THIS WEEK renders at least seven day cards (got " + cockpit.weekDays + ")");
-  assert.ok(cockpit.heatCells > 300, "the heatmap renders a full year of cells (got " + cockpit.heatCells + ")");
+  // the state strip: a building season with its countdown to the race
+  assert.ok(/^Building/.test(cockpit.stripText), "the strip names the season: " + JSON.stringify(cockpit.stripText));
+  assert.ok(/\b39\s+days\b/.test(cockpit.stripText) && /Half Marathon, 9 Aug/.test(cockpit.stripText),
+    "the strip counts down to the race");
+  // every section of a building season renders from the demo data alone
+  assert.deepStrictEqual([...cockpit.sections].sort(), ["coach", "last", "ready", "runs", "stand", "strip", "today", "week"],
+    "every section of the cockpit renders");
 
   // The vendored subresources were actually served from our origin.
   for (const p of [
@@ -298,7 +300,8 @@ try {
   const XMLNS = /\sxmlns(:\w+)?=(['"])https?:\/\/[^'"]*\2|%20xmlns(:\w+)?='https?:\/\/[^']*'/g;
   for (const f of ["Running Dashboard.dc.html", "progress.dc.html", "archive.dc.html",
                    "compare.dc.html", "course.dc.html", "run.dc.html",
-                   "dashboard.css", "topbar.js", "manifest.webmanifest"]) {
+                   "dashboard.css", "topbar.js", "manifest.webmanifest",
+                   "season.js", "season-rules.js", "cockpit-model.js", "cockpit-view.js", "cockpit-marks.js"]) {
     const src = (await readFile(join(ROOT, f), "utf8")).replace(XMLNS, "");
     const m = src.match(/https?:\/\/[^\s"')]+/);
     assert.ok(!m, `${f} must contain no absolute http(s) subresource URL; found: ${m && m[0]}`);

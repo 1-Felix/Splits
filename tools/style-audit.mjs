@@ -22,7 +22,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { writeLayoutFixture } from "../fixtures/layout/fixture.mjs";
+import { writeLayoutFixture, FIXTURE_TODAY } from "../fixtures/layout/fixture.mjs";
 
 const mode = process.argv[2] || "diff";
 const LIVE = process.argv.includes("--live");
@@ -51,16 +51,14 @@ const COURSE = `http://localhost:${PORT}/course`;
 
 await import("../serve.mjs"); // side-effect: server.listen(PORT)
 
-// Section-level selectors that exist throughout the refactor (stable ids).
+// Section-level selectors of the cockpit (season-cockpit: a state strip, then
+// the sections in three columns on a wide screen).
 const TRACK = {
-  "#sec-hero":   ["display", "grid-template-columns", "gap"],
-  "#sec-stats":  ["display", "grid-template-columns", "gap"],
-  "#sec-week1":  ["display", "grid-template-columns", "gap"],
-  "#sec-week2":  ["display", "grid-template-columns", "gap"],
-  "#sec-charts": ["display", "grid-template-columns"],
-  "#sec-split":  ["display", "grid-template-columns"],
-  "#card-hero":  ["border-radius", "padding", "background-image"],
-  "#card-ready": ["border-radius", "padding"],
+  "#cockpit":   ["display", "gap"],
+  "#ck-strip":  ["display", "grid-template-columns", "gap", "border-radius", "padding"],
+  ".ck-grid":   ["display", "grid-template-columns", "gap"],
+  ".ck-days":   ["display", "grid-template-columns", "gap"],
+  "#ck-hero":   ["display"],
 };
 
 // The sweep. 1920/1600 exercise the wide tier, 768 the tablet tier, 390/360 the
@@ -73,17 +71,13 @@ const heightFor = (w) => (w <= 700 ? 844 : 1600);
 // Expected grid track COUNTS per width. getComputedStyle resolves fr → px, so we
 // count tracks, not template strings. ranges are [min,max] inclusive; numbers
 // are exact.
+// The cockpit is read with the clock at the fixture's own date (a building
+// phase: the strip carries a countdown). Below the phone tier there is no grid
+// at all — one reading order — so the strip and .ck-grid count 0 there.
 const LAYOUT = {
-  "#sec-hero":   { 1920: 3, 1600: 3, 1200: 3, 768: 2, 390: 1, 360: 1 },
-  "#sec-stats":  { 1920: 4, 1600: 4, 1200: 4, 768: 2, 390: 2, 360: 2 },
-  "#sec-week1":  { 1920: 7, 1600: 7, 1200: 7, 768: [2, 6], 390: 1, 360: 1 },
-  // #sec-week2 is the training block. Below the phone tier it stops being a
-  // grid at all and becomes a horizontal snap RAIL (a flex scroller), so its
-  // track count is 0 there by design — the rail's own contract is asserted
-  // explicitly below rather than through a number that would have hidden it.
-  "#sec-week2":  { 1920: 7, 1600: 7, 1200: 7, 768: [2, 6], 390: 0, 360: 0 },
-  "#sec-charts": { 1920: [2, 5], 1600: [2, 5], 1200: [2, 4], 768: [1, 2], 390: 1, 360: 1 },
-  "#sec-split":  { 1920: 2, 1600: 2, 1200: 2, 768: 1, 390: 1, 360: 1 },
+  "#ck-strip":   { 1920: 3, 1600: 3, 1200: 3, 768: 3, 390: 0, 360: 0 },
+  ".ck-grid":    { 1920: 3, 1600: 3, 1200: 3, 768: 2, 390: 0, 360: 0 },
+  ".ck-days":    { 1920: 7, 1600: 7, 1200: 7, 768: 7, 390: 7, 360: 7 },
 };
 
 // /progress (progress-views 8.1): the relocated chart grid reflows like the
@@ -208,7 +202,7 @@ async function shellWidth(page) {
 async function snapshot(page, width) {
   await page.setViewportSize({ width, height: heightFor(width) });
   await page.goto(PAGE, { waitUntil: "networkidle" });
-  await page.waitForSelector("#sec-hero");
+  await page.waitForSelector("#ck-strip");
   const out = {};
   for (const [sel, props] of Object.entries(TRACK)) out[sel] = await read(page, sel, props);
   return out;
@@ -216,6 +210,11 @@ async function snapshot(page, width) {
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
+// The cockpit is date-driven (season phase, countdown, "today"): against the
+// fixture it is read on its own page with the clock fixed at the fixture's date,
+// so the gate measures the same composition on any day it runs.
+const ckPage = await browser.newPage();
+if (!LIVE) await ckPage.clock.setFixedTime(new Date(FIXTURE_TODAY + "T08:00:00"));
 let code = 0;
 
 // One assertion helper so every check reports the same way and no branch can
@@ -245,12 +244,12 @@ async function assertNoOverflow(page, width, label) {
 
 try {
   if (mode === "baseline") {
-    const snap = await snapshot(page, 1200);
+    const snap = await snapshot(ckPage, 1200);
     await writeFile(BASELINE, JSON.stringify(snap, null, 2) + "\n");
     console.log("baseline written:", fileURLToPath(BASELINE));
   } else if (mode === "diff") {
     const base = JSON.parse(await readFile(BASELINE, "utf8"));
-    const snap = await snapshot(page, 1200);
+    const snap = await snapshot(ckPage, 1200);
     let changed = 0;
     for (const sel of Object.keys(TRACK)) {
       if (!snap[sel]) { console.log(`MISSING: ${sel} (selector not found)`); changed++; continue; }
@@ -265,10 +264,10 @@ try {
   } else if (mode === "read") {
     const sel = process.argv[3];
     const props = process.argv.slice(4).filter((a) => a !== "--live");
-    await page.setViewportSize({ width: 1200, height: 1600 });
-    await page.goto(PAGE, { waitUntil: "networkidle" });
-    await page.waitForSelector("#sec-hero");
-    console.log(sel, await read(page, sel, props));
+    await ckPage.setViewportSize({ width: 1200, height: 1600 });
+    await ckPage.goto(PAGE, { waitUntil: "networkidle" });
+    await ckPage.waitForSelector("#ck-strip");
+    console.log(sel, await read(ckPage, sel, props));
   } else if (mode === "layout") {
     const compareIds = await resolveCompareIds();
     const runId = await resolveRunId();
@@ -280,49 +279,31 @@ try {
     const shellWidths = {};
 
     for (const width of WIDTHS) {
+      // the other pages below are read on `page`, at this same width
       await page.setViewportSize({ width, height: heightFor(width) });
-      await page.goto(PAGE, { waitUntil: "networkidle" });
-      await page.waitForSelector("#sec-hero");
+      await ckPage.setViewportSize({ width, height: heightFor(width) });
+      await ckPage.goto(PAGE, { waitUntil: "networkidle" });
+      await ckPage.waitForSelector("#ck-strip");
       for (const [sel, byW] of Object.entries(LAYOUT)) {
-        const v = await read(page, sel, ["display", "grid-template-columns"]);
+        const v = await read(ckPage, sel, ["display", "grid-template-columns"]);
         const n = trackCount(v);
         check(matchCount(n, byW[width]), `${width} ${sel} tracks=${n} expected=${JSON.stringify(byW[width])}`);
       }
-      // phone-only component checks
+      // every day of the week is a whole touch target, at every width
+      const dayW = await ckPage.evaluate(() => Math.min(...[...document.querySelectorAll(".ck-days .ck-day")]
+        .map((d) => d.getBoundingClientRect().width)));
+      check(dayW >= 44, `${width} cockpit week days are at least 44px wide (${Math.round(dayW)}px)`);
       if (width <= 390) {
-        const head = await read(page, ".runs-head", ["display"]);
-        const row = await read(page, ".runs-row", ["display"]);
-        check(!head || head.display === "none", `${width} .runs-head display=${head?.display} (expect none/absent)`);
-        check(!row || row.display !== "grid", `${width} .runs-row display=${row?.display} (expect not grid)`);
-        // the block rail: it scrolls, it contains its own overscroll, and more
-        // than one week is visible at once (a stack of one card per week is
-        // exactly what this replaces)
-        const rail = await page.evaluate(() => {
-          const el = document.getElementById("sec-week2");
-          if (!el) return null;
-          const cs = getComputedStyle(el);
-          const box = el.getBoundingClientRect();
-          const cards = [...el.children].filter((c) => c.getBoundingClientRect().width > 0);
-          const inView = cards.filter((c) => {
-            const r = c.getBoundingClientRect();
-            return r.left < box.right - 1 && r.right > box.left + 1;
-          }).length;
-          return { display: cs.display, overflowX: cs.overflowX, snap: cs.scrollSnapType,
-                   chain: cs.overscrollBehaviorX, cards: cards.length, inView,
-                   railH: Math.round(box.height),
-                   stackedH: cards.reduce((a, c) => a + c.getBoundingClientRect().height, 0) };
-        });
-        if (check(rail != null, `${width} the cockpit renders a training block`)) {
-          check(rail.overflowX === "auto" || rail.overflowX === "scroll",
-            `${width} #sec-week2 scrolls horizontally (overflow-x=${rail.overflowX})`);
-          check(rail.chain === "contain", `${width} #sec-week2 contains its overscroll (${rail.chain})`);
-          check(rail.inView >= 2, `${width} more than one block week is visible at a time (${rail.inView} of ${rail.cards})`);
-          check(rail.railH < rail.stackedH * 0.5,
-            `${width} the block occupies far less than one card per week (${rail.railH}px vs ${rail.stackedH}px stacked)`);
-        }
+        // one reading order, and its first screen answers where you are,
+        // today, readiness and the last run
+        const first = await ckPage.evaluate(() => ["strip", "today", "ready", "last"].map((k) => {
+          const el = document.querySelector('[data-section="' + k + '"]');
+          return [k, el ? Math.round(el.getBoundingClientRect().top) : null];
+        }));
+        for (const [k, top] of first) check(top != null && top < 844, `${width} cockpit ${k} starts on the first screen (top=${top})`);
       }
-      await assertNoOverflow(page, width, "cockpit");
-      shellWidths[width] = { cockpit: await shellWidth(page) };
+      await assertNoOverflow(ckPage, width, "cockpit");
+      shellWidths[width] = { cockpit: await shellWidth(ckPage) };
 
       // /progress at the same widths (progress-views 8.1)
       await page.goto(PROGRESS, { waitUntil: "networkidle" });
@@ -407,9 +388,10 @@ try {
 
     // chart-engine 9.1: every trend chart carries y-axis tick labels and x-axis
     // labels; a legend exists wherever >= 2 series render; and no chart bridges
-    // a null — the svg's data-line-paths stamp is the spec's own post-split
+    // a null (the cockpit has no trend chart since season-cockpit: its charts
+    // live on /progress) — the svg's data-line-paths stamp is the spec's own post-split
     // segment count, checked against the paths actually in the DOM.
-    for (const [pgName, url] of [["cockpit", PAGE], ["/progress", PROGRESS]]) {
+    for (const [pgName, url] of [["/progress", PROGRESS]]) {
       await page.setViewportSize({ width: 1200, height: 1600 });
       await page.goto(url, { waitUntil: "networkidle" });
       await page.waitForSelector("svg.chart-svg", { timeout: 15000 });

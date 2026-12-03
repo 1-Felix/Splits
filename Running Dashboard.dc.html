@@ -21,7 +21,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./vendor/icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="./vendor/icons/apple-touch-180.png">
-<meta name="theme-color" content="#0E0F12">
+<meta name="theme-color" content="#F5F6F2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
@@ -34,29 +34,193 @@
 <link rel="stylesheet" href="./dashboard.css">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--bg,#0E0F12)}
-  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
-  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  body{background:var(--bg,#F5F6F2)}
   ::-webkit-scrollbar{height:9px;width:9px}
   ::-webkit-scrollbar-thumb{background:var(--line);border-radius:var(--r-md)}
+
+  /* ===== the season cockpit (season-cockpit D1–D5) =====================
+     The theme tokens faint / record / band / bandInk / bandSub arrive with
+     the new themes; until a theme carries them each falls back to the
+     nearest existing key, so every current theme stays coherent. */
+  .ck{
+    --ck-faint: var(--faint, var(--sub));
+    --ck-record: var(--record, var(--good));
+    --ck-band: var(--band, var(--panel));
+    --ck-band-ink: var(--bandInk, var(--ink));
+    --ck-band-sub: var(--bandSub, var(--sub));
+    display:flex;flex-direction:column;gap:28px;
+    font-variant-numeric:tabular-nums;
+  }
+  .ck--phone{gap:16px}
+  .ck-num{font-variant-numeric:tabular-nums}
+  .ck-sec{min-width:0}
+  .ck-lbl{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px;font-size:13px;font-weight:700;line-height:1.3;color:var(--ink)}
+  .ck-when{font-size:13px;font-weight:500;color:var(--sub)}
+  .ck-unit{font-size:13px;font-weight:500;color:var(--sub)}
+  .ck-more{min-height:44px;margin-top:10px;padding:0 16px;border:1px solid var(--line);border-radius:var(--r-pill);background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  .ck-more:hover{border-color:var(--ink)}
+  .ck-lbl-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+  .ck-lbl-row .ck-lbl{margin-bottom:0}
+  .ck-link{min-height:44px;margin:-14px -8px -14px auto;padding:0 8px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .ck-tag{display:inline-block;margin-left:8px;padding:1px 6px;border:1px dashed var(--ck-faint);border-radius:4px;font-size:11px;font-weight:600;color:var(--sub);vertical-align:2px}
+  .ck-tag--suspect{border-style:dotted;border-color:var(--ink);color:var(--ink)}
+  .is-suspect{text-decoration:underline dotted;text-underline-offset:5px;text-decoration-thickness:2px}
+
+  .ck-svg text{font-family:inherit;font-size:11px;fill:var(--sub)}
+
+  /* state strip */
+  .ck-strip{padding:16px;border-radius:var(--r-lg);background:var(--ck-band);color:var(--ck-band-ink)}
+  .ck-st-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px}
+  .ck-state{font-size:30px;font-weight:800;letter-spacing:-.025em;line-height:1}
+  .ck-st-facts{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13px}
+  .ck-st-facts div{display:flex;gap:5px}
+  .ck-st-facts dt{color:var(--ck-band-sub)}
+  .ck-st-facts dd{font-weight:600}
+  .ck-count{flex:none;text-align:right}
+  .ck-cn{font-size:40px;font-weight:800;letter-spacing:-.03em;line-height:1}
+  .ck-count .ck-cu{margin-left:4px;font-size:15px;font-weight:600;color:var(--ck-band-sub)}
+  .ck-cl{margin-top:4px;font-size:13px;color:var(--ck-band-sub)}
+  .ck-ribbon text{fill:var(--ck-band-sub)}
+  .ck-ribbon .ck-rb-flag{fill:var(--ck-band-ink);font-weight:700}
+  .ck-ribbon .ck-rb-gate{font-weight:600}
+  .ck-ribbon .ck-rb-now{fill:var(--accent);font-weight:700}
+
+  /* today */
+  .ck-hero-t{font-size:40px;font-weight:800;letter-spacing:-.025em;line-height:1.02;overflow-wrap:anywhere}
+  .ck-hero-t.is-long{font-size:30px;line-height:1.08}
+  .ck-t-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .ck-t-title{font-size:22px;font-weight:800;letter-spacing:-.01em;line-height:1.15;overflow-wrap:anywhere}
+  .ck-t-dur{font-size:20px;font-weight:700;white-space:nowrap}
+  .ck-t-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+  .ck-t-row .ck-lbl{margin-bottom:0}
+  .ck-t-row .ck-t-title{font-size:18px}
+  .ck-t-row .ck-t-dur{margin-left:auto;font-size:15px}
+  .ck-t-btn{min-height:44px;margin:-12px 0;padding:0;border:0;background:transparent;color:var(--ink);font-family:inherit;text-align:left;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;cursor:pointer}
+  .ck-t-target{margin-top:6px;font-size:15px;font-weight:600}
+  .ck-steps{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:12px;list-style:none}
+  .ck-steps li{padding:4px 10px;border:1.5px solid var(--ink);border-radius:var(--r-sm);font-size:13px;font-weight:600}
+  .ck-zs{margin-top:12px}
+  .ck-zs-l{font-weight:500}
+  .ck-svg .ck-zs-on{fill:var(--ink);font-weight:600}
+  .ck-svg .ck-zs-plan{fill:var(--ink);font-weight:800}
+  .ck-svg .ck-zs-b{fill:var(--accent);font-weight:700}
+  .ck-open{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+  .ck-facts--row{gap:6px 24px}
+  .ck-usual{display:flex;flex-direction:column;gap:3px}
+  .ck-usual-v{font-size:12px;color:var(--sub)}
+  .ck-facts{display:flex;flex-wrap:wrap;gap:10px 28px}
+  .ck-fact dt,.ck-m dt{font-size:12px;font-weight:500;color:var(--sub)}
+  .ck-fact dd b{font-size:24px;font-weight:700;letter-spacing:-.01em}
+  .ck-facts--big .ck-fact dd b{font-size:30px}
+
+  /* the phase heroes */
+  .ck-cd-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:12px}
+  .ck-huge{font-size:64px;font-weight:800;letter-spacing:-.04em;line-height:.9}
+  .ck-cd-n .ck-cu{margin-left:6px;font-size:20px;font-weight:700;color:var(--sub)}
+  .ck-cd-r{text-align:right}
+  .ck-cd-race{font-size:15px;font-weight:700}
+  .ck-cd-date{font-size:13px;color:var(--sub)}
+  .ck-cd-goal{margin-top:6px;font-size:13px;color:var(--sub)}
+  .ck-cd-goal b{font-size:17px;color:var(--ink)}
+  .ck-db-race{display:flex;align-items:center;gap:10px;margin-bottom:2px;font-size:15px;font-weight:700}
+  .ck-db-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .ck-db-side{display:flex;flex-direction:column;gap:2px}
+  .ck-db-f{display:flex;align-items:baseline;justify-content:flex-end;gap:6px;white-space:nowrap}
+  .ck-db-f dt{font-size:12px;color:var(--sub)}
+  .ck-db-f dd b{font-size:17px;font-weight:700}
+  .ck-pb{padding:2px 8px;border:1.5px solid var(--ck-record);border-radius:4px;font-size:13px;font-weight:800;color:var(--ck-record)}
+  .ck-db-splits{margin-top:8px}
+  .ck-svg .ck-sp-plan{fill:var(--ink);font-weight:700}
+
+  /* readiness */
+  .ck-rd{display:flex;align-items:flex-start;gap:16px}
+  .ck-rd-score{display:flex;flex:none;flex-direction:column}
+  .ck-big{font-size:46px;font-weight:800;letter-spacing:-.03em;line-height:.95}
+  .ck-rd-st{margin-top:4px;font-size:15px;font-weight:700}
+  .ck-rd-bar{display:block;width:56px;height:5px;margin-top:6px;background:var(--line)}
+  .ck-rd-bar i{display:block;height:100%;background:var(--ink)}
+  .ck-rd-ms{display:grid;flex:1;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 10px;min-width:0}
+  .ck-m dd b{font-size:22px;font-weight:700}
+  .ck-m-spark{margin-top:4px}
+  .ck-m-sub{font-size:12px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+
+  /* last run */
+  .ck-lr-nums{display:flex;flex-wrap:wrap;gap:6px 22px}
+  .ck-lr-nums b{font-size:28px;font-weight:700;letter-spacing:-.01em}
+  .ck-pd{margin-top:12px}
+  .ck-pd-row{display:flex;justify-content:space-between;gap:12px;margin-bottom:4px;font-size:13px}
+  .ck-pd-l{min-width:0;overflow:hidden;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+  .ck-pd-n{color:var(--sub);white-space:nowrap}
+  .ck-lr-splits{margin-top:14px}
+
+  /* where you stand */
+  .ck-svg .ck-st-d{font-size:13px;font-weight:700;fill:var(--ink)}
+  .ck-svg .ck-st-f{font-weight:600}
+  .ck-svg .ck-st-goal{fill:var(--ink);font-weight:700}
+  .ck-svg .ck-st-pb{fill:var(--ink);font-weight:500}
+  .ck-svg .ck-st-now{fill:var(--accent);font-weight:700}
+
+  /* a week of days */
+  .ck-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+  .ck-day{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:44px;min-height:44px;padding:4px 0 6px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--ink);font:inherit}
+  button.ck-day{cursor:pointer}
+  button.ck-day:hover{background:var(--panel)}
+  .ck-d-dow{font-size:12px;color:var(--sub)}
+  .ck-d-num{padding-bottom:3px;border-bottom:2px solid transparent;font-size:17px;font-weight:700}
+  .ck-d-num.is-today,.ck-d-dow.is-today{border-bottom:2px solid var(--accent);color:var(--accent)}
+  .ck-days.is-compact .ck-d-dow{padding-bottom:3px;border-bottom:2px solid transparent;font-size:13px;font-weight:600;color:var(--ink)}
+  .ck-days.is-compact .ck-d-dow.is-today{border-bottom-color:var(--accent);color:var(--accent)}
+  .ck-d-bar{display:flex;align-items:flex-end;justify-content:center;margin-top:6px}
+  .ck-d-word{max-width:100%;overflow:hidden;font-size:11px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+  .ck-d-word.is-missed{font-weight:500;color:var(--ck-faint)}
+
+  /* coach */
+  .ck-note{display:-webkit-box;overflow:hidden;font-size:15px;line-height:1.45;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .ck-coach h3.ck-lbl{margin-top:18px}
+  .ck-changes{border-top:1px solid var(--line);list-style:none}
+  .ck-changes li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .ck-ch-d{color:var(--sub)}
+  .ck-ch-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* recent runs — the one table, so the one monospace */
+  .ck-rt-head,.ck-rt-row{display:grid;grid-template-columns:54px minmax(0,1fr) 40px 44px 32px 12px;gap:8px;align-items:center}
+  .ck-rt-head{padding:0 4px 6px;border-bottom:1px solid var(--line);font-size:11px;color:var(--sub)}
+  .ck-rt-head span:nth-child(n+3){text-align:right}
+  .ck-rt-row{width:100%;min-height:44px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:13px;text-align:left}
+  button.ck-rt-row{cursor:pointer}
+  button.ck-rt-row:hover{background:var(--panel)}
+  .ck-rt-date,.ck-rt-n{font-family:var(--font-table,'JetBrains Mono',monospace);font-size:12px}
+  .ck-rt-date{color:var(--sub)}
+  .ck-rt-n{text-align:right}
+  .ck-rt-type{display:flex;align-items:center;gap:6px;overflow:hidden;font-weight:600;white-space:nowrap}
+  .ck-zdot{flex:none;width:8px;height:8px;border-radius:50%}
+  .ck-rt-chev{font-size:11px;color:var(--sub);text-align:right}
+  .ck-rt-drill{display:flex;flex-direction:column;gap:10px;padding:10px 4px 14px;border-bottom:1px solid var(--line)}
+  .ck-zbar{display:flex;gap:1px;height:10px;overflow:hidden;border-radius:3px}
+  .ck-rt-bits{font-size:12px;color:var(--sub)}
+
+  /* wide: the strip across, columns below (two on a tablet, three above) */
+  .ck:not(.ck--phone) .ck-strip{display:grid;grid-template-columns:250px minmax(0,1fr);align-items:end;gap:32px;padding:20px 24px}
+  .ck:not(.ck--phone) .ck-strip.has-count{grid-template-columns:250px minmax(0,1fr) 200px}
+  .ck:not(.ck--phone) .ck-state{font-size:40px}
+  .ck:not(.ck--phone) .ck-hero-t{font-size:52px}
+  .ck:not(.ck--phone) .ck-hero-t.is-long{font-size:40px}
+  .ck:not(.ck--phone) .ck-huge{font-size:88px}
+  .ck-grid{display:grid;grid-template-columns:1.2fr 1fr 1fr;align-items:start;gap:40px}
+  .ck-col{display:flex;flex-direction:column;gap:32px;min-width:0}
+  .ck--tablet .ck-grid{grid-template-columns:1fr 1fr;gap:32px}
+  .ck--tablet .ck-col--c{grid-column:1/-1}
 </style>
 </helmet>
 
-<div class="app-root" style="{{ rootStyle }}" onClick="{{ onDismiss }}">
-<div aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">{{ liveText }}</div>
+<div class="app-root" style="{{ rootStyle }}">
 <div class="page-shell">
 
   <!-- ===== TOP BAR ===== -->
   <header class="topbar">
     <div style="display:flex;align-items:center;gap:var(--sp-3)">
-      <div style="width:34px;height:34px;border-radius:var(--r-md);background:var(--accent);display:flex;align-items:center;justify-content:center;overflow:hidden">
-        <div style="width:14px;height:3px;background:#0E0F12;transform:skewX(-22deg);box-shadow:0 6px 0 #0E0F12,0 -6px 0 #0E0F12"></div>
-      </div>
-      <div style="line-height:1">
-        <div style="font-weight:900;font-size:var(--fs-xl);letter-spacing:-.04em">SPLITS</div>
-        <div style="font-size:var(--fs-2xs);letter-spacing:.22em;color:var(--sub);font-weight:600;margin-top:var(--sp-0)">TRAINING OS</div>
-      </div>
-      <div style="width:1px;height:26px;background:var(--line);margin:0 var(--sp-1)"></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">SPLITS</span></div>
+      <div class="brand-rule"></div>
       <h1 class="topbar-title">{{ greeting }}</h1>
     </div>
     <div class="topbar-actions">
@@ -89,400 +253,12 @@
     </div>
   </sc-for>
 
-  <!-- ===== HERO ===== -->
-  <section id="sec-hero" class="hero-grid">
-
-    <!-- countdown -->
-    <div id="card-hero" class="card card--hero" style="position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between">
-      <div class="card-head">
-        <div>
-          <div class="eyebrow" style="letter-spacing:.18em">NEXT RACE</div>
-          <div style="font-size:var(--fs-xl);font-weight:800;letter-spacing:-.02em;margin-top:var(--sp-2)">{{ race.name }}</div>
-          <div style="font-size:var(--fs-base);color:var(--sub);margin-top:var(--sp-0);font-weight:500">{{ race.location }} · {{ race.dateFmt }}</div>
-        </div>
-        <div style="text-align:right">
-          <div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">GOAL</div>
-          <div class="metric" style="font-size:var(--fs-xl);color:var(--accent);letter-spacing:-.02em">{{ race.goalTime }}</div>
-        </div>
-      </div>
-      <div style="display:flex;align-items:flex-end;gap:var(--sp-4);margin-top:var(--sp-4)">
-        <div style="line-height:.86">
-          <span class="metric" style="font-size:var(--fs-display);font-weight:900;letter-spacing:-.05em">{{ race.days }}</span>
-          <span style="font-size:var(--fs-xl);font-weight:800;color:var(--sub);margin-left:var(--sp-1)">days</span>
-        </div>
-        <div style="flex:1;padding-bottom:var(--sp-3)">
-          <div style="height:8px;border-radius:var(--r-pill);background:var(--line);overflow:hidden">
-            <div style="height:100%;width:{{ race.progPct }}%;background:var(--accent);border-radius:var(--r-pill)"></div>
-          </div>
-          <div style="display:flex;justify-content:space-between;font-size:var(--fs-xs);color:var(--sub);margin-top:var(--sp-2);font-weight:600">
-            <span>{{ race.weeksLeft }} weeks out</span><span>{{ race.phase }}</span>
-          </div>
-        </div>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:var(--sp-3) var(--sp-5);margin-top:var(--sp-4);padding-top:var(--sp-4);border-top:1px solid var(--line)">
-        <div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">CURRENT PB</div><div class="metric" style="font-size:var(--fs-lg);margin-top:var(--sp-0)">{{ race.pb }}</div></div>
-        <div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">MODEL PREDICTS</div><div class="metric" style="font-size:var(--fs-lg);margin-top:var(--sp-0);color:var(--accent2)">{{ pred.halfNow }}</div></div>
-        <div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">NEEDED PACE</div><div class="metric" style="font-size:var(--fs-lg);margin-top:var(--sp-0)">{{ race.goalPace }}<span style="font-size:var(--fs-xs);color:var(--sub)">/km</span></div></div>
-        <sc-for list="{{ traj }}" as="tj" hint-placeholder-count="0">
-          <div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">DEMONSTRATED · RIEGEL</div><div class="metric" style="font-size:var(--fs-lg);margin-top:var(--sp-0)">{{ tj.riegel }}<span style="font-size:var(--fs-xs);color:var(--sub)"> {{ tj.gap }}</span></div></div>
-          <div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">TREND</div><div class="metric" style="font-size:var(--fs-lg);margin-top:var(--sp-0);color:{{ tj.trendColor }}">{{ tj.trend }}</div></div>
-        </sc-for>
-      </div>
-    </div>
-
-    <!-- readiness — absent entirely on an ingest-fed instance (design D7) -->
-    <sc-if value="{{ hasReady }}">
-    <div id="card-ready" class="card card--roomy" style="display:flex;flex-direction:column">
-      <div class="eyebrow" style="letter-spacing:.18em">TODAY · READINESS</div>
-      <div style="display:flex;align-items:center;gap:var(--sp-2);margin:var(--sp-3) 0 var(--sp-1)">
-        <div style="position:relative;flex:none">
-        <svg viewBox="0 0 120 120" style="width:108px;height:108px;display:block" tabIndex="0" role="img" aria-label="{{ ringHover.navLabel }}" onKeyDown="{{ ringHover.onKey }}" onMouseLeave="{{ ringHover.onLeave }}" style-focus-visible="outline:2px solid var(--accent);outline-offset:3px;border-radius:8px">
-          <circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="11"></circle>
-          <circle cx="60" cy="60" r="50" fill="none" stroke="var(--accent)" stroke-width="11" stroke-linecap="round" stroke-dasharray="{{ ring.c }}" stroke-dashoffset="{{ ring.off }}" transform="rotate(-90 60 60)"></circle>
-          <sc-for list="{{ ringHover.bands }}" as="b" hint-placeholder-count="1"><circle data-hb="ring" cx="60" cy="60" r="58" fill="transparent" style="cursor:pointer" onMouseEnter="{{ b.onEnter }}" onClick="{{ b.onClick }}" aria-label="{{ b.aria }}"></circle></sc-for>
-        </svg>
-        <!-- The score and status are HTML centred over the ring, not SVG <text>.
-             The dc runtime wraps every interpolation in a <span>, and a <span>
-             inside <svg> is not an SVG element: both nodes measured 0×0, so the
-             card's headline number had never once been displayed. This is the
-             pattern chart-view.js already uses for every chart label. -->
-        <div class="ring-center">
-          <div class="ring-score">{{ readiness.score }}</div>
-          <div class="ring-status">{{ readiness.status }}</div>
-        </div>
-        <sc-for list="{{ ringHover.card }}" as="cd" hint-placeholder-count="0">
-          <div data-card="ring" class="pop" style="position:absolute;left:{{ cd.left }};top:{{ cd.top }};transform:{{ cd.transform }};z-index:6">
-            <sc-for list="{{ cd.rows }}" as="row" hint-placeholder-count="3"><div style="color:{{ row.color }};font-weight:{{ row.weight }};font-family:'JetBrains Mono',monospace">{{ row.t }}</div></sc-for>
-          </div>
-        </sc-for>
-        </div>
-        <div style="flex:1;display:flex;flex-direction:column;gap:var(--sp-2)">
-          <div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">HRV</div><div class="metric" style="font-size:var(--fs-lg)">{{ readiness.hrv }}<span style="font-size:var(--fs-2xs);color:var(--sub)"> ms</span></div></div>
-          <sc-if value="{{ hasReadyRhr }}">
-          <div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">RESTING HR</div><div class="metric" style="font-size:var(--fs-lg)">{{ readiness.restingHR }}<span style="font-size:var(--fs-2xs);color:var(--sub)"> bpm</span></div></div>
-          </sc-if>
-          <div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">SLEEP</div><div class="metric" style="font-size:var(--fs-lg)">{{ readiness.sleepHours }}<span style="font-size:var(--fs-2xs);color:var(--sub)"> h</span></div></div>
-        </div>
-      </div>
-      <div style="margin-top:auto;display:flex;align-items:center;justify-content:space-between;padding-top:var(--sp-3);border-top:1px solid var(--line);font-size:var(--fs-sm)">
-        <span style="color:var(--sub);font-weight:600">7-day load</span>
-        <span style="font-weight:700">{{ readiness.trainingLoad }} · <span style="color:var(--good)">{{ readiness.loadStatus }}</span></span>
-      </div>
-    </div>
-    </sc-if>
-
-    <!-- coach — note is live coach-written text of unbounded length; card--pin
-         keeps it from setting the hero row's height (it scrolls instead) -->
-    <div id="card-coach" class="card card--roomy card--pin">
-      <div class="pin-body">
-      <div style="display:flex;align-items:center;gap:var(--sp-2)">
-        <div style="width:22px;height:22px;border-radius:var(--r-sm);background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:var(--fs-sm);color:#0E0F12">AI</div>
-        <div class="eyebrow" style="letter-spacing:.16em">COACH</div>
-        <span style="margin-left:auto;font-size:var(--fs-2xs);color:var(--sub);font-weight:600">via Claude Code</span>
-      </div>
-      <div class="pin-scroll">
-        <div class="coach-headline">{{ coach.headline }}</div>
-        <!-- the note is prose, so it renders as paragraphs; on a phone the
-             block is clamped and the whole of it is one activation away -->
-        <div class="coach-note">
-          <sc-for list="{{ noteParas }}" as="p" hint-placeholder-count="3">
-            <p class="coach-p">{{ p.t }}</p>
-          </sc-for>
-        </div>
-        <sc-for list="{{ noteMore }}" as="nm" hint-placeholder-count="1">
-          <button class="more-btn" onClick="{{ nm.open }}">{{ nm.label }}</button>
-        </sc-for>
-        <div style="display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)">
-          <sc-for list="{{ coach.focus }}" as="f" hint-placeholder-count="3">
-            <span style="font-size:var(--fs-xs);font-weight:600;padding:5px 9px;border-radius:var(--r-pill);background:var(--accentFade);color:var(--ink);border:1px solid var(--line)">{{ f }}</span>
-          </sc-for>
-        </div>
-      </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===== KPI TILES ===== -->
-  <section id="sec-stats" class="stats-grid">
-    <sc-for list="{{ kpis }}" as="k" hint-placeholder-count="4">
-      <div class="card" style-hover="border-color:var(--accent)">
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <span class="eyebrow" style="letter-spacing:.1em">{{ k.label }}</span>
-          <span style="font-size:var(--fs-xs);font-weight:700;color:{{ k.deltaColor }}">{{ k.delta }}</span>
-        </div>
-        <div style="display:flex;align-items:baseline;gap:var(--sp-1);margin-top:var(--sp-2)">
-          <span class="metric" style="font-size:var(--fs-3xl);letter-spacing:-.03em">{{ k.value }}</span>
-          <span style="font-size:var(--fs-base);color:var(--sub);font-weight:600">{{ k.unit }}</span>
-        </div>
-        <div style="font-size:var(--fs-xs);color:var(--sub);margin-top:var(--sp-1);font-weight:500">{{ k.sub }}</div>
-      </div>
-    </sc-for>
-  </section>
-
-  <!-- ===== RACE TRAJECTORY (chart-engine ★) — insights.trajectory as a chart:
-       demonstrated (Riegel) vs model projection, the goal rule, and the gap
-       ribbon between them. Absent trajectory data renders nothing at all. -->
-  <sc-for list="{{ trajCard }}" as="tc" hint-placeholder-count="0">
-    <div class="section-head">
-      <h2>RACE TRAJECTORY</h2>
-      <div class="rule"></div>
-      <span class="meta">{{ tc.meta }}</span>
-    </div>
-    <div id="sec-traj" class="card" style="margin-bottom:var(--sp-5)">
-      <div class="card-head" style="margin-bottom:var(--sp-2)">
-        <div>
-          <div class="card-title">Half-marathon projection</div>
-          <div class="card-sub">{{ tc.sub }}</div>
-        </div>
-        <div style="text-align:right">
-          <div class="metric" style="font-size:var(--fs-2xl)">{{ tc.last }}</div>
-          <div style="font-size:var(--fs-xs);font-weight:700;color:{{ tc.trendColor }}">{{ tc.trend }}</div>
-        </div>
-      </div>
-      {{ tc.chart }}
-    </div>
-  </sc-for>
-
-  <!-- ===== THIS WEEK ===== -->
-  <div class="section-head">
-    <h2>THIS WEEK</h2>
-    <span class="wk-active">{{ weekLabel }}</span>
-    <sc-for list="{{ backToCurrent }}" as="b" hint-placeholder-count="0">
-      <button type="button" class="wk-back" onClick="{{ b.onClick }}" onKeyDown="{{ b.onKey }}">← back to current</button>
-    </sc-for>
-    <div class="rule"></div>
-    <span class="meta">{{ weekTotal }}</span>
-  </div>
-  <section id="sec-week1" class="week-grid">
-    <sc-for list="{{ week }}" as="d" hint-placeholder-count="7">
-      <div class="day day--wk" style="background:{{ d.bg }};border:1px solid {{ d.border }};opacity:{{ d.opacity }}" role="button" tabIndex="0" aria-expanded="{{ d.ariaExpanded }}" onClick="{{ d.toggle }}" onKeyDown="{{ d.onKey }}" style-focus-visible="outline:2px solid var(--accent);outline-offset:2px">
-        <div class="wk-head">
-          <span class="wk-day">{{ d.day }}</span>
-          <span class="wk-head-r">
-            <sc-for list="{{ d.comp }}" as="c" hint-placeholder-count="0"><span class="wk-comp" style="color:{{ c.fg }}" title="{{ c.word }}">{{ c.t }}</span></sc-for>
-            <span class="wk-dot" style="background:{{ d.dot }}"></span>
-            <span class="wk-chev">{{ d.chevron }}</span>
-          </span>
-        </div>
-        <div class="wk-icon" style="background:{{ d.iconBg }};color:{{ d.iconFg }}">{{ d.icon }}</div>
-        <div class="wk-title">{{ d.title }}</div>
-        <sc-for list="{{ d.paceChip }}" as="pc" hint-placeholder-count="0"><div class="wk-pace"><span class="pace-chip">{{ pc.t }}</span></div></sc-for>
-        <div class="wk-detail">{{ d.detail }}</div>
-        <div class="wk-load" style="color:{{ d.loadColor }}">{{ d.loadLabel }}</div>
-        <sc-for list="{{ d.detailRows }}" as="dv" hint-placeholder-count="0">
-          <div class="wk-expand">
-            <sc-for list="{{ dv.segments }}" as="s" hint-placeholder-count="0">
-              <div class="wk-seg"><span class="wk-seg-l">{{ s.label }}</span><span class="wk-seg-v">{{ s.val }}</span><span class="wk-seg-r">{{ s.rest }}</span></div>
-            </sc-for>
-            <sc-for list="{{ dv.compRow }}" as="cr" hint-placeholder-count="0"><div class="wk-extra"><span class="wk-lbl">Status</span> {{ cr.t }}</div></sc-for>
-            <sc-for list="{{ dv.extraRow }}" as="x" hint-placeholder-count="0"><div class="wk-extra"><span class="wk-lbl">Also</span> {{ x.t }}</div></sc-for>
-            <sc-for list="{{ dv.fuelRow }}" as="f" hint-placeholder-count="0"><div class="wk-extra"><span class="wk-lbl">Fuel</span> {{ f.t }}</div></sc-for>
-            <sc-for list="{{ dv.noteRow }}" as="n" hint-placeholder-count="0"><div class="wk-note">{{ n.t }}</div></sc-for>
-          </div>
-        </sc-for>
-      </div>
-    </sc-for>
-    <sc-for list="{{ weekPlaceholder }}" as="p" hint-placeholder-count="0">
-      <div class="wk-placeholder">
-        <div class="wk-ph-head">{{ p.wk }} · {{ p.label }}</div>
-        <div class="wk-ph-focus">{{ p.focus }}</div>
-        <div class="wk-ph-meta"><span class="wk-ph-km">{{ p.km }} km</span> planned · long run {{ p.long }}</div>
-        <div class="wk-ph-note">Not detailed yet — this week's sessions are written closer to the day. Here's the shape; select the current week to see its full plan.</div>
-      </div>
-    </sc-for>
-  </section>
-
-  <!-- ===== ROAD TO <race location> (forward block) ===== -->
-  <div class="section-head">
-    <h2>{{ roadTitle }}</h2>
-    <div class="rule"></div>
-    <span class="meta">{{ blockMeta }}</span>
-  </div>
-  <!-- Below the phone tier this becomes a horizontal snap RAIL rather than
-       seven full-width cards: the weeks of a block are peers meant to be
-       compared, and one card per week turned that comparison into seven
-       screens. data-scroller makes it say that it scrolls, and "active"
-       opens it on the current week (data-scroll-target) — a 40-week block
-       must not greet every visit with week 1. -->
-  <section id="sec-week2" class="week-grid" data-scroller="active">
-    <sc-for list="{{ block }}" as="w" hint-placeholder-count="7">
-      <div class="day day--sel" data-scroll-target="{{ w.isNow }}" style="background:{{ w.bg }};border:1px solid {{ w.border }};opacity:{{ w.opacity }};box-shadow:{{ w.ring }}" role="button" tabIndex="0" aria-pressed="{{ w.ariaPressed }}" aria-label="{{ w.ariaLabel }}" onClick="{{ w.onSelect }}" onKeyDown="{{ w.onKey }}" style-focus-visible="outline:2px solid var(--accent);outline-offset:2px">
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <span style="font-size:var(--fs-sm);font-weight:800;letter-spacing:.04em">{{ w.wk }}</span>
-          <span style="font-size:var(--fs-2xs);font-weight:800;letter-spacing:.07em;color:{{ w.phaseColor }}">{{ w.tag }}</span>
-        </div>
-        <div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600;margin-top:var(--sp-0)">{{ w.label }}</div>
-        <div style="display:flex;align-items:baseline;gap:var(--sp-0);margin-top:var(--sp-2)">
-          <span style="font-family:'JetBrains Mono';font-weight:700;font-size:var(--fs-xl);letter-spacing:-.02em">{{ w.km }}</span>
-          <span style="font-size:var(--fs-2xs);color:var(--sub);font-weight:600">km</span>
-          <span style="margin-left:auto;font-size:var(--fs-xs);font-weight:700;color:{{ w.phaseColor }}">{{ w.long }}</span>
-        </div>
-        <div style="height:5px;background:var(--line);border-radius:var(--r-pill);margin-top:var(--sp-2);overflow:hidden">
-          <div style="height:100%;width:{{ w.barPct }}%;background:{{ w.phaseColor }};border-radius:var(--r-pill)"></div>
-        </div>
-        <sc-for list="{{ w.actual }}" as="a" hint-placeholder-count="0">
-          <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:var(--fs-2xs);font-weight:700;margin-top:var(--sp-1)">
-            <span style="font-family:'JetBrains Mono';color:{{ a.color }}">{{ a.km }}</span>
-            <span style="color:var(--sub)">{{ a.runs }}</span>
-          </div>
-        </sc-for>
-        <div style="font-size:var(--fs-2xs);color:var(--sub);line-height:1.3;font-weight:500">{{ w.focus }}</div>
-      </div>
-    </sc-for>
-  </section>
-
-  <!-- ===== CHART GRID (this-week surfaces — the long-game charts live on /progress) ===== -->
-  <section id="sec-charts" class="chart-grid">
-
-    <!-- HR ZONES -->
-    <div class="card">
-      <div class="card-title">HR zones · this week</div>
-      <div class="card-sub" style="margin-bottom:var(--sp-3)">{{ zones.totalMin }} min total · {{ zones.easyPct }}% easy</div>
-      <div style="display:flex;flex-direction:column;gap:var(--sp-2)">
-        <sc-for list="{{ zones.rows }}" as="z" hint-placeholder-count="5">
-          <div style="display:flex;align-items:center;gap:var(--sp-3)">
-            <span style="width:60px;font-size:var(--fs-xs);font-weight:700;color:var(--sub)">Z{{ z.z }} · {{ z.label }}</span>
-            <div style="flex:1;height:14px;background:var(--line);border-radius:var(--r-sm);overflow:hidden">
-              <div style="height:100%;width:{{ z.pct }}%;background:{{ z.color }};border-radius:var(--r-sm)"></div>
-            </div>
-            <span style="width:42px;text-align:right;font-family:'JetBrains Mono';font-size:var(--fs-sm);font-weight:600">{{ z.min }}m</span>
-          </div>
-        </sc-for>
-      </div>
-    </div>
-
-    <!-- SLEEP + HRV — two measures, two frames, two honest scales (chart-engine
-         D5: the old dual-axis "Sleep & HRV" canvas manufactured a correlation).
-         Both hide when the telemetry has no sleep history at all (design D7). -->
-    <sc-if value="{{ hasSleep }}">
-    <div class="card">
-      <div class="card-head">
-        <div><div class="card-title">Sleep</div><div class="card-sub">{{ sleep.sub }}</div></div>
-        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ sleep.avgH }}<span style="font-size:var(--fs-sm);color:var(--sub)"> h</span></div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">avg</div></div>
-      </div>
-      {{ sleep.chart }}
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <div><div class="card-title">HRV · overnight</div><div class="card-sub">{{ hrv.sub }}</div></div>
-        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ hrv.last }}<span style="font-size:var(--fs-sm);color:var(--sub)"> ms</span></div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">last night</div></div>
-      </div>
-      {{ hrv.chart }}
-    </div>
-    </sc-if>
-
-    <!-- RESTING HR trend (design D12) — the ingest-fed instance's fitness
-         signal; hidden when the telemetry carries no restingHr history -->
-    <sc-if value="{{ hasRhr }}">
-    <div class="card">
-      <div class="card-head">
-        <div><div class="card-title">Resting HR</div><div class="card-sub">{{ rhr.sub }}</div></div>
-        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ rhr.last }}<span style="font-size:var(--fs-sm);color:var(--sub)"> bpm</span></div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">latest</div></div>
-      </div>
-      {{ rhr.chart }}
-    </div>
-    </sc-if>
-
-  </section>
-
-  <!-- ===== HEATMAP ===== -->
-  <div id="sec-heat" class="card" style="margin-bottom:var(--sp-4)">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--sp-4)">
-      <div><div class="card-title">Running streak</div><div class="card-sub">{{ heat.totalKm }} km over the last 52 weeks · {{ heat.runDays }} run days</div></div>
-      <div style="display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-xs);color:var(--sub);font-weight:600">less
-        <span style="width:11px;height:11px;border-radius:var(--r-sm);background:var(--hm0)"></span>
-        <span style="width:11px;height:11px;border-radius:var(--r-sm);background:var(--hm1)"></span>
-        <span style="width:11px;height:11px;border-radius:var(--r-sm);background:var(--hm2)"></span>
-        <span style="width:11px;height:11px;border-radius:var(--r-sm);background:var(--hm3)"></span>
-        <span style="width:11px;height:11px;border-radius:var(--r-sm);background:var(--hm4)"></span>more
-      </div>
-    </div>
-    <!-- data-scroller="end": a year-long heatmap opens on TODAY, not on the
-         oldest half of the year, and says at which edge more of it lives -->
-    <div class="scroller" data-scroller="end">
-      <div style="width:{{ heat.w }}px">{{ heat.chart }}</div>
-    </div>
-    <!-- day-cell drill (chart-drill D9): chooser / offline note, inline -->
-    <sc-for list="{{ heat.drill }}" as="hd" hint-placeholder-count="0">
-      <div>{{ hd.el }}</div>
-    </sc-for>
-  </div>
-
-  <!-- ===== RECENT + ADJUSTMENTS ===== -->
-  <section id="sec-split" class="split-grid">
-    <div class="card">
-      <div style="font-size:var(--fs-base);font-weight:800;margin-bottom:var(--sp-3)">Recent activities</div>
-      <div class="runs-head">
-        <span>DATE</span><span>WORKOUT</span><span style="text-align:right">DIST</span><span style="text-align:right">TIME</span><span style="text-align:right">PACE</span><span style="text-align:right">HR</span><span style="text-align:right">CAD</span>
-      </div>
-      <sc-for list="{{ runs }}" as="r" hint-placeholder-count="6">
-        <div>
-          <div onClick="{{ r.toggle }}" role="{{ r.role }}" tabIndex="{{ r.tabIndex }}" aria-expanded="{{ r.ariaExpanded }}" onKeyDown="{{ r.onKey }}" class="runs-row" style="cursor:{{ r.cursor }}">
-            <span style="color:var(--sub);font-weight:600">{{ r.date }}</span>
-            <span style="display:flex;align-items:center;gap:var(--sp-2);font-weight:700"><span style="width:7px;height:7px;border-radius:50%;background:{{ r.dot }}"></span>{{ r.type }}<span style="margin-left:auto;color:var(--sub);font-size:var(--fs-xs)">{{ r.chevron }}</span></span>
-            <span data-label="Dist" style="font-family:'JetBrains Mono';font-weight:600">{{ r.km }}</span>
-            <span data-label="Time" style="font-family:'JetBrains Mono'">{{ r.time }}</span>
-            <span data-label="Pace" style="font-family:'JetBrains Mono';color:var(--accent)">{{ r.pace }}</span>
-            <span data-label="HR" style="font-family:'JetBrains Mono';color:var(--sub)">{{ r.hr }}</span>
-            <span data-label="Cad" style="font-family:'JetBrains Mono';color:var(--sub)">{{ r.cad }}</span>
-          </div>
-          <sc-for list="{{ r.detailRows }}" as="dv" hint-placeholder-count="0">
-            <div style="padding:11px 2px 15px;border-bottom:1px solid var(--line)">
-              <div style="font-size:var(--fs-sm);font-weight:600;color:var(--accent);margin-bottom:var(--sp-3);line-height:1.4">⚡ {{ dv.read }}</div>
-              <div class="drill-grid">
-                <div>
-                  <div style="font-size:var(--fs-2xs);color:var(--sub);font-weight:700;margin-bottom:var(--sp-1)">SPLITS /km</div>
-                  {{ dv.spChart }}
-                </div>
-                <div>
-                  <div style="font-size:var(--fs-2xs);color:var(--sub);font-weight:700;margin-bottom:var(--sp-1)">HR {{ dv.hrStart }} → {{ dv.hrEnd }} ({{ dv.drift }})</div>
-                  {{ dv.hrChart }}
-                </div>
-                <div>
-                  <div style="font-size:var(--fs-2xs);color:var(--sub);font-weight:700;margin-bottom:var(--sp-1)">ZONES · TE {{ dv.te }} · {{ dv.temp }} °C</div>
-                  <div style="display:flex;height:14px;border-radius:var(--r-sm);overflow:hidden;gap:1px">
-                    <sc-for list="{{ dv.zones }}" as="z" hint-placeholder-count="5"><div style="width:{{ z.pct }}%;background:{{ z.color }}"></div></sc-for>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </sc-for>
-        </div>
-      </sc-for>
-    </div>
-
-    <!-- coach.log grows with every coaching session; card--pin caps this card
-         at the runs table's height and scrolls the timeline inside -->
-    <div id="card-planlog" class="card card--pin">
-      <div class="pin-body">
-      <div style="display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-4)">
-        <div style="width:20px;height:20px;border-radius:var(--r-sm);background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:var(--fs-xs);color:#0E0F12">AI</div>
-        <div style="font-size:var(--fs-base);font-weight:800">Plan adjustments</div>
-      </div>
-      <sc-for list="{{ logMore }}" as="lm" hint-placeholder-count="1">
-        <button class="more-btn" style="margin-bottom:var(--sp-3)" onClick="{{ lm.open }}">{{ lm.label }}</button>
-      </sc-for>
-      <div class="timeline pin-scroll">
-        <sc-for list="{{ coachLog }}" as="l" hint-placeholder-count="3">
-          <div class="timeline-item">
-            <div style="display:flex;flex-direction:column;align-items:center;flex:none">
-              <span style="width:9px;height:9px;border-radius:50%;background:var(--accent);margin-top:var(--sp-1)"></span>
-              <span style="width:1.5px;flex:1;background:var(--line);margin-top:var(--sp-0)"></span>
-            </div>
-            <div>
-              <div style="font-size:var(--fs-2xs);color:var(--sub);font-weight:700;letter-spacing:.04em">{{ l.date }}</div>
-              <div style="font-size:var(--fs-sm);line-height:1.45;margin-top:var(--sp-0);font-weight:500">{{ l.text }}</div>
-            </div>
-          </div>
-        </sc-for>
-      </div>
-      <div style="margin-top:var(--sp-1);padding:var(--sp-3);border:1px dashed var(--line);border-radius:var(--r-md);font-size:var(--fs-xs);color:var(--sub);line-height:1.45;font-weight:500">
-        Your agent reads &amp; writes <span style="font-family:'JetBrains Mono';color:var(--ink)">running-data.js</span> — edit the plan there and this dashboard updates.
-      </div>
-      </div>
-    </div>
-  </section>
+  <!-- ===== THE COCKPIT — state strip, the phase's hero, today / readiness /
+       last run, then the rest. Built as React elements by cockpit-view.js
+       from cockpit-model.js (season-cockpit D1–D5): the template runtime
+       wraps every interpolation in a <span>, which an SVG <text> label cannot
+       live in, so the marks are elements like chart-view.js's. ===== -->
+  {{ body }}
 
 </div>
 </div>
@@ -491,27 +267,12 @@
 class Component extends DCLogic {
   // theme, registry, sync machine, greeting and nav all live in topbar.js
   // (shared across pages, design D8); this component only holds the state.
-  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'volt', data: null, expandedRun: null, expandedDay: null, selectedWeek: null, hover: null, heatDrill: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false };
+  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper', data: null, expandedRun: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false };
 
   tb() { return window.SplitsTopbar; }
 
-  // The CSS width a chart card is actually rendered at (chart-engine D5).
-  // null above the phone tier, where the frame is already narrower than
-  // the render and the engine leaves the geometry alone.
-  chartW() { const t = this.tb(); return t && t.chartCssWidth ? t.chartCssWidth() : null; }
-
-  // Below the phone tier a dense surface gets its own COMPOSITION, not a
-  // squeeze — and only one of the two is ever in the document. Re-evaluated
-  // on every render, and watchWidth re-renders when the width changes.
-  isPhone() { const t = this.tb(); return !!t && typeof window !== 'undefined' && window.innerWidth <= t.PHONE_MAX; }
-
-  setTheme = (name) => { this.tb() && this.tb().persistTheme(name); this.setState({ theme: name, hover: null }); };
-  toggleRun = (id) => { this.setState({ expandedRun: this.state.expandedRun === id ? null : id, hover: null }); };
-  // planned-workout detail (THIS WEEK) — mirrors toggleRun; id = weekIndex + ':' + day
-  toggleDay = (id) => { this.setState({ expandedDay: this.state.expandedDay === id ? null : id, hover: null }); };
-  // week selector (ROAD TO SONTHOFEN → THIS WEEK). selectedWeek === null follows the live clock.
-  selectWeek = (i) => { this.setState({ selectedWeek: i, expandedDay: null, hover: null }); };
-  clearWeek = () => { this.setState({ selectedWeek: null, expandedDay: null, hover: null }); };
+  setTheme = (name) => { this.tb() && this.tb().persistTheme(name); this.setState({ theme: name }); };
+  toggleRun = (i) => { this.setState({ expandedRun: this.state.expandedRun === i ? null : i }); };
 
   // ---- sync pill (machine in topbar.js — one implementation, every page) ----
   syncNow = () => { this.tb() && this.tb().syncNow(this); };
@@ -557,10 +318,11 @@ class Component extends DCLogic {
     return wrap;
   }
 
+  // The cockpit shows the coach's two-line note; the whole of it — headline
+  // and long-form note — is one activation away, in the sheet.
   openNote = () => {
     const tb = this.tb(); if (!tb || !tb.openSheet) return;
-    const D = this.state.data || this.buildData();
-    const c = (D && D.coach) || {};
+    const c = (this.data() || {}).coach || {};
     const node = this.paras(c.note);
     if (c.headline) {
       const h = document.createElement('p');
@@ -569,13 +331,13 @@ class Component extends DCLogic {
       h.textContent = c.headline;
       node.insertBefore(h, node.firstChild);
     }
-    tb.openSheet({ title: 'Coach note', node, onDismiss: this.dismissHover });
+    tb.openSheet({ title: 'Coach note', node });
   };
 
   openLog = () => {
     const tb = this.tb(); if (!tb || !tb.openSheet) return;
-    const D = this.state.data || this.buildData();
-    const log = ((D && D.coach) || {}).log || [];
+    const log = (((this.data() || {}).coach || {}).log || []).slice()
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     const d = document, wrap = d.createElement('div');
     for (const l of log) {
       const item = d.createElement('div');
@@ -589,177 +351,19 @@ class Component extends DCLogic {
       item.appendChild(date); item.appendChild(body);
       wrap.appendChild(item);
     }
-    tb.openSheet({ title: 'Plan adjustments', node: wrap, onDismiss: this.dismissHover });
+    tb.openSheet({ title: 'Plan changes', node: wrap });
   };
 
-  // ---- datapoint hover/tap ----
-  hoverPoint = (chart, i) => { const h = this.state.hover; if (h && h.pinned) return; this.setState({ hover: { chart, i, pinned: false } }); };
-  leaveChart = (chart) => { const h = this.state.hover; if (h && !h.pinned && h.chart === chart) this.setState({ hover: null }); };
-  pinPoint = (chart, i, e) => { if (e && e.stopPropagation) e.stopPropagation(); const h = this.state.hover; if (h && h.pinned && h.chart === chart && h.i === i) { this.setState({ hover: null }); return; } this.setState({ hover: { chart, i, pinned: true } }); };
-  dismissHover = () => {
-    if (this.state.heatDrill) this.closeHeatDrill();
-    if (this.state.hover && this.state.hover.pinned) this.setState({ hover: null });
-  };
-
-  // ---- heatmap day-cell drill (chart-drill D9): lazy lookup on activation ----
-  // The cockpit's DISPLAY never needs the API; this fetch happens only when a
-  // pinned day is activated. One archived run navigates straight to its page,
-  // several render a minimal chooser under the heatmap, an unreachable archive
-  // renders an inline note — the cell and the page stay untouched throughout.
-  heatLookup = (i, dateISO, label) => {
-    const seq = this._heatSeq = (this._heatSeq || 0) + 1;
-    this.setState({ heatDrill: { i, date: dateISO, label, state: 'loading', runs: [] } });
-    const settle = (patch) => {
-      const cur = this.state.heatDrill;
-      if (seq !== this._heatSeq || !cur || cur.i !== i) return; // superseded
-      this.setState({ heatDrill: { ...cur, ...patch } });
-    };
-    fetch('./api/archive/activities?type=running&from=' + dateISO + '&to=' + dateISO)
-      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-      .then((j) => {
-        const runs = j.activities || [];
-        if (runs.length === 1) { window.location.href = './run/' + runs[0].activityId; return; }
-        settle({ state: 'chooser', runs });
-      })
-      .catch(() => settle({ state: 'offline' }));
-  };
-  closeHeatDrill = () => {
-    if (!this.state.heatDrill) return;
-    this._heatSeq = (this._heatSeq || 0) + 1;
-    this.setState({ heatDrill: null });
-  };
-  // The chooser / offline strip under the heatmap — a 0/1 list of { el } the
-  // template drives with sc-for, the element built like the charts are.
-  renderHeatDrill() {
-    const hd = this.state.heatDrill;
-    const R = window.React;
-    if (!hd || !R) return [];
-    const h = R.createElement;
-    const mono = "'JetBrains Mono',monospace";
-    let body;
-    if (hd.state === 'loading') {
-      body = h('span', { style: { color: 'var(--sub)', fontWeight: 600 } }, 'looking up ' + hd.label + '…');
-    } else if (hd.state === 'offline') {
-      body = h('span', { style: { color: 'var(--warn)', fontWeight: 700 } },
-        'Archive offline — ' + hd.label + '’s run can’t be looked up right now; the heatmap is unaffected.');
-    } else if (!(hd.runs || []).length) {
-      body = h('span', { style: { color: 'var(--sub)', fontWeight: 600 } },
-        hd.label + ' — no archived running activity for this day.');
-    } else {
-      body = h('span', { style: { display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 'var(--sp-3)' } },
-        h('span', { key: 'l', style: { color: 'var(--sub)', fontWeight: 700 } }, hd.label + ' — ' + hd.runs.length + ' runs:'),
-        ...hd.runs.map((r) => h('a', {
-          key: r.activityId, className: 'heat-run', href: './run/' + r.activityId,
-          style: { color: 'var(--ink)', fontWeight: 700, textDecoration: 'none', border: '1px solid var(--line)', borderRadius: 'var(--r-pill)', padding: 'var(--sp-1) var(--sp-3)', background: 'var(--panel2)' } },
-          (r.name || 'Run') + ' ', h('span', { key: 'km', style: { fontFamily: mono, color: 'var(--sub)', fontWeight: 600 } }, ((r.distanceM || 0) / 1000).toFixed(1) + ' km'))));
-    }
-    const el = h('div', {
-      className: 'heat-drill', role: 'status',
-      onClick: (e) => { if (e.stopPropagation) e.stopPropagation(); },
-      style: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 'var(--sp-3)', marginTop: 'var(--sp-3)', paddingTop: 'var(--sp-3)', borderTop: '1px solid var(--line)', fontSize: 'var(--fs-sm)' },
-    },
-      body,
-      h('button', { key: 'x', 'aria-label': 'Dismiss the day lookup', onClick: () => this.closeHeatDrill(),
-        style: { border: '1px solid var(--line)', borderRadius: 'var(--r-pill)', background: 'transparent', color: 'var(--sub)', width: '24px', height: '24px', cursor: 'pointer', fontFamily: 'inherit', flex: 'none' } }, '✕'));
-    return [{ el }];
-  }
-  // Both key handlers use FUNCTIONAL setState: rapid presses outrun React's
-  // state commit, so reading this.state.hover here would step from a stale
-  // index (two quick ArrowRights landing one week ahead instead of two).
-  chartKey = (chart, n, e) => {
-    const k = e.key;
-    const curOf = (s) => (s.hover && s.hover.chart === chart) ? s.hover.i : -1;
-    if (k === 'ArrowRight' || k === 'ArrowUp') { if (e.preventDefault) e.preventDefault(); this.setState((s) => ({ hover: { chart, i: Math.min(n - 1, curOf(s) + 1), pinned: true } })); }
-    else if (k === 'ArrowLeft' || k === 'ArrowDown') { if (e.preventDefault) e.preventDefault(); this.setState((s) => ({ hover: { chart, i: curOf(s) <= 0 ? 0 : curOf(s) - 1, pinned: true } })); }
-    else if (k === 'Escape') { this.setState({ hover: null }); }
-    else if (k === 'Enter' || k === ' ') { if (e.preventDefault) e.preventDefault(); this.setState((s) => ({ hover: { chart, i: curOf(s) < 0 ? 0 : curOf(s), pinned: true } })); }
-  };
-  heatKey = (n, e) => {
-    const k = e.key;
-    const curOf = (s) => (s.hover && s.hover.chart === 'heat') ? s.hover.i : -1;
-    const step = (k === 'ArrowUp' || k === 'ArrowDown') ? 7 : 1;
-    if (k === 'ArrowRight' || k === 'ArrowDown') { if (e.preventDefault) e.preventDefault(); this.setState((s) => { const cur = curOf(s); return { hover: { chart: 'heat', i: Math.min(n - 1, (cur < 0 ? 0 : cur) + step), pinned: true } }; }); }
-    else if (k === 'ArrowLeft' || k === 'ArrowUp') { if (e.preventDefault) e.preventDefault(); this.setState((s) => { const cur = curOf(s); return { hover: { chart: 'heat', i: Math.max(0, (cur < 0 ? 0 : cur) - step), pinned: true } }; }); }
-    else if (k === 'Escape') { this.setState({ hover: null }); }
-  };
-  // ---- chart engine plumbing -------------------------------------------------
-  // Wires the shared hover/pin/keyboard state into a descriptor, builds the
-  // spec (chart-core), renders it (chart-view), and remembers the spec so the
-  // aria-live region can announce the hovered reading. Until the engine
-  // modules resolve, a neutral placeholder holds the layout.
-  engineChart(id, desc) {
-    const cc = this._cc, cv = this._cv, R = window.React;
-    if (!cc || !cv || !R) {
-      return { chart: R ? R.createElement('div', { style: { height: desc.height || '130px' } }) : null, spec: null };
-    }
-    const h = this.state.hover;
-    desc.id = id;
-    desc.hover = {
-      index: (h && h.chart === id) ? h.i : null, pinned: !!(h && h.pinned),
-      onEnter: (i) => this.hoverPoint(id, i), onPin: (i, e) => this.pinPoint(id, i, e),
-      onKey: (e) => this.chartKey(id, (desc.hoverPoints || []).length, e),
-      onLeave: () => this.leaveChart(id)
-    };
-    const spec = cc.buildSpec(desc);
-    this._specs[id] = spec;
-    return { chart: cv.renderChart(spec, R), spec };
-  }
-
-  // structured drill-down for one run's distilled detail — sparklines render
-  // through the chart engine (kind 'spark': hover intact, no axis chrome)
-  runDetail = (r) => {
-    const d = r.detail;
-    const hs = (d.hrSeries && d.hrSeries.length) ? d.hrSeries : [0, 0];
-    const sp = (d.splits && d.splits.length) ? d.splits.map(s => s.pace) : [0, 0];
-    const zsum = (d.zoneMin || []).reduce((a, b) => a + b, 0) || 1;
-    const spChart = this.engineChart('splits', {
-      kind: 'spark', height: '26px', frame: { w: 600, h: 30 },
-      ariaLabel: 'Per-kilometre splits. Arrow keys to inspect.',
-      x: { kind: 'point', n: sp.length },
-      y: { policy: {} },
-      series: [{ key: 'sp', name: 'Pace', color: 'var(--series1)', values: sp }],
-      hoverPoints: sp.map((v, i) => ({ i, aria: 'Km ' + (i + 1) + ', ' + this.fmtPace(v) + ' per km',
-        lines: [{ t: 'km ' + (i + 1), em: false }, { t: this.fmtPace(v) + ' /km', em: true }] }))
-    }).chart;
-    const hrChart = this.engineChart('drift', {
-      kind: 'spark', height: '26px', frame: { w: 600, h: 30 },
-      ariaLabel: 'Heart rate over the run. Arrow keys to inspect.',
-      x: { kind: 'point', n: hs.length },
-      y: { policy: {} },
-      series: [{ key: 'hr', name: 'HR', color: 'var(--series2)', values: hs }],
-      hoverPoints: hs.map((v, i) => ({ i, aria: 'Segment ' + (i + 1) + ', ' + v + ' bpm',
-        lines: [{ t: 'seg ' + (i + 1), em: false }, { t: v + ' bpm', em: true }] }))
-    }).chart;
-    return {
-      read: r.read || (r.km + ' km'),
-      drift: d.driftBpm != null ? ((d.driftBpm >= 0 ? '+' : '') + d.driftBpm + ' bpm') : '—',
-      hrStart: hs[0], hrEnd: hs[hs.length - 1],
-      zones: (d.zoneMin || []).map((m, i) => ({ pct: Math.round(m / zsum * 100), color: 'var(--z' + (i + 1) + ')' })),
-      te: d.te != null ? (+d.te).toFixed(1) : '—', temp: d.tempC != null ? d.tempC : '—',
-      spChart, hrChart
-    };
-  };
-
-  // structured detail for one PLANNED day (THIS WEEK expand). Returns 0/1-length
-  // arrays for the optional rows so the template can drive them with sc-for, matching
-  // the runs drill-down idiom.
-  dayDetail = (d) => {
-    return {
-      segments: (d.segments || []).map((s) => ({ label: s.label, val: s.val, rest: s.rest ? '· ' + s.rest : '' })),
-      extraRow: d.extra ? [{ t: d.extra }] : [],
-      fuelRow: d.fuel ? [{ t: d.fuel }] : [],
-      noteRow: d.detail ? [{ t: d.detail }] : []
-    };
-  };
-
-  // A planned day's detail opens in the sheet below the phone tier
-  // (mobile-chrome: "long-form and secondary content opens in a sheet"). An
-  // accordion inside a compact agenda row pushed the rest of the week down and
-  // could put its own first line below the fold; the sheet opens where it can
-  // be read and leaves the week exactly where it was.
-  openDaySheet = (d, compRow) => {
-    const tb = this.tb(); if (!tb || !tb.openSheet) return false;
-    const detail = Object.assign(this.dayDetail(d), { compRow: compRow || [] });
+  // A planned day opens in the sheet at every width: its segments, how it
+  // went (compliance), and the coach's detail text.
+  openDaySheet = (d) => {
+    const tb = this.tb(); if (!tb || !tb.openSheet || !d) return;
+    const D = this.data() || {};
+    const cd = ((D.compliance && D.compliance.days) || []).find((c) => c && c.date === d.date && c.plannedKind) || null;
+    const WORD = { done: 'done', swapped: 'swapped, done on another day', partial: 'partial', missed: 'missed',
+                   rest: 'rest', untracked: 'not tracked' };
+    const REASON = { distance: 'shorter than planned', duration: 'shorter than the prescribed time',
+                     intensity: 'ran too hard for the intent' };
     const doc = document, wrap = doc.createElement('div');
     const line = (label, text, cls) => {
       const row = doc.createElement('div');
@@ -773,10 +377,10 @@ class Component extends DCLogic {
       row.appendChild(doc.createTextNode(text));
       wrap.appendChild(row);
     };
-    for (const s of detail.segments) {
+    for (const s of d.segments || []) {
       const row = doc.createElement('div');
       row.className = 'wk-seg';
-      for (const [cls, t] of [['wk-seg-l', s.label], ['wk-seg-v', s.val], ['wk-seg-r', s.rest]]) {
+      for (const [cls, t] of [['wk-seg-l', s.label], ['wk-seg-v', s.val], ['wk-seg-r', s.rest ? '· ' + s.rest : '']]) {
         const el = doc.createElement('span');
         el.className = cls;
         el.textContent = t || '';
@@ -784,36 +388,38 @@ class Component extends DCLogic {
       }
       wrap.appendChild(row);
     }
-    for (const c of detail.compRow || []) line('Status', c.t);
-    for (const x of detail.extraRow) line('Also', x.t);
-    for (const f of detail.fuelRow) line('Fuel', f.t);
-    for (const n of detail.noteRow) line('', n.t, 'wk-note');
+    if (cd && WORD[cd.status]) {
+      let t = WORD[cd.status];
+      if (cd.reason) t += ', ' + (REASON[cd.reason] || cd.reason);
+      if (cd.actualKm != null) {
+        t += ': ' + cd.actualKm + ' km';
+        if (cd.actualS) t += ' · ' + Math.round(cd.actualS / 60) + ' min';
+        if (cd.actualPaceS) t += ' @ ' + this.fmtPace(cd.actualPaceS) + '/km';
+        if (cd.actualHr) t += ' · HR ' + cd.actualHr;
+      }
+      line('Status', t);
+    }
+    if (d.extra) line('Also', d.extra);
+    if (d.fuel) line('Fuel', d.fuel);
+    if (d.detail) line('', d.detail, 'wk-note');
     if (!wrap.childNodes.length) line('', 'No further detail was written for this day.', 'wk-note');
-    tb.openSheet({ title: d.day + ' · ' + (d.title || 'Planned'), node: wrap,
-                   onDismiss: () => this.dismissHover() });
-    return true;
+    tb.openSheet({ title: (d.day ? d.day + ' · ' : '') + (d.title || 'Planned'), node: wrap });
   };
 
-  activateDay = (dayId, d, compRow) => {
-    const tb = this.tb();
-    const phone = tb && typeof window !== 'undefined' && window.innerWidth <= tb.PHONE_MAX;
-    if (phone && this.openDaySheet(d, compRow)) return;
-    this.toggleDay(dayId);
-  };
+  data() { return this.state.data || this.buildData(); }
 
   componentDidMount() {
     if (this.tb() && this.tb().watchWidth) this._unwatchW = this.tb().watchWidth(this);
-    // chart engine: pure geometry (chart-core, which consumes chart-hover) +
-    // renderer (chart-view) — neutral placeholders render until they resolve
-    import('./chart-core.js').then((m) => { this._cc = m; this.setState({}); }).catch(() => {});
-    import('./chart-view.js').then((m) => { this._cv = m; this.setState({}); }).catch(() => {});
+    // the cockpit's model (season.js + season-rules.js behind it) and its view;
+    // nothing renders below the top bar until both resolve
+    import('./cockpit-model.js').then((m) => { this._model = m; this.setState({}); }).catch((e) => console.error('cockpit-model', e));
+    import('./cockpit-view.js').then((m) => { this._view = m; this.setState({}); }).catch((e) => console.error('cockpit-view', e));
     // a failed data import must NOT silently leave the built-in placeholder
     // dataset on screen (an expired SSO session redirects this import into
     // HTML) — dataError raises an explicit banner over it instead.
     import('./running-data.js')
-      .then((m) => { if (m && m.athleteData) this.setState({ data: m.athleteData, hover: null }); else this.setState({ dataError: true }); })
+      .then((m) => { if (m && m.athleteData) this.setState({ data: m.athleteData }); else this.setState({ dataError: true }); })
       .catch(() => this.setState({ dataError: true }));
-    document.addEventListener('click', () => this.dismissHover());
     // last-sync indicator (absent when opened as a static file / no server API)
     if (this.tb()) this.tb().initSyncStatus(this);
     // keep date-driven views live: re-render when the local day or the time-of-
@@ -824,26 +430,20 @@ class Component extends DCLogic {
     }, 60000);
   }
 
-  componentWillUnmount() { if (this._tick) clearInterval(this._tick); }
+  componentWillUnmount() { if (this._tick) clearInterval(this._tick); if (this._unwatchW) this._unwatchW(); }
 
   // ---- deterministic fallback so the dashboard renders standalone ----------
   buildData() {
     if (this._builtin) return this._builtin;
     let s = 7 >>> 0; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
     const nz = (a) => (rnd() * 2 - 1) * a, r1 = (x) => Math.round(x * 10) / 10;
-    const vo2max = Array.from({length:30}, (_,i)=> r1(43.8 + i*0.255 + nz(0.45)));
-    const paceSecPerKm = Array.from({length:30}, (_,i)=> Math.round(392 - i*1.45 + nz(2.6)));
-    const cadenceSpm = Array.from({length:30}, (_,i)=> Math.round(167 + i*0.34 + nz(1.1)));
-    const weeklyKm = Array.from({length:26}, (_,w)=>{ let b=20+w*0.96; if(w%4===3)b*=0.78; if(w>=24)b*=0.84; return r1(Math.max(8,b+nz(1.4))); });
-    const ctl = Array.from({length:26}, (_,w)=> r1(28+w*1.32+nz(0.8)));
-    const atl = ctl.map((c,w)=> r1(c*(0.86+(w%3)*0.08)+nz(2.2)));
     const sleep = Array.from({length:14}, (_,i)=>({hours:r1(6.4+Math.abs(nz(1.1))+(i%7===6?0.6:0)), hrv:Math.round(54+nz(9)+(i>9?4:0))}));
-    const heatmapKm = Array.from({length:365}, (_,i)=>{ const dow=(i+5)%7; let km=0; if(dow===2)km=6+nz(1.5); else if(dow===4)km=9+nz(2); else if(dow===6)km=14+i/60+nz(3); else if(rnd()>0.86)km=5+nz(1.5); return km>0?r1(Math.max(2,km)):0; });
+    const heatmapKm = Array.from({length:365}, (_,i)=>{ const dow=(i+1)%7; let km=0; if(dow===2)km=6+nz(1.5); else if(dow===4)km=9+nz(2); else if(dow===6)km=14+i/60+nz(3); else if(rnd()>0.86)km=5+nz(1.5); return km>0?r1(Math.max(2,km)):0; });
     this._builtin = {
-      profile:{name:'Felix',restingHR:47,maxHR:197,vo2maxCurrent:vo2max[29]},
-      race:{name:'Half Marathon',location:'Lakeside Half',date:'2026-08-09',distanceKm:21.1,goalTime:'1:59:59',goalPaceSecPerKm:341,pb:'2:17:30'},
-      today:'2026-06-27',
-      readiness:{score:82,status:'Primed',hrv:68,restingHR:46,sleepHours:7.8,trainingLoad:412,loadStatus:'Optimal'},
+      profile:{name:'Felix',restingHR:47,maxHR:197},
+      race:{name:'Half Marathon',location:'Lakeside Half',date:'2026-08-09',distanceKm:21.1,goalTime:'1:59:59',goalPaceSecPerKm:341},
+      today:'2026-07-01',
+      readiness:{score:82,status:'High',hrv:68,restingHR:46,sleepHours:7.8,trainingLoad:412,loadStatus:'Productive'},
       block:[
         {wk:'Wk 1',label:'Jun 22',mon:'2026-06-22',sun:'2026-06-28',phase:'Rebuild',km:28,long:'16 km',focus:'Tempo pyramid + long run',days:null},
         {wk:'Wk 2',label:'Jun 29',mon:'2026-06-29',sun:'2026-07-05',phase:'Build',km:31,long:'17 km',focus:'Add a 4th easy run · threshold',days:[
@@ -855,65 +455,58 @@ class Component extends DCLogic {
           {day:'Sat',date:'2026-07-04',kind:'strength',title:'Strength · Legs',load:'Moderate',km:0,detail:'Squat, lunges, calves'},
           {day:'Sun',date:'2026-07-05',kind:'run',title:'Long Run',load:'Hard',km:18,pace:'6:05',zone:'Z2',detail:'18 km @ 6:05 · fuel @ 8/14 km',segments:[{label:'Steady',val:'18 km @ 6:05'}],fuel:'gel @ 8 & 14 km'}
         ]},
-        {wk:'Wk 3',label:'Jul 6',mon:'2026-07-06',sun:'2026-07-12',phase:'Build',km:34,long:'18 km',focus:'6k threshold · race-pace finish',days:[
-          {day:'Mon',date:'2026-07-06',kind:'cross',title:'Spin / Bike',load:'Easy',km:0,detail:'45 min Z2 indoor cycling'},
-          {day:'Tue',date:'2026-07-07',kind:'strength',title:'Strength · Push',load:'Moderate',km:0,detail:'Bench, OHP, dips — 4×8'},
-          {day:'Wed',date:'2026-07-08',kind:'run',title:'Easy Run',load:'Easy',km:6,pace:'~6:15',zone:'Z2',detail:'6 km easy · Z2',segments:[{label:'Easy',val:'6 km @ ~6:15'}]},
-          {day:'Thu',date:'2026-07-09',kind:'strength',title:'Strength · Pull',load:'Moderate',km:0,detail:'Deadlift, rows, chin-ups'},
-          {day:'Fri',date:'2026-07-10',kind:'run',title:'Threshold',load:'Hard',km:10,pace:'5:30',zone:'Z4',detail:'2 wu · 6 km @ 5:30 · 2 cd',segments:[{label:'Warm-up',val:'2 km easy'},{label:'Threshold',val:'6 km @ 5:30'},{label:'Cool-down',val:'2 km easy'}]},
-          {day:'Sat',date:'2026-07-11',kind:'strength',title:'Strength · Legs',load:'Moderate',km:0,detail:'Squat, lunges, calves'},
-          {day:'Sun',date:'2026-07-12',kind:'run',title:'Long Run',load:'Hard',km:19,pace:'6:05',zone:'Z2',detail:'19 km @ 6:05 · fuel @ 8/14 km',segments:[{label:'Steady',val:'19 km @ 6:05'}],fuel:'gel @ 8 & 14 km'}
-        ]},
+        {wk:'Wk 3',label:'Jul 6',mon:'2026-07-06',sun:'2026-07-12',phase:'Build',km:34,long:'18 km',focus:'6k threshold · race-pace finish',days:null},
         {wk:'Wk 4',label:'Jul 13',mon:'2026-07-13',sun:'2026-07-19',phase:'Build',km:37,long:'19 km',focus:'Cruise intervals · longest run',days:null},
         {wk:'Wk 5',label:'Jul 20',mon:'2026-07-20',sun:'2026-07-26',phase:'Peak',km:38,long:'20 km',focus:'Peak volume · 3×3k @ goal',days:null},
         {wk:'Wk 6',label:'Jul 27',mon:'2026-07-27',sun:'2026-08-02',phase:'Taper',km:30,long:'15 km',focus:'Sharpen · cut volume ~25%',days:null},
-        {wk:'Wk 7',label:'Aug 3',mon:'2026-08-03',sun:'2026-08-09',phase:'Race',km:12,long:'Race',focus:'Full taper · RACE Aug 9',days:null}
+        {wk:'Wk 7',label:'Aug 3',mon:'2026-08-03',sun:'2026-08-09',phase:'Race',km:12,long:'Race',focus:'Full taper · race Aug 9',days:null}
       ],
-      hrZones:[{z:1,label:'Recovery',min:95},{z:2,label:'Endurance',min:182},{z:3,label:'Tempo',min:64},{z:4,label:'Threshold',min:28},{z:5,label:'VO2 max',min:9}],
-      predictions:{halfNow:'2:03:40',halfGoal:'1:59:59',trend:'-1:55 / 4wks'},
+      hrZones:[{z:1,label:'Recovery',min:95,lo:118,hi:138},{z:2,label:'Endurance',min:182,lo:138,hi:152},{z:3,label:'Tempo',min:64,lo:152,hi:166},{z:4,label:'Threshold',min:28,lo:166,hi:180},{z:5,label:'VO2 max',min:9,lo:180,hi:197}],
+      predictions:{fiveK:'25:10',tenK:'52:40',halfNow:'2:03:40',halfGoal:'1:59:59'},
+      insights:{bestEfforts:{allTime:{fiveK:{sec:1532,date:'2026-05-30'},tenK:{sec:3290,date:'2026-06-12'},half:{sec:8250,date:'2026-04-19'}}}},
       recentRuns:[
-        {date:'2026-06-26',type:'Tempo Run',km:9.1,time:'50:12',pace:331,hr:162,cad:178},
-        {date:'2026-06-24',type:'Recovery',km:6.2,time:'39:48',pace:385,hr:139,cad:171},
-        {date:'2026-06-21',type:'Long Run',km:16.4,time:'1:38:20',pace:360,hr:151,cad:174},
-        {date:'2026-06-19',type:'Tempo Run',km:8.6,time:'47:35',pace:332,hr:160,cad:177},
-        {date:'2026-06-17',type:'Recovery',km:5.8,time:'37:30',pace:388,hr:137,cad:170},
-        {date:'2026-06-14',type:'Long Run',km:15.0,time:'1:31:00',pace:364,hr:149,cad:173}
+        {date:'2026-06-30',type:'Tempo Run',km:9.1,time:'50:12',pace:331,hr:162,cad:178},
+        {date:'2026-06-28',type:'Long Run',km:16.4,time:'1:38:20',pace:360,hr:151,cad:174},
+        {date:'2026-06-26',type:'Recovery',km:6.2,time:'39:48',pace:385,hr:139,cad:171},
+        {date:'2026-06-24',type:'Tempo Run',km:8.6,time:'47:35',pace:332,hr:160,cad:177},
+        {date:'2026-06-21',type:'Long Run',km:15.0,time:'1:31:00',pace:364,hr:149,cad:173}
       ],
-      coach:{headline:'6 weeks out — sharpen, don’t pile on.',note:'You’re tracking ~2:03 on current fitness. To break 2:00 we need threshold pace under 5:35/km and a confident 18–20 km long run. This week holds volume but adds quality on Friday. We start the taper in week 4.',focus:['Threshold pace → 5:30/km','Long run fueling rehearsal','Protect sleep (HRV dipped)'],log:[
-        {date:'2026-06-26',text:'Bumped Friday tempo 4→5 km @ 5:35 — HRV recovered, you can absorb it.'},
-        {date:'2026-06-22',text:'Cut Sunday long run to 18 km. Avg HR drift suggested under-recovery.'},
-        {date:'2026-06-15',text:'Added a second strength-pull day; left knee niggle resolved.'}
+      coach:{headline:'Six weeks out: sharpen, don’t pile on.',note:'You’re tracking about 2:03 on current fitness. To break 2:00 you need threshold pace under 5:35/km and a confident 18–20 km long run. This week holds volume but adds quality on Friday. The taper starts in week 6.',focus:[],log:[
+        {date:'2026-06-26',text:'Friday tempo up from 4 to 5 km at 5:35 — your HRV recovered, you can absorb it.'},
+        {date:'2026-06-22',text:'Sunday long run cut to 18 km. Heart-rate drift suggested under-recovery.'},
+        {date:'2026-06-15',text:'A second strength-pull day added; the left-knee niggle has resolved.'},
+        {date:'2026-06-08',text:'Block written: seven weeks to the half.'}
       ]},
-      history:{vo2max,paceSecPerKm,cadenceSpm,weeklyKm,ctl,atl,sleep},
+      history:{sleep},
       heatmapKm
     };
     return this._builtin;
   }
 
-  // (the duplicated chart geometry helpers — line/hoverLayer/attachOverlay/
-  // monthLabel — are gone: geometry lives in chart-core.js, elements in
-  // chart-view.js, hover glue in engineChart above)
-
-  relLabel(i, n, unit) {
-    const back = n - 1 - i;
-    if (unit === 'wk') return back === 0 ? 'this week' : back === 1 ? 'last week' : back + ' wks ago';
-    return back === 0 ? 'last night' : back + ' nights ago';
-  }
-
   fmtPace(sec){ const m=Math.floor(sec/60), s=Math.round(sec%60); return m+':'+String(s).padStart(2,'0'); }
-  fmtHMS(sec){ sec=Math.round(sec); const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60; return h ? h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0') : m+':'+String(s).padStart(2,'0'); }
   mDate(iso){ const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; const d=new Date(iso); return M[d.getMonth()]+' '+d.getDate(); }
-  daysBetween(a,b){ return Math.round((new Date(b)-new Date(a))/86400000); }
   // local calendar date as YYYY-MM-DD (the live "display-today")
   localISO(d){ const z=(n)=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
   dayBucket(d){ return this.tb() ? this.tb().dayBucket(d) : 'morning'; }
   greetingText(d){ return this.tb() ? this.tb().greetingText(d) : 'Hello'; }
 
+  // The cockpit draws its marks at the width they are shown at: below the
+  // phone tier one stream, up to DESK_MIN two columns, above it three. The
+  // content width is the page shell's own once it exists.
+  layout() {
+    const tb = this.tb(), vw = window.innerWidth, phoneMax = tb ? tb.PHONE_MAX : 700;
+    const mode = vw <= phoneMax ? 'phone' : vw < this._view.DESK_MIN ? 'tablet' : 'desk';
+    const shell = document.querySelector('.page-shell');
+    let cw = shell ? shell.clientWidth : 0;
+    if (!cw) {
+      const pad = Math.min(40, Math.max(16, vw * 0.04));
+      cw = Math.min(vw >= 1600 ? Math.min(1760, Math.max(1340, vw * 0.92)) : 1340, document.documentElement.clientWidth - 2 * pad);
+    }
+    return { mode, cw: Math.floor(cw) };
+  }
+
   renderVals() {
-    const D = this.state.data || this.buildData();
-    const H = D.history;
-    this._specs = {};   // ChartSpecs built this render, keyed by chart id (aria-live)
-    const cc = this._cc, cv = this._cv;
+    const D = this.data();
     const tv = (this.tb() ? this.tb().THEMES : {})[this.state.theme] || {}; const rootStyle = {};
     for (const k in tv) rootStyle['--' + k] = tv[k];
     Object.assign(rootStyle, { background:'var(--bg)', color:'var(--ink)', fontFamily:"'Archivo', system-ui, sans-serif" });
@@ -922,453 +515,21 @@ class Component extends DCLogic {
       // the Course tab is opt-IN: offer it only when this instance has a course
       course: !!(this.state.data && this.state.data.courseLens) }) : [];
 
-    // race countdown — driven by the live local date (displayToday), not the
-    // baked telemetry date, so it stays correct between syncs.
+    // Everything date-driven follows the live local date (displayToday), not
+    // the sync date baked into the telemetry, so the phase, the countdown and
+    // "today" stay true between syncs.
     const now = this.state.now || new Date();
     const displayToday = this.localISO(now);
-    const days = this.daysBetween(displayToday, D.race.date);
-    // plan start = the block's first Monday (fallback: a fixed pre-block date)
-    const planStart = (D.block && D.block[0] && D.block[0].mon) || '2026-04-01';
-    const totalPlanDays = this.daysBetween(planStart, D.race.date);
-    const elapsed = this.daysBetween(planStart, displayToday);
-    const race = {
-      name:D.race.name, location:D.race.location, dateFmt:this.mDate(D.race.date)+', '+D.race.date.slice(0,4),
-      goalTime:D.race.goalTime, days, weeksLeft:Math.round(days/7),
-      progPct: Math.max(4, Math.min(100, Math.round(elapsed/totalPlanDays*100))),
-      phase: days>70?'Base build':days>35?'Peak build':days>14?'Sharpening':'Taper',
-      pb:D.race.pb || '—', goalPace:this.fmtPace(D.race.goalPaceSecPerKm)
-    };
 
-    // readiness ring — one hit target + a placed card; placement comes from
-    // chart-core's re-exported cardPlace (chart-hover geometry, unchanged).
-    // An ingest-fed instance has no readiness at all (design D7) — the card
-    // hides via hasReady and everything ring-shaped stays inert.
-    const rd = D.readiness || null;
-    const hasReady = !!rd;
-    // a new watch can report readiness before it has a resting HR
-    const hasReadyRhr = hasReady && rd.restingHR != null;
-    const c = 2*Math.PI*50;
-    const ring = { c:+c.toFixed(1), off: rd ? +(c*(1-rd.score/100)).toFixed(1) : 0 };
-    const ringRows = rd ? [
-      { t: 'Readiness ' + rd.score + ' · ' + rd.status, em: true },
-      { t: 'HRV ' + rd.hrv + (hasReadyRhr ? ' · RHR ' + rd.restingHR : ''), em: false },
-      { t: 'Sleep ' + rd.sleepHours + ' h · Load ' + rd.trainingLoad, em: false }
-    ] : [];
-    const ringObj = {
-      bands: rd ? [{ onEnter: () => this.hoverPoint('ring', 0), onClick: (e) => this.pinPoint('ring', 0, e),
-                aria: 'Readiness ' + rd.score + ', ' + rd.status }] : [],
-      card: [],
-      onLeave: () => this.leaveChart('ring'),
-      onKey: (e) => this.chartKey('ring', 1, e),
-      navLabel: 'Readiness ring. Enter to read the breakdown.'
-    };
-    { const hv = this.state.hover;
-      if (rd && cc && hv && hv.chart === 'ring') {
-        const pl = cc.cardPlace(60, 60, 120, 120);
-        const tx = pl.anchorX === 'left' ? '0' : pl.anchorX === 'right' ? '-100%' : '-50%';
-        const ty = pl.place === 'above' ? 'calc(-100% - 9px)' : '9px';
-        ringObj.card = [{ left: pl.leftPct + '%', top: pl.topPct + '%', transform: 'translate(' + tx + ', ' + ty + ')',
-          rows: ringRows.map(r => ({ t: r.t, color: r.em ? 'var(--ink)' : 'var(--sub)', weight: r.em ? '800' : '600' })) }];
-      }
-    }
-
-    // KPI tiles — the VO₂ tile exists only when the telemetry carries vo2max at
-    // all (an ingest-fed instance omits the key, design D7), and the prediction
-    // tile tolerates a null halfNow (a fresh instance with no eligible run yet).
-    // A young account's series starts with nulls: read the non-null values only.
-    const vo2Real = Array.isArray(H.vo2max) ? H.vo2max.filter((v) => v != null) : [];
-    const hasVo2 = vo2Real.length > 0;
-    const vo2Now = hasVo2 ? vo2Real[vo2Real.length-1] : null;
-    const vo2Prev = vo2Real.length >= 4 ? vo2Real[vo2Real.length-4] : null;
-    const kmNow = H.weeklyKm[H.weeklyKm.length-1], kmPrev = H.weeklyKm[H.weeklyKm.length-5];
-    const form = +(H.ctl[H.ctl.length-1]-H.atl[H.atl.length-1]).toFixed(0);
-    // predictions.trend now carries the engine's verdict ("closing ≈8s/wk") —
-    // colour it by direction; legacy/empty values fall back to neutral.
-    const pred = D.predictions || {};
-    const predTrend = pred.trend || '';
-    const predTrendColor = predTrend.indexOf('closing') === 0 ? 'var(--good)'
-      : predTrend.indexOf('opening') === 0 ? 'var(--warn)' : 'var(--sub)';
-    const kpis = (hasVo2 ? [
-      { label:'VO₂ MAX', value:vo2Now.toFixed(1), unit:'', sub:'Garmin estimate', delta:vo2Prev == null ? '' : (vo2Now-vo2Prev>=0?'+':'−')+Math.abs(vo2Now-vo2Prev).toFixed(1), deltaColor:vo2Prev != null && vo2Now < vo2Prev ? 'var(--warn)' : 'var(--good)' }
-    ] : []).concat([
-      { label:'WEEKLY VOLUME', value:Math.round(kmNow), unit:'km', sub:'4-wk avg '+Math.round((H.weeklyKm.slice(-4).reduce((a,b)=>a+b,0)/4)), delta:(kmNow>=kmPrev?'+':'')+Math.round(kmNow-kmPrev)+'km', deltaColor:'var(--sub)' },
-      { label:'FORM', value:(form>0?'+':'')+form, unit:'tsb', sub:form>0?'Fresh & ready':'Carrying fatigue', delta:'rising', deltaColor:'var(--good)' },
-      { label:'HALF PREDICTION', value:pred.halfNow ? pred.halfNow.slice(0,4) : '—', unit:'', sub:'goal '+D.race.goalTime.slice(0,4), delta:predTrend, deltaColor:predTrendColor }
-    ]);
-    // energy tile (design D13) — only when the telemetry carries calories at all
-    if (D.energy && typeof D.energy.weekKcal === 'number') {
-      kpis.push({ label:'ENERGY', value:Math.round(D.energy.weekKcal), unit:'kcal',
-        sub:'burned this week', delta:'', deltaColor:'var(--sub)' });
-    }
-
-    // week plan
-    const kindMap = {
-      run:{icon:'▲',iconBg:'var(--accentFade)',iconFg:'var(--accent)',dot:'var(--accent)'},
-      strength:{icon:'■',iconBg:'rgba(77,163,255,.14)',iconFg:'var(--accent2)',dot:'var(--accent2)'},
-      cross:{icon:'◆',iconBg:'rgba(52,211,153,.14)',iconFg:'var(--good)',dot:'var(--good)'},
-      rest:{icon:'—',iconBg:'rgba(154,163,178,.10)',iconFg:'var(--sub)',dot:'var(--sub)'}
-    };
-    const loadColors = { Easy:'var(--sub)', Moderate:'var(--accent2)', Hard:'var(--warn)' };
-
-    // compliance marks (coach-loop) — joined by date / week label from the
-    // sync's `compliance` block; a data file without it renders no marks
-    // anywhere (pending days carry no mark either — absence of news is calm).
-    const comp = D.compliance || null;
-    const compByDate = {}, compByWk = {};
-    if (comp) {
-      (comp.days || []).forEach(cd => { if (cd.plannedKind) compByDate[cd.date] = cd; });
-      (comp.weeks || []).forEach(cw => { compByWk[cw.wk] = cw; });
-    }
-    const compGlyph = {
-      done:    { t:'✓', fg:'var(--good)', word:'done' },
-      swapped: { t:'⇄', fg:'var(--good)', word:'swapped — done on another day' },
-      partial: { t:'◐', fg:'var(--warn)', word:'partial' },
-      missed:  { t:'✕', fg:'var(--warn)', word:'missed' },
-      // honest-compliance: neither of these is a failure, so neither is amber.
-      // Rest is compliance, not an achievement — hence --sub, not --good.
-      rest:      { t:'✓', fg:'var(--sub)', word:'rest' },
-      untracked: { t:'—', fg:'var(--sub)', word:'not tracked' }
-    };
-    const compReason = { distance:'shorter than planned',
-                         duration:'shorter than the prescribed time',
-                         intensity:'ran too hard for the intent' };
-    const compRowFor = (cd) => {
-      if (!cd || !compGlyph[cd.status]) return [];
-      let t = compGlyph[cd.status].word;
-      if (cd.reason) t += ' — ' + (compReason[cd.reason] || cd.reason);
-      if (cd.actualKm != null) {
-        t += ': ' + cd.actualKm + ' km';
-        if (cd.actualS) t += ' · ' + Math.round(cd.actualS / 60) + ' min';
-        if (cd.actualPaceS) t += ' @ ' + this.fmtPace(cd.actualPaceS) + '/km';
-        if (cd.actualHr) t += ' · HR ' + cd.actualHr;
-      }
-      return [{ t }];
-    };
-
-    // training block (forward arc) — from plan-data.js D.block; each week carries an
-    // optional `days` plan. The current week auto-highlights from its mon/sun range vs
-    // the live date; the viewer can select any week to load its days into THIS WEEK.
-    const blockData = D.block || [];
-    const phaseColor = { Rebuild:'var(--accent2)', Build:'var(--accent)', Peak:'var(--accent)', Taper:'var(--warn)', Race:'var(--accent)' };
-    const blockMax = blockData.length ? Math.max.apply(null, blockData.map(b=>b.km)) : 1;
-    // which week is "now" by the live clock (fallback: before the block → first; after → last)
-    let currentWeekIndex = blockData.findIndex(b => displayToday >= b.mon && displayToday <= b.sun);
-    if (currentWeekIndex < 0) currentWeekIndex = (blockData.length && displayToday < blockData[0].mon) ? 0 : Math.max(0, blockData.length - 1);
-    const sel = this.state.selectedWeek;
-    const activeWeekIndex = (sel != null && blockData[sel]) ? sel : currentWeekIndex;
-    const activeWeek = blockData[activeWeekIndex] || null;
-    const viewingOther = sel != null && sel !== currentWeekIndex;
-
-    const block = blockData.map((b, i) => {
-      const cur = i === currentWeekIndex, past = displayToday > b.sun, active = i === activeWeekIndex;
-      const cw = compByWk[b.wk];
-      const actual = cw ? [{
-        km: cw.actualKm + '/' + cw.plannedKm + ' km',
-        runs: cw.runsDone + '/' + cw.runsPlanned + ' runs',
-        color: displayToday > b.sun
-          ? (cw.actualKm >= cw.plannedKm * 0.9 ? 'var(--good)' : 'var(--warn)')
-          : 'var(--sub)'   // an open week being mid-flight is not a warning
-      }] : [];
-      return { wk:b.wk, label:b.label, km:b.km, long:b.long, focus:b.focus, actual,
-        phaseColor: phaseColor[b.phase]||'var(--accent)', barPct: Math.round(b.km/blockMax*100),
-        bg: cur?'var(--panel2)':'var(--panel)', border: (cur||active)?'var(--accent)':'var(--line)',
-        ring: (active && !cur) ? '0 0 0 2px var(--accent)' : 'none',
-        opacity: (past && !active)?'.5':'1',
-        tag: cur ? 'THIS WK' : active ? 'VIEWING' : b.phase.toUpperCase(),
-        isNow: String(cur),   // the rail opens on this card (data-scroller="active")
-        onSelect: () => this.selectWeek(i),
-        onKey: (e) => { if (e.key === 'Enter' || e.key === ' ') { if (e.preventDefault) e.preventDefault(); this.selectWeek(i); } },
-        ariaPressed: String(active), ariaLabel: 'Show ' + b.wk + ' (' + b.label + ') in This Week' }; });
-    // derived, not authored — the block header stays true for any plan/instance
-    const roadTitle = 'ROAD TO ' + ((D.race.location || 'RACE DAY').split('·')[0].trim().toUpperCase());
-    const peakKm = Math.max(...(D.block || []).map(b => b.km || 0), 0);
-    const blockMeta = (D.block || []).length + ' weeks · peak ' + peakKm + ' km/wk · race ' + this.mDate(D.race.date);
-
-    // THIS WEEK — the active week's day plan (status derived from each day's date vs the
-    // live date). Weeks with no `days` yet fall through to a summary placeholder below.
-    const activeDays = (activeWeek && activeWeek.days) || null;
-    const week = (activeDays || []).map(d => { const k = kindMap[d.kind] || kindMap.run;
-      const st = d.date ? (d.date < displayToday ? 'done' : d.date > displayToday ? 'upcoming' : 'today') : d.status;
-      const today = st==='today';
-      const dayId = activeWeekIndex + ':' + d.day;
-      const expanded = this.state.expandedDay === dayId;
-      const paceText = d.pace ? (d.pace + (d.zone ? ' · ' + d.zone : '')) : '';
-      const cd = compByDate[d.date];
-      return { day:d.day, title:d.title, detail:d.detail, icon:k.icon, iconBg:k.iconBg, iconFg:k.iconFg, dot:st==='upcoming'?'var(--line)':k.dot,
-        bg: today?'var(--panel2)':'var(--panel)', border: today?'var(--accent)':'var(--line)', opacity: st==='done'?'.62':'1',
-        loadLabel: today?'TODAY':d.load.toUpperCase(), loadColor: today?'var(--accent)':loadColors[d.load],
-        paceChip: paceText ? [{ t: paceText }] : [],
-        comp: (cd && compGlyph[cd.status]) ? [compGlyph[cd.status]] : [],
-        chevron: expanded ? '▾' : '▸', ariaExpanded: String(expanded),
-        toggle: () => this.activateDay(dayId, d, compRowFor(cd)),
-        onKey: (e) => { if (e.key === 'Enter' || e.key === ' ') { if (e.preventDefault) e.preventDefault(); this.activateDay(dayId, d, compRowFor(cd)); } },
-        detailRows: expanded ? [ Object.assign(this.dayDetail(d), { compRow: compRowFor(cd) }) ] : [] }; });
-
-    // active-week meta + header controls. Detailed weeks show derived counts; un-detailed
-    // weeks show the block summary and render a placeholder instead of day cards.
-    let weekTotal, weekPlaceholder = [];
-    if (activeDays) {
-      const nRun = activeDays.filter(d=>d.kind==='run').length;
-      const nStr = activeDays.filter(d=>d.kind==='strength').length;
-      const nX = activeDays.filter(d=>d.kind==='cross').length;
-      const km = activeDays.reduce((a,b)=>a+(b.km||0),0);
-      weekTotal = (km % 1 ? km.toFixed(1) : km) + ' km planned · ' + nRun + ' runs · ' + nStr + ' strength' + (nX ? ' · ' + nX + ' spin' : '');
-    } else {
-      weekTotal = activeWeek ? (activeWeek.km + ' km planned · long ' + activeWeek.long) : '';
-      if (activeWeek) weekPlaceholder = [{ wk: activeWeek.wk, label: activeWeek.label, km: activeWeek.km, long: activeWeek.long, focus: activeWeek.focus }];
-    }
-    const weekLabel = activeWeek ? (activeWeek.wk + ' · ' + activeWeek.label) : '';
-    const backToCurrent = viewingOther ? [{ onClick: this.clearWeek, onKey: (e) => { if (e.key === 'Enter' || e.key === ' ') { if (e.preventDefault) e.preventDefault(); this.clearWeek(); } } }] : [];
-
-    // zones — an all-zero week (fresh ingest-fed instance) divides by nothing
-    const ztot = D.hrZones.reduce((a,b)=>a+b.min,0); const zmax = Math.max.apply(null, D.hrZones.map(z=>z.min));
-    const zones = { totalMin:ztot, easyPct: ztot ? Math.round((D.hrZones[0].min+D.hrZones[1].min)/ztot*100) : 0,
-      rows: D.hrZones.map(z=>({ z:z.z, label:z.label, min:z.min, pct: zmax ? Math.round(z.min/zmax*100) : 0, color:'var(--z'+z.z+')' })) };
-
-    // sleep + HRV — two frames, two honest scales (chart-engine D5): hours as
-    // zero-anchored bars against the 7–9 h target band; HRV as its own line
-    // over a personal rolling-median baseline band. An ingest-fed instance
-    // carries no history.sleep at all (design D7) — both cards hide.
-    const sl = Array.isArray(H.sleep) ? H.sleep : []; const sN = sl.length;
-    const hasSleep = sN > 0;
-    const nightDates = Array.from({ length: sN }, (_, i) => new Date(new Date(D.today + 'T00:00:00Z').getTime() - (sN - 1 - i) * 86400000));
-    const sleepObj = !hasSleep ? {} : {
-      avgH: (sl.reduce((a, b) => a + b.hours, 0) / sN).toFixed(1),
-      sub: sN + ' nights · target band 7–9 h',
-      chart: this.engineChart('sleep', {
-        ariaLabel: 'Sleep hours, ' + sN + ' nights, against the 7 to 9 hour target band. Arrow keys to inspect.',
-        height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() },
-        x: { kind: 'band', dates: nightDates },
-        y: { policy: cc ? cc.POLICIES.sleepHours : {}, label: 'h' },
-        series: [{ key: 'h', name: 'Sleep', color: 'var(--series2)', marks: ['bars'], values: sl.map(d => d.hours) }],
-        hoverPoints: sl.map((dn, i) => ({ i,
-          aria: 'Night ' + this.relLabel(i, sN, 'night') + ', ' + dn.hours.toFixed(1) + ' hours',
-          lines: [
-            { t: this.relLabel(i, sN, 'night'), em: false },
-            { t: dn.hours.toFixed(1) + ' h', em: true }
-          ].concat(dn.deepPct != null ? [{ t: dn.deepPct + '% deep', em: false }] : []) }))
-      }).chart
-    };
-    const hrvLast = sl.length ? sl[sl.length - 1].hrv : null;
-    const hrvObj = !hasSleep ? {} : {
-      last: hrvLast != null ? hrvLast : '—',
-      sub: sN + ' nights · personal baseline band',
-      chart: this.engineChart('hrv', {
-        ariaLabel: 'Overnight HRV, ' + sN + ' nights, against your personal baseline band. Arrow keys to inspect.',
-        height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() },
-        x: { kind: 'time', dates: nightDates },
-        y: { policy: cc ? cc.POLICIES.hrv : {}, label: 'ms' },
-        series: [{ key: 'hrv', name: 'HRV', color: 'var(--series1)', values: sl.map(d => d.hrv) }],
-        hoverPoints: sl.map((dn, i) => ({ i,
-          aria: 'Night ' + this.relLabel(i, sN, 'night') + ', HRV ' + dn.hrv + ' milliseconds',
-          lines: [
-            { t: this.relLabel(i, sN, 'night'), em: false },
-            { t: 'HRV ' + dn.hrv + ' ms', em: true }
-          ] }))
-      }).chart
-    };
-
-    // resting-HR trend (design D12) — an ingest-fed instance's fitness signal;
-    // hidden entirely when the telemetry carries no restingHr history
-    const rh = Array.isArray(H.restingHr) ? H.restingHr : [];
-    const hasRhr = rh.length > 0;
-    const rhrObj = !hasRhr ? {} : {
-      last: rh[rh.length - 1].bpm,
-      sub: rh.length + ' days · personal median band · lower is fitter',
-      chart: this.engineChart('rhr', {
-        ariaLabel: 'Resting heart rate, ' + rh.length + ' days, against your personal baseline band. Arrow keys to inspect.',
-        height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() },
-        x: { kind: 'time', dates: rh.map(d => new Date(d.date + 'T00:00:00Z')) },
-        y: { policy: cc ? cc.POLICIES.restingHr : {}, label: 'bpm' },
-        series: [{ key: 'rhr', name: 'Resting HR', color: 'var(--series1)', values: rh.map(d => d.bpm) }],
-        hoverPoints: rh.map((d, i) => ({ i,
-          aria: d.date + ', resting heart rate ' + d.bpm + ' beats per minute',
-          lines: [
-            { t: this.mDate(d.date), em: false },
-            { t: d.bpm + ' bpm', em: true }
-          ] }))
-      }).chart
-    };
-
-    // heatmap — cells through the engine (hoverMode 'cells': the cells are
-    // their own hit targets; the card and a11y come from the spec; the 2D
-    // arrow-key navigation stays this page's heatKey)
-    const km = D.heatmapKm; const start = new Date(D.today); start.setDate(start.getDate()-(km.length-1));
-    const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const cells=[]; const heatHp=[]; const heatDrillArr=[]; const months=[]; let col=0, lastMonth=-1; const CELL=13, TOP=14;
-    const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-    const hh = this.state.hover;
-    const heatIdx = (hh && hh.chart === 'heat') ? hh.i : null;
-    for(let i=0;i<km.length;i++){ const dt=new Date(start); dt.setDate(start.getDate()+i); const dow=dt.getDay(); const row=(dow+6)%7;
-      if(i>0 && row===0) col++;
-      const v=km[i]; const lvl = v===0?0 : v<6?1 : v<9?2 : v<14?3 : 4;
-      const cx = col*CELL, cy = TOP+row*CELL;
-      const dayLabel = WD[dow]+' '+M[dt.getMonth()]+' '+dt.getDate();
-      const aria = dayLabel+', '+(v>0?v.toFixed(1)+' km':'rest');
-      cells.push({ x:cx, y:cy, w:11, h:11, rx:2.5, fill:'var(--hm'+lvl+')',
-        stroke: heatIdx === i ? 'var(--ink)' : undefined,
-        onEnter: () => this.hoverPoint('heat', i),
-        onClick: (e) => this.pinPoint('heat', i, e),
-        aria });
-      heatHp.push({ i, x: cx + 5.5, y: cy + 5.5, dots: [], aria,
-        lines: [
-          { t: dayLabel, em: false },
-          { t: v>0 ? v.toFixed(1)+' km' : 'rest', em: true }
-        ] });
-      // drill (chart-drill D9): only days with distance resolve — lazily, on
-      // activation; a rest day declares nothing and stays inert
-      // no archive on this instance (ingest-fed) → the day drill has nowhere
-      // to go: offer no link at all rather than a dead one
-      heatDrillArr.push(v > 0 && this.state.archiveAvail !== false
-        ? { label: 'view this day →', action: ((iso, lbl, idx) => () => this.heatLookup(idx, iso, lbl))(this.localISO(dt), dayLabel, i) }
-        : null);
-      if(dt.getMonth()!==lastMonth && row<=1){ lastMonth=dt.getMonth(); months.push({ x:col*CELL, y:1, label:M[dt.getMonth()] }); }
-    }
-    const heatW=(col+1)*CELL+4, heatH=TOP+7*CELL;
-    const heat = { w:heatW, totalKm:Math.round(km.reduce((a,b)=>a+b,0)), runDays:km.filter(v=>v>0).length, chart:null, drill:[] };
-    if (cc && cv && window.React) {
-      const heatSpec = cc.buildSpec({
-        id: 'heat', kind: 'cells', hoverMode: 'cells',
-        ariaLabel: 'Running heatmap, 365 days. Arrow keys by day, up and down by week; Enter on a pinned run day opens it.',
-        height: heatH + 'px', frame: { w: heatW, h: heatH, pad: { l: 0, r: 0, t: 0, b: 0 } },
-        x: {}, y: {}, series: [],
-        extraLayers: [{ kind: 'labels', labels: months }, { kind: 'cells', cells }],
-        hoverPoints: heatHp,
-        drill: heatDrillArr,
-        hover: { index: heatIdx, pinned: !!(hh && hh.pinned),
-                 onKey: (e) => this.heatKey(km.length, e), onLeave: () => this.leaveChart('heat'),
-                 drilled: !!this.state.heatDrill, onDrillExit: () => this.closeHeatDrill() }
+    let body = null;
+    const R = window.React;
+    if (R && this._model && this._view) {
+      const lay = this.layout();
+      body = this._view.renderCockpit(R, this._model.cockpitModel(D, displayToday), {
+        mode: lay.mode, cw: lay.cw, expandedRun: this.state.expandedRun,
+        onRun: this.toggleRun, onDay: this.openDaySheet, onNote: this.openNote, onLog: this.openLog,
       });
-      this._specs.heat = heatSpec;
-      heat.chart = cv.renderChart(heatSpec, window.React);
-    } else if (window.React) {
-      heat.chart = window.React.createElement('div', { style: { height: heatH + 'px' } });
     }
-    heat.drill = this.renderHeatDrill();
-
-    // recent runs
-    const rdot = { 'Tempo Run':'var(--warn)','Long Run':'var(--accent)','Recovery':'var(--accent2)' };
-    const expandedId = this.state.expandedRun;
-    const runs = D.recentRuns.map((r,i)=>{
-      const expandable = !!r.detail;
-      const expanded = expandedId === i;
-      return { id:i, date:this.mDate(r.date), type:r.type, km:r.km.toFixed(1), time:r.time,
-        pace:this.fmtPace(r.pace), hr:r.hr, cad:r.cad, dot:rdot[r.type]||'var(--accent)',
-        chevron: expandable ? (expanded ? '▾' : '▸') : '',
-        cursor: expandable ? 'pointer' : 'default',
-        toggle: expandable ? (() => this.toggleRun(i)) : (() => {}),
-        role: expandable ? 'button' : '',
-        tabIndex: expandable ? '0' : '',
-        ariaExpanded: expandable ? String(expanded) : '',
-        onKey: expandable ? ((e) => { if (e.key === 'Enter' || e.key === ' ') { if (e.preventDefault) e.preventDefault(); this.toggleRun(i); } }) : (() => {}),
-        detailRows: (expanded && expandable) ? [this.runDetail(r)] : [] };
-    });
-
-    // ---- insight-metrics surfaces — the monthly insight charts and records
-    // feed live on /progress now; the cockpit keeps only the hero trajectory
-    // row, which renders when the sync has emitted the `insights` block.
-    const INS = D.insights || null;
-    let traj = [];
-    let trajCard = [];
-    this._trajSpec = null;
-    if (INS && INS.trajectory) {
-      // hero-card trajectory row: latest demonstrated (Riegel) half, the gap
-      // to Garmin's model, and the engine's trend verdict
-      const T = INS.trajectory;
-      const weekly = T.weekly || [];
-      let lastR = null, lastG = null;
-      for (let i = weekly.length - 1; i >= 0; i--) {
-        if (lastR == null && weekly[i].riegelSec != null) lastR = weekly[i].riegelSec;
-        if (lastG == null && weekly[i].garminSec != null) lastG = weekly[i].garminSec;
-        if (lastR != null && lastG != null) break;
-      }
-      const arrow = predTrend.indexOf('closing') === 0 ? '↘ ' : predTrend.indexOf('opening') === 0 ? '↗ ' : predTrend ? '→ ' : '';
-      if (lastR != null) {
-        const gap = lastG != null ? lastR - lastG : null;
-        traj = [{
-          riegel: this.fmtHMS(lastR),
-          gap: gap != null ? ((gap >= 0 ? '+' : '−') + this.fmtHMS(Math.abs(gap)) + ' vs model') : '',
-          trend: predTrend ? arrow + predTrend : '—',
-          trendColor: predTrendColor
-        }];
-      }
-
-      // ★ the trajectory CHART (chart-engine 5.x) — built entirely from
-      // insights.trajectory through buildSpec → renderChart. The engine's
-      // first consumer: two lines, the goal rule, the gap ribbon.
-      if (weekly.length > 1 && lastR != null && T.goalSec != null) {
-        const card = {
-          meta: weekly.length + ' weeks · goal ' + this.fmtHMS(T.goalSec),
-          sub: 'What recent runs demonstrate vs what the watch predicts · weekly',
-          last: this.fmtHMS(lastR),
-          trend: predTrend ? arrow + predTrend : '—',
-          trendColor: predTrendColor,
-          chart: null
-        };
-        const cc = this._cc, cv = this._cv, R = window.React;
-        if (cc && cv && R) {
-          const dates = weekly.map(wk => cc.isoWeekToDate(wk.week));
-          const riegel = weekly.map(wk => wk.riegelSec != null ? wk.riegelSec : null);
-          const garmin = weekly.map(wk => wk.garminSec != null ? wk.garminSec : null);
-          const hp = [];
-          const drill = [];   // aligned with hp (chart-drill D8): a week whose
-          // Riegel point carries its anchorId links straight to that run —
-          // static data, no API; null weeks and pre-anchor files declare nothing
-          weekly.forEach((wk, i) => {
-            if (wk.riegelSec == null && wk.garminSec == null) return;
-            const lines = [{ t: wk.week, em: false }];
-            const ariaBits = [wk.week];
-            if (wk.riegelSec != null) {
-              lines.push({ t: 'Riegel ' + this.fmtHMS(wk.riegelSec), em: true });
-              const g = wk.riegelSec - T.goalSec;
-              lines.push({ t: (g >= 0 ? '+' : '−') + this.fmtHMS(Math.abs(g)) + ' vs goal', em: false });
-              ariaBits.push('demonstrated ' + this.fmtHMS(wk.riegelSec));
-            }
-            if (wk.garminSec != null) {
-              lines.push({ t: 'Model ' + this.fmtHMS(wk.garminSec), em: false });
-              ariaBits.push('model ' + this.fmtHMS(wk.garminSec));
-            }
-            hp.push({ i, aria: ariaBits.join(', '), lines });
-            drill.push((wk.riegelSec != null && wk.anchorId != null)
-              ? { label: 'view anchor run →', action: () => { window.location.href = './run/' + wk.anchorId; } }
-              : null);
-          });
-          const h = this.state.hover;
-          const spec = cc.buildSpec({
-            id: 'traj',
-            ariaLabel: 'Race trajectory: demonstrated and model-predicted half-marathon time by week against the ' + this.fmtHMS(T.goalSec) + ' goal. Arrow keys to inspect, Enter on a pinned week to open its anchoring run.',
-            height: '170px', frame: { w: 600, h: 170, cssW: this.chartW() },
-            x: { kind: 'time', dates },
-            y: { policy: cc.POLICIES.trajectory, include: [T.goalSec] },
-            series: [
-              { key: 'riegel', name: 'Demonstrated (Riegel)', color: 'var(--series1)', values: riegel },
-              { key: 'garmin', name: 'Garmin model', color: 'var(--series2)', values: garmin, width: 1.6, dash: '4 4' }
-            ],
-            ribbon: ['riegel', 'garmin'],
-            rules: [{ v: T.goalSec, label: 'goal ' + this.fmtHMS(T.goalSec) }],
-            hoverPoints: hp,
-            drill,
-            hover: {
-              index: (h && h.chart === 'traj') ? h.i : null, pinned: !!(h && h.pinned),
-              onEnter: (i) => this.hoverPoint('traj', i), onPin: (i, e) => this.pinPoint('traj', i, e),
-              onKey: (e) => this.chartKey('traj', hp.length, e), onLeave: () => this.leaveChart('traj')
-            }
-          });
-          this._trajSpec = spec;
-          card.chart = cv.renderChart(spec, R);
-        } else if (R) {
-          // engine modules still loading — hold the layout, no flash
-          card.chart = R.createElement('div', { style: { height: '170px' } });
-        }
-        trajCard = [card];
-      }
-    }
-
-    let liveText = '';
-    { const h = this.state.hover;
-      if (h && h.chart === 'ring' && ringObj.card.length) liveText = ringObj.card[0].rows.map(r => r.t).join(', ');
-      else if (h && h.chart === 'traj' && this._trajSpec && this._trajSpec.hover.card) liveText = this._trajSpec.hover.card.rows.map(r => r.t).join(', ');
-      else { const sp = h && this._specs && this._specs[h.chart]; if (sp && sp.hover.card) liveText = sp.hover.card.rows.map(r => r.t).join(', '); } }
 
     // sync freshness — the pill model lives in topbar.js (shared across pages);
     // telemetry is anchored to D.today (the sync date) vs the live date.
@@ -1384,31 +545,10 @@ class Component extends DCLogic {
     const loadFail = this.state.dataError && !this.state.data && window.location.protocol !== 'file:'
       ? [{ reload: () => window.location.reload() }] : [];
 
-    // Coach long-form: bounded here, whole in the sheet. The summarised form
-    // states how much is behind the control rather than hinting at it, so the
-    // viewer knows there is something to open.
-    const noteText = (D.coach && D.coach.note) || '';
-    const noteParas = this.splitNote(noteText).map((t) => ({ t }));
-    const noteMore = noteParas.length
-      ? [{ open: this.openNote, label: 'Read the full note (' + noteParas.length + ' paragraphs)' }]
-      : [];
-    const logAll = (D.coach && D.coach.log) || [];
-    const logMore = logAll.length > 2
-      ? [{ open: this.openLog, label: 'All ' + logAll.length + ' plan adjustments' }]
-      : [];
-
     return {
-      rootStyle, themes, nav, initial:D.profile.name[0],
-      greeting: this.greetingText(now) + ', ' + D.profile.name, syncWrap, loadFail,
-      onDismiss: () => this.dismissHover(),
-      // the hero interpolates pred.halfNow directly — degrade a null (fresh
-      // instance, no eligible run yet) to the same em-dash the KPI tile uses
-      race, ring, ringHover: ringObj, readiness: rd || {}, hasReady, hasReadyRhr, pred:{...pred, halfNow: pred.halfNow || '—'}, kpis,
-      week, weekTotal, weekLabel, weekPlaceholder, backToCurrent, block, blockMeta, roadTitle,
-      coach:D.coach, coachLog:D.coach.log, noteParas, noteMore, logMore,
-      zones, sleep:sleepObj, hrv:hrvObj, hasSleep, rhr:rhrObj, hasRhr, heat, runs,
-      traj, trajCard,
-      liveText
+      rootStyle, themes, nav, initial: ((D.profile && D.profile.name) || '?')[0],
+      greeting: this.greetingText(now) + ', ' + ((D.profile && D.profile.name) || 'runner'), syncWrap, loadFail,
+      body
     };
   }
 }

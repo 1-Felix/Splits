@@ -133,7 +133,7 @@ try {
   await page.click("button.scope-chip:has-text('Strength')");
   await page.waitForFunction(() => {
     const r = document.querySelectorAll(".arch-row");
-    return r.length === 5 && [...r].every((x) => x.textContent.includes("STRENGTH"));
+    return r.length === 5 && [...r].every((x) => x.textContent.includes("Strength"));
   }, null, { timeout: 10000 });
   assert.ok(page.url().includes("type=strength_training"), "the type filter is mirrored into the URL");
   // strength rows are PLAIN: no link, no compare toggle, nothing focusable

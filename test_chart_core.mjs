@@ -6,7 +6,7 @@ import {
   confidenceRadius, isConfident, placeAnnotations, buildSpec,
   monthKeyToDate, isoWeekToDate, datesBackFrom, POLICIES, fmt,
   crosshairAt, projectTrack, projectTrackMercator, tileLayout, multiTrackSpec,
-  frameScale, annotationExtent, sharedXScale, collectingState,
+  frameScale, annotationExtent, sharedXScale, collectingState, FLAG_END_AT,
 } from "./chart-core.js";
 import { scaleLinear } from "./vendor/d3-lite.js";
 
@@ -805,6 +805,31 @@ const baseDescriptor = {
   const plain = buildSpec({ id: "s", x: { kind: "band", dates }, y: { policy: POLICIES.sleepHours },
     series: [{ key: "h", name: "Sleep", marks: ["bars"], values: [7.5, 2.2, 8] }] });
   assert.ok(plain.layers.find((l) => l.kind === "bars").bars.every((b) => b.suspect === false), "no flags, no suspects");
+}
+
+// ── flags near the right edge read leftwards, and still never overlap ───────
+{
+  const xs = scaleLinear().domain([0, 30]).range([0, 600]);
+  // Felix's 30-month pace chart: records cluster in the last four months
+  const anns = [
+    { at: 24, label: "3 PBs" }, { at: 25.3, label: "2 PBs" }, { at: 26.6, label: "10K PB" },
+    { at: 27.6, label: "3 PBs" }, { at: 27.6, label: "race" }, { at: 27.8, label: "1K PB" },
+  ];
+  const placed = placeAnnotations(anns, xs, 600);
+  const spanOf = (f) => {
+    const ext = annotationExtent(f.label);
+    return f.anchor === "end" ? [f.x - ext, f.x] : [f.x, f.x + ext];
+  };
+  for (const f of placed) assert.strictEqual(f.anchor, f.x > 600 * FLAG_END_AT ? "end" : "start", "placement decides the anchor");
+  for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) {
+    const [p, q] = [placed[i], placed[j]];
+    if (p.lane !== q.lane) continue;
+    const [a, b] = [spanOf(p), spanOf(q)];
+    assert.ok(!(a[0] < b[1] && b[0] < a[1]), `"${p.label}" and "${q.label}" overlap in lane ${p.lane}`);
+  }
+  const accounted = placed.reduce((n, f) => n + (f.grouped ? f.grouped.length : 1), 0);
+  assert.strictEqual(accounted, anns.length, "every flag is drawn or named in a group");
+  assert.ok(placed.every((f) => f.lane < 3), "lanes stay capped at three");
 }
 
 console.log("ALL PASS");

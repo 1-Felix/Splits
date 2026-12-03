@@ -139,7 +139,7 @@ export function renderChart(spec, React) {
     } else if (l.kind === "annotations") {
       l.flags.forEach((f, fi) => {
         svgKids.push(h("line", { key: "L" + li + "a" + fi, x1: f.x, x2: f.x, y1: f.y0, y2: f.y1, stroke: "var(--sub)", strokeWidth: 1, strokeDasharray: "2 3", opacity: 0.55, vectorEffect: "non-scaling-stroke" }));
-        const atEnd = f.x > W * 0.85;
+        const atEnd = f.anchor === "end";
         html.push(h("span", {
           key: "L" + li + "al" + fi, className: "chart-flag",
           // a grouped flag names what it stands for, so nothing the data

@@ -260,29 +260,55 @@ export function annotationExtent(label, fontPx = FLAG_FONT_PX) {
   return String(label == null ? "" : label).length * FLAG_CHAR_PX * (fontPx / FLAG_FONT_PX) + FLAG_PAD_PX;
 }
 
+// A flag's label runs right of its line, or left of it in the last 15 % of the
+// frame so it stays inside. Placement decides that anchor and the view obeys
+// it, so lanes are assigned on the label's real span.
+export const FLAG_END_AT = 0.85;
 export function placeAnnotations(anns, xScale, width, minGap = 0, maxLanes = 3, k = 1, fontPx = FLAG_FONT_PX) {
   const placed = (anns || [])
     .map((a) => ({ label: a.label, x: +(+xScale(a.at)).toFixed(1) }))
     .filter((a) => Number.isFinite(a.x) && a.x >= -1 && a.x <= width + 1)
     .sort((p, q) => p.x - q.x || (p.label < q.label ? -1 : p.label > q.label ? 1 : 0));
   // extent in FRAME units = extent in CSS px × k
-  const gapOf = (a) => Math.max(minGap, annotationExtent(a.label, fontPx)) * k;
-  const laneEnds = [];
+  const span = (x, label) => {
+    const ext = Math.max(minGap, annotationExtent(label, fontPx)) * k;
+    const anchor = x > width * FLAG_END_AT ? "end" : "start";
+    return anchor === "end" ? { anchor, l: x - ext, r: x } : { anchor, l: x, r: x + ext };
+  };
+  const hits = (p, q) => p.l < q.r && q.l < p.r;
   const out = [];
   const crowded = [];
   for (const a of placed) {
+    const s = span(a.x, a.label);
     let lane = 0;
-    while (lane < maxLanes && lane < laneEnds.length && a.x - laneEnds[lane] < gapOf(a)) lane++;
+    while (lane < maxLanes && out.some((f) => f.lane === lane && hits(f.span, s))) lane++;
     if (lane >= maxLanes) { crowded.push(a); continue; }
-    laneEnds[lane] = a.x;
-    out.push({ x: a.x, label: a.label, lane });
+    out.push({ x: a.x, label: a.label, lane, anchor: s.anchor, span: s });
   }
-  // whatever could not be separated becomes one honest mark rather than none
+  // whatever could not be separated becomes one honest mark rather than none.
+  // It takes the first lane with room; failing that, it absorbs the flags it
+  // would cover in the top lane, so no two labels ever overlap.
   if (crowded.length) {
+    const group = crowded.map((a) => a.label);
     const x = +(crowded.reduce((s, a) => s + a.x, 0) / crowded.length).toFixed(1);
-    out.push({ x, label: crowded.length + " more", lane: maxLanes - 1, grouped: crowded.map((a) => a.label) });
+    const make = () => span(x, group.length + " more");
+    let s = make();
+    let lane = 0;
+    while (lane < maxLanes && out.some((f) => f.lane === lane && hits(f.span, s))) lane++;
+    if (lane >= maxLanes) {
+      lane = maxLanes - 1;
+      for (let i = out.length - 1; i >= 0; i--) {
+        if (out[i].lane === lane && hits(out[i].span, s)) {
+          group.push(out[i].label);
+          out.splice(i, 1);
+          s = make();
+          i = out.length;
+        }
+      }
+    }
+    out.push({ x, label: group.length + " more", lane, anchor: s.anchor, span: s, grouped: group });
   }
-  return out;
+  return out.map(({ span: _s, ...f }) => f);
 }
 
 // ── x-axis helpers ────────────────────────────────────────────────────────────

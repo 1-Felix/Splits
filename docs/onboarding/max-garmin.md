@@ -51,6 +51,10 @@ Start a **Strength** activity on the watch for those sessions. SPLITS can only
 score those plan days if it sees them. Once two are recorded within 90 days,
 they start counting. Until then they show as "untracked", not "missed".
 
+Gym sessions show on the dashboard (in the year and under the week) only when
+they were started on the watch as **Strength**. Rides show the same way when
+recorded as a cycling activity.
+
 ## 5. Ignore the early race predictor
 
 Garmin's race predictor is optimistic for new users. SPLITS shows it, but your

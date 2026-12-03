@@ -584,30 +584,15 @@ try {
         `${k} is on the first screen (bottom=${first[k]}, tab bar at ${first.fold})`);
     }
 
-    // the coach note is two lines at most, and one activation from complete
+    // the athlete's note is written for this screen: shown whole, nothing behind it
     const note = await page.evaluate(() => {
       const el = document.querySelector("#ck-coach .ck-note");
-      const lh = parseFloat(getComputedStyle(el).lineHeight);
-      return { h: el.getBoundingClientRect().height, lh, text: el.textContent.trim() };
+      return { text: el.textContent.trim(), whole: el.scrollHeight <= el.clientHeight + 1,
+               full: !![...document.querySelectorAll("#ck-coach button")].find((b) => /Full note/.test(b.textContent)) };
     });
-    assert.ok(note.text.length > 0, "the coach note says something");
-    assert.ok(note.h <= note.lh * 2 + 1, `the coach note is clamped to two lines (${note.h}px at ${note.lh}px a line)`);
-    await page.click("#ck-coach button:has-text('Full note')");
-    await page.waitForSelector(".sheet-backdrop .sheet", { timeout: 5000 });
-    const sheet = await page.evaluate(() => {
-      const s = document.querySelector(".sheet");
-      const full = [...document.querySelectorAll(".sheet-body .sheet-p")].map((p) => p.textContent).join(" ");
-      return { modal: s.getAttribute("aria-modal"), focusInside: s.contains(document.activeElement),
-               paras: document.querySelectorAll(".sheet-body .sheet-p").length, fullLen: full.length,
-               scrollW: document.documentElement.scrollWidth };
-    });
-    assert.strictEqual(sheet.modal, "true", "the sheet is a modal dialog");
-    assert.ok(sheet.focusInside, "focus moves into the sheet");
-    assert.ok(sheet.paras >= 2, `the full note is paragraphs, not one text node (got ${sheet.paras})`);
-    assert.ok(sheet.fullLen >= note.text.length, "the sheet carries the whole note");
-    assert.ok(sheet.scrollW <= PHONE.width + 1, "the sheet does not widen the document");
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"), null, { timeout: 5000 });
+    assert.ok(note.text.length > 0 && note.text.length <= 320, "the coach note says something, within 320 characters");
+    assert.ok(note.whole, "the athlete's note is never clamped");
+    assert.ok(!note.full, "the coach's own prose does not sit behind the athlete's note");
 
     // plan changes: the newest three, one line each, the rest complete in the sheet
     const log = await page.evaluate(() => {
@@ -623,8 +608,16 @@ try {
     assert.ok(total > log.shown, "the control states how much is behind it: " + JSON.stringify(log.label));
     await page.click("#ck-coach button:has-text('All plan changes')");
     await page.waitForSelector(".sheet-backdrop .sheet", { timeout: 5000 });
-    assert.strictEqual(await page.evaluate(() => document.querySelectorAll(".sheet-body .sheet-log").length), total,
-      "the sheet carries every plan change");
+    const sheet = await page.evaluate(() => {
+      const el = document.querySelector(".sheet");
+      return { modal: el.getAttribute("aria-modal"), focusInside: el.contains(document.activeElement),
+               logs: document.querySelectorAll(".sheet-body .sheet-log").length,
+               scrollW: document.documentElement.scrollWidth };
+    });
+    assert.strictEqual(sheet.modal, "true", "the sheet is a modal dialog");
+    assert.ok(sheet.focusInside, "focus moves into the sheet");
+    assert.strictEqual(sheet.logs, total, "the sheet carries every plan change");
+    assert.ok(sheet.scrollW <= PHONE.width + 1, "the sheet does not widen the document");
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"), null, { timeout: 5000 });
 

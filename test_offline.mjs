@@ -301,7 +301,8 @@ try {
   for (const f of ["Running Dashboard.dc.html", "progress.dc.html", "archive.dc.html",
                    "compare.dc.html", "course.dc.html", "run.dc.html",
                    "dashboard.css", "topbar.js", "manifest.webmanifest",
-                   "season.js", "season-rules.js", "cockpit-model.js", "cockpit-view.js", "cockpit-marks.js"]) {
+                   "season.js", "season-rules.js", "cockpit-model.js", "cockpit-view.js", "cockpit-marks.js",
+                   "sport-kinds.js"]) {
     const src = (await readFile(join(ROOT, f), "utf8")).replace(XMLNS, "");
     const m = src.match(/https?:\/\/[^\s"')]+/);
     assert.ok(!m, `${f} must contain no absolute http(s) subresource URL; found: ${m && m[0]}`);

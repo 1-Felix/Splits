@@ -52,7 +52,8 @@ function planDayOn(block, iso) {
   for (const w of block) for (const d of (w && Array.isArray(w.days)) ? w.days : []) if (d && d.date === iso) return d;
   return null;
 }
-const blockWeekOf = (block, iso) => block.find((w) => w && w.mon <= iso && iso <= w.sun) || null;
+// "Côte Indigo, 25 Apr"; a race without a name is just its date
+const named = (name, date) => (name ? name + ", " + date : date);
 
 // A planned day's duration: its km for a run, else the minutes its text names.
 function durationOf(day) {
@@ -102,15 +103,15 @@ export function cockpitModel(D, today) {
   const facts = [];
   let count = null;
   if (season.phase === "open") {
-    if (season.lastRace) facts.push(["Last race", shortRace(season.lastRace.name) + ", " + dMon(season.lastRace.date)]);
+    if (season.lastRace) facts.push(["Last race", named(shortRace(season.lastRace.name), dMon(season.lastRace.date))]);
   } else if (season.phase === "raceDone") {
-    facts.push(["Race", raceShort + ", " + wdMon(race.date)]);
+    facts.push(["Race", named(raceShort, wdMon(race.date))]);
     if (block.length) facts.push(["Block", block.length + " weeks"]);
   } else {
     if (season.week) facts.push(["Week", (season.week.index + 1) + " of " + season.week.of]);
     if (season.week && season.week.phase && season.phase === "building") facts.push(["Phase", season.week.phase]);
     if (season.phase === "raceWeek") facts.push(["Race", raceShort]);
-    if (season.phase === "building") count = { n: season.daysToRace, unit: season.daysToRace === 1 ? "day" : "days", label: raceShort + ", " + dMon(race.date) };
+    if (season.phase === "building") count = { n: season.daysToRace, unit: season.daysToRace === 1 ? "day" : "days", label: named(raceShort, dMon(race.date)) };
   }
 
   // the ribbon: one bar per week, outline = planned km, fill = run km

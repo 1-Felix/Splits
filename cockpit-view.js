@@ -83,33 +83,32 @@ export function renderCockpit(R, m, o) {
   // ── today ─────────────────────────────────────────────────────────────────
   const today = (big, W) => {
     const t = m.today;
-    const kids = [lbl("Today")];
+    // the session's detail sits on the label row, so it costs the first screen
+    // no height of its own
+    const kids = [h("div", { key: "lr", className: "ck-lbl-row" }, lbl("Today"),
+      t.day ? h("button", { type: "button", className: "ck-link", onClick: () => o.onDay(t.day) }, "Session details") : null)];
     kids.push(h("div", { key: "th", className: "ck-t-head" },
       h("p", { className: big ? "ck-hero-t" + (t.title.length > 12 ? " is-long" : "") : "ck-t-title" }, t.title),
       t.dur ? h("span", { className: "ck-t-dur ck-num" }, t.dur) : null));
     if (t.target) kids.push(h("p", { key: "tg", className: "ck-t-target ck-num" }, t.target));
     if (t.steps.length) kids.push(h("ul", { key: "st", className: "ck-steps" }, t.steps.map((s, i) => h("li", { key: i }, s))));
     if (t.ceiling != null || t.zone != null) kids.push(h("div", { key: "zs", className: "ck-zs" }, zScale(R, { ceiling: t.ceiling, planned: t.zone }, Math.min(W, 380))));
-    if (t.day) kids.push(more("Session details", () => o.onDay(t.day)));
     if (big && m.open) kids.push(openFacts(W));
     return kids;
   };
   const openFacts = (W) => {
     const op = m.open;
-    const rows = [];
-    rows.push(h("div", { key: "wk", className: "ck-usual" },
-      h("div", { className: "ck-usual-row" },
-        h("span", { className: "ck-usual-k" }, "This week"),
-        h("b", { className: "ck-num" }, op.week), h("span", { className: "ck-unit" }, " km"),
-        op.usual
-          ? h("span", { className: "ck-usual-v" }, "your usual week " + Math.round(op.usual.lo) + "–" + Math.round(op.usual.hi) + " km")
-          : h("span", { className: "ck-tag" }, "collecting data")),
-      op.usual ? usualBar(R, { ...op.usual, week: op.week }, Math.min(W, 380)) : null));
-    const since = [];
-    if (op.hardAgo != null) since.push(fact("Last hard run", op.hardAgo === 0 ? "today" : op.hardAgo, op.hardAgo === 0 ? null : op.hardAgo === 1 ? "day ago" : "days ago", "hard"));
-    if (op.longAgo != null) since.push(fact("Last long run", op.longAgo === 0 ? "today" : op.longAgo, op.longAgo === 0 ? null : op.longAgo === 1 ? "day ago" : "days ago", "long"));
-    if (since.length) rows.push(h("dl", { key: "since", className: "ck-facts" }, ...since));
-    return h("div", { key: "open", className: "ck-open" }, ...rows);
+    const ago = (n, k, key) => fact(k, n === 0 ? "today" : n, n === 0 ? null : n === 1 ? "day ago" : "days ago", key);
+    return h("div", { key: "open", className: "ck-open" },
+      h("dl", { className: "ck-facts ck-facts--row" },
+        h("div", { className: "ck-fact" }, h("dt", null, "This week"),
+          h("dd", null, h("b", { className: "ck-num" }, op.week), h("span", { className: "ck-unit" }, " km"),
+            op.usual ? null : h("span", { className: "ck-tag" }, "collecting data"))),
+        op.hardAgo != null ? ago(op.hardAgo, "Last hard run", "hard") : null,
+        op.longAgo != null ? ago(op.longAgo, "Last long run", "long") : null),
+      op.usual ? h("div", { className: "ck-usual" },
+        usualBar(R, { ...op.usual, week: op.week }, Math.min(W, 380)),
+        h("span", { className: "ck-usual-v" }, "your usual week " + Math.round(op.usual.lo) + "–" + Math.round(op.usual.hi) + " km")) : null);
   };
 
   // ── the phase heroes ──────────────────────────────────────────────────────

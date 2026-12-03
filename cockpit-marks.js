@@ -57,7 +57,7 @@ export function ribbon(R, rb, W, big) {
   if (!weeks.length) return null;
   const gap = n > 30 ? 1.5 : n > 18 ? 2 : 3;
   const cw = Math.max(1, (W - gap * (n - 1)) / n);
-  const top = 18, H = big ? 64 : 44, base = top + H;
+  const top = 18, H = big ? 64 : 36, base = top + H;
   const maxKm = Math.max(1, ...weeks.map((w) => Math.max(w.plan || 0, w.done || 0)));
   const hOf = (km) => (km > 0 ? Math.max(2, (km / maxKm) * H) : 0);
   const kids = [], labels = [];

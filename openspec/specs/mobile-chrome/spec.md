@@ -39,7 +39,7 @@ No surface may hardcode the bar's height. The property SHALL resolve to zero abo
 ### Requirement: The app is installable to the home screen
 The application SHALL serve a web app manifest and icons from its own origin, so it can be installed and launched without browser chrome.
 
-The manifest SHALL declare a relative start URL, standalone display, and a theme colour; the theme colour SHALL track the theme the viewer has chosen. No manifest, icon or font may be requested from a third-party origin.
+The manifest SHALL declare a relative start URL, fullscreen display (so Android hides its gesture handle and status bar; browsers without fullscreen fall back to standalone), and a theme colour; the theme colour SHALL track the theme the viewer has chosen. No manifest, icon or font may be requested from a third-party origin.
 
 #### Scenario: The manifest is served correctly
 - **WHEN** the manifest is requested
@@ -47,7 +47,7 @@ The manifest SHALL declare a relative start URL, standalone display, and a theme
 
 #### Scenario: The installed app opens where it was launched
 - **WHEN** the app is installed to the home screen and opened
-- **THEN** it launches to the cockpit in standalone display with no browser address bar
+- **THEN** it launches to the cockpit in fullscreen display with no browser address bar
 
 #### Scenario: Origin purity holds
 - **WHEN** the pages are loaded with every non-same-origin request aborted

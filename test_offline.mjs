@@ -279,7 +279,9 @@ try {
   assert.strictEqual(shell.status, 200, "the manifest is served: " + JSON.stringify(shell));
   assert.match(shell.type, /application\/manifest\+json/,
     "the manifest carries its own media type; got: " + shell.type);
-  assert.strictEqual(shell.display, "standalone", "the manifest declares standalone display");
+  // fullscreen, not standalone: Android's immersive mode hides the gesture handle
+  // (and the status bar with it); browsers without fullscreen fall back to standalone
+  assert.strictEqual(shell.display, "fullscreen", "the manifest declares fullscreen display");
   assert.ok(String(shell.startUrl).startsWith("./") || String(shell.startUrl).startsWith("/"),
     "the manifest's start_url is relative to the app: " + shell.startUrl);
   assert.ok(shell.icons.length >= 2, "the manifest names at least the 192 and 512 icons");

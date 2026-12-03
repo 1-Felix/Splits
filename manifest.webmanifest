@@ -5,7 +5,7 @@
   "start_url": "./",
   "scope": "./",
   "id": "/",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "portrait-primary",
   "background_color": "#F5F6F2",
   "theme_color": "#F5F6F2",

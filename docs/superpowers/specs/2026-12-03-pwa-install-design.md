@@ -79,3 +79,28 @@ Felix picked A: "mach's nicht zu kompliziert".
 - Wording of the test assertion and its comment.
 - Whether to also tick the "phone check" item still open from make-mobile-native once
   Felix confirms.
+
+## Follow-up: fullscreen (approved by Felix 2026-12-03)
+
+The install works. Felix then asked for Android's gesture handle under the app to
+go away as well ("wirklich Fullscreen").
+
+The handle is system UI. The only lever the manifest has is `display: "fullscreen"`.
+That starts the app in Android's immersive mode, which hides the handle **and the
+status bar** (time, battery, notifications). A swipe from the bottom edge shows the
+handle for a moment, and a second swipe acts on it. No manifest value hides only the
+handle. Felix accepted losing the status bar: "Ja, ist gut. Dann nehmen wir
+Fullscreen."
+
+There is an alternative that needs no code: some phones (Samsung) can hide the gesture
+hint system-wide. Felix chose fullscreen instead.
+
+- **Change:** `manifest.webmanifest` `"display": "fullscreen"`. It applies to both
+  instances, so Max's app goes fullscreen too.
+- **Browsers without fullscreen:** iOS falls back to standalone through the spec's
+  display fallback chain.
+- **Spec of record:** `openspec/specs/mobile-chrome/spec.md` changes from
+  "standalone display" to "fullscreen display".
+- **Test:** the shell assertion in `test_offline.mjs` expects `"fullscreen"`.
+- **Rollout:** an installed WebAPK picks up the change at a launch at least a day
+  after its last update check. Reinstalling applies it at once.

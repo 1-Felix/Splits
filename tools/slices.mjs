@@ -38,7 +38,7 @@ await import("../serve.mjs");
 const B = `http://localhost:${PORT}`;
 const WIDTHS = [360, 390, 768, 1440, 1920];
 const PAGES = [
-  ["cockpit", "/", "#sec-hero"],
+  ["cockpit", "/", "#ck-strip"],
   ["progress", "/progress", "#sec-charts"],
   ["archive", "/archive", ".arch-row, .card"],
   ["compare", "/compare?ids=9101,9102,9103", ".card"],

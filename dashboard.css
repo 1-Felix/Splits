@@ -112,7 +112,6 @@
    offsets; this is the floor everything else inherits. */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-
 /* ---- surfaces ----
    A module is a stretch of the page under a hairline rule, not a rounded,
    shadowed tile: the page is one sheet and the rules do the separating. The
@@ -144,21 +143,11 @@
    the absolute inset:0 layout, which needs a row partner to set the height,
    stays desktop-only. */
 .pin-body { display: flex; flex-direction: column; min-height: 0; }
-.card--pin .pin-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-@media (max-width: 900px) {
-  .card--pin { max-height: 70dvh; overflow: hidden; }
-}
-@media (min-width: 901px) {
-  .card--pin { position: relative; overflow: hidden; }
-  .card--pin > .pin-body { position: absolute; inset: 0; padding: inherit; }
-  #card-coach   { min-height: 240px; }  /* floors, in case the row partner is short */
-  #card-planlog { min-height: 380px; }
-}
 
 /* ---- coach prose ---- */
-.coach-headline { font-size: var(--fs-md); font-weight: var(--fw-extrabold); letter-spacing: -.01em; margin: var(--sp-3) 0 var(--sp-2); line-height: 1.25; }
+
 .coach-note { font-size: var(--fs-base); line-height: 1.5; color: var(--sub); font-weight: var(--fw-medium); }
-.coach-p + .coach-p { margin-top: var(--sp-3); }
+
 /* "the summarised form always states what the sheet contains and how much is
    behind it" — so this control is a sentence, not a chevron */
 .more-btn {
@@ -169,11 +158,6 @@
   padding: var(--sp-2) var(--sp-4); cursor: pointer;
 }
 .more-btn:active { filter: brightness(1.3); }
-
-/* ---- the readiness ring's centre (live-dashboard 6.7) ---- */
-.ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
-.ring-score  { font-stretch: var(--display-stretch); font-weight: var(--fw-extrabold); font-size: 30px; line-height: 1; color: var(--ink); }
-.ring-status { font-weight: var(--fw-bold); font-size: 11px; color: var(--ink); margin-top: var(--sp-1); text-align: center; }
 
 /* ---- the chart drill's evidence panel ----
    On desktop it sits under the chart grid it belongs to; below the phone tier
@@ -227,10 +211,7 @@
 .brand-rule { width: 1px; height: 22px; background: var(--line); margin: 0 var(--sp-1); flex: none; }
 
 /* ---- hero layout ---- */
-/* modules side by side have no box to separate them, so the gutter between
-   columns is wider than the gap between rows */
-.hero-grid   { display: grid; grid-template-columns: 1.55fr 1fr 1.4fr; gap: var(--sp-4) var(--sp-8); margin-bottom: var(--sp-4); }
-.stats-grid  { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-4) var(--sp-6); margin-bottom: var(--sp-5); }
+
 /* minmax(min(340px,100%),…): the bare 340px floor made every chart card 340px
    wide inside a narrower grid, so charts alone hung past the page at 320/360/372.
    min() lets the track shrink to the container while keeping the 340px
@@ -242,9 +223,6 @@
 .section-head h2     { font-size: var(--fs-md); font-weight: var(--fw-extrabold); }
 .section-head .rule  { height: 1px; flex: 1; background: var(--line); }
 .section-head .meta  { font-size: var(--fs-sm); color: var(--sub); font-weight: var(--fw-semibold); }
-
-/* ---- week strips ---- */
-.week-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--sp-2); margin-bottom: var(--sp-6); }
 
 /* ---- day card ---- */
 .day { display: flex; flex-direction: column; border-radius: var(--r-lg); padding: var(--sp-3); min-height: 128px; position: relative; }
@@ -394,11 +372,6 @@
 .rep-bar--head .rep-bar-mid { display: none; }
 .rep-rec { display: flex; gap: var(--sp-2); padding: 2px 0 6px 34px; font-size: var(--fs-2xs); color: var(--sub); }
 
-.runs-head, .runs-row { display: grid; grid-template-columns: 1fr 1.3fr .8fr .9fr .9fr .7fr .7fr; gap: var(--sp-2); }
-.runs-head { font-size: var(--fs-xs); color: var(--sub); font-weight: var(--fw-semibold); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--line); }
-.runs-row  { font-size: var(--fs-sm); padding: var(--sp-3) 0; border-bottom: 1px solid var(--line); align-items: center; }
-.runs-row [data-label] { text-align: right; }
-
 .drill-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--sp-4); align-items: end; }
 
 /* ---- archive browser (/archive): filter row + activity list ---- */
@@ -519,7 +492,6 @@
 .cmp-lane-cell[data-mark="best"] .cmp-lane-v::after { content: " ★"; font-size: var(--fs-2xs); }
 
 .timeline { display: flex; flex-direction: column; gap: 0; }
-.timeline-item { display: flex; gap: var(--sp-3); padding-bottom: var(--sp-4); }
 
 /* ============================================================================
    THE PERSISTENT CHROME (mobile-chrome)
@@ -612,7 +584,7 @@
    applying while the desktop grids still did not fit. Everything that IS a
    phone composition therefore lives at ≤700; only pure column collapses that
    need a genuinely narrow viewport stay at ≤560. 700 is also the largest value
-   that leaves style-audit's LAYOUT map intact (#sec-hero is 2 columns at 768).
+   that left style-audit's LAYOUT map intact.
    ========================================================================= */
 
 /* ============ wide ============
@@ -630,10 +602,7 @@
      the bar wraps here instead of overflowing the body */
   .topbar         { flex-wrap: wrap; gap: var(--sp-3); }
   .topbar-actions { flex-wrap: wrap; gap: var(--sp-2); }
-  .hero-grid   { grid-template-columns: 1fr 1fr; align-items: start; }
-  #card-hero   { grid-column: 1 / -1; }
-  .stats-grid  { grid-template-columns: repeat(2, 1fr); }
-  .week-grid   { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+
   .split-grid  { grid-template-columns: 1fr; }
   .run-lower   { grid-template-columns: 1fr; }
 }
@@ -772,36 +741,13 @@
   }
   .hdr-more:active { background: var(--accentFade); }
 
-  /* ---- the training block is a RAIL, not seven screens ----
-     live-dashboard: "peer items that are meant to be compared SHALL remain
-     comparable rather than being stacked into separate screens". Flex, not a
-     grid with column auto-flow, so the responsive gate can tell the two
-     compositions apart by more than a track count. */
-  #sec-week2 {
-    display: flex; gap: var(--sp-2);
-    overflow-x: auto; overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    padding-bottom: var(--sp-2);
-  }
-  #sec-week2 > .day { flex: 0 0 58%; scroll-snap-align: start; min-height: 0; }
-
   /* ---- the first screen answers TODAY ----
      the countdown, readiness with its score, and the coach's instruction,
      compacted so all three are above the fold rather than three roomy cards
      deep */
-  .hero-grid   { gap: var(--sp-3); margin-bottom: var(--sp-3); }
-  .card--roomy { padding: var(--sp-4) 0; }
-  #card-ready .ring-center { inset: 0; }
-  #card-ready svg[role="img"] { width: 84px !important; height: 84px !important; }
-  #card-ready .ring-score  { font-size: 24px; }
-  #card-ready .ring-status { font-size: 11px; }   /* 11px is the floor, not a suggestion */
 
-  /* ---- coach long-form: bounded, with the whole one activation away ----
-     69.9% of the cockpit's 18.3 phone screens was these two blocks. Nothing is
-     deleted: the note is clamped to its headline plus about four lines, the
-     log shows its two newest entries, and both open complete in the sheet. */
-  .card--pin { max-height: none; overflow: visible; }   /* the clamp does the bounding now */
-  .card--pin .pin-scroll { overflow: visible; }
+  .card--roomy { padding: var(--sp-4) 0; }
+
   .coach-note {
     max-height: calc(4 * 1.5 * var(--fs-base));
     overflow: hidden;
@@ -809,7 +755,6 @@
     mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
   }
   .more-btn { display: block; width: 100%; min-height: 44px; }
-  #card-planlog .timeline-item:nth-child(n+3) { display: none; }
 
   /* the evidence panel becomes a bottom sheet — it used to open below the fold
      at the bottom of a 15,456px document */
@@ -897,12 +842,6 @@
   .section-head .rule { min-width: var(--sp-4); }
   .section-head .meta { flex: 1 1 100%; }
 
-  /* runs table → stacked labeled cards */
-  .runs-head { display: none; }
-  .runs-row  { display: block; padding: var(--sp-3) 0; }
-  .runs-row [data-label] { text-align: left; display: inline-block; margin-right: var(--sp-4); }
-  .runs-row [data-label]::before { content: attr(data-label) " "; color: var(--sub); font-weight: var(--fw-semibold); }
-
   /* archive list → one record per rule-separated row. The whole row opens the
      run; the compare toggle owns a reserved 44px leading column that the row's
      link never covers. */
@@ -975,9 +914,7 @@
 
 /* ============ narrow phone ============ */
 @media (max-width: 560px) {
-  .hero-grid   { grid-template-columns: 1fr; }
-  .stats-grid  { grid-template-columns: repeat(2, 1fr); }
-  .week-grid   { grid-template-columns: 1fr; }
+
   .drill-grid  { grid-template-columns: 1fr; }
   /* (the topbar's wrap rules used to be repeated here; the phone tier above
      now makes the bar a single sticky line, and a `wrap` declared after it
@@ -986,15 +923,4 @@
   /* week strip → compact full-width agenda cards (Task 9 already stacks them 1-per-row) */
   .day { min-height: 0; }
 
-  /* this-week strip → compact agenda rows: day-rail + title + load on line 1, then the
-     pace chip, detail, and any expanded plan stack full-width beneath. Classed selectors
-     so adding the chip / chevron / expand doesn't shift positional rules. */
-  .day--wk { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); }
-  .day--wk .wk-head   { flex: 0 0 auto; }                     /* day + dot + chevron */
-  .day--wk .wk-icon   { display: none; }                      /* hide the icon tile */
-  .day--wk .wk-title  { flex: 0 1 auto; min-width: 0; }       /* title on line 1, shrinkable */
-  .day--wk .wk-load   { margin-top: 0; padding-top: 0; margin-left: auto; }  /* load badge → right end of line 1 */
-  .day--wk .wk-pace   { order: 1; flex: 1 1 100%; margin-top: 0; }           /* pace chip → own line */
-  .day--wk .wk-detail { order: 2; flex: 1 1 100%; margin-top: 0; }           /* detail → own line */
-  .day--wk .wk-expand { order: 3; flex: 1 1 100%; }                          /* expanded plan → full width */
 }

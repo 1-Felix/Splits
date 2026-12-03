@@ -32,8 +32,10 @@ failure; minimal prose, because this is a dashboard; think big.
 - **The open phase has its own hero**: what you could race now across 5K, 10K, half and
   marathon, and where fitness is heading. No countdown, no goal placeholders.
 - **Race done is a debrief**: result against goal and the per-km race against the plan.
-- **Sections move to Progress**: race trajectory, HR zones, sleep, HRV, resting HR, the streak
-  heatmap and the full block rail.
+- **Sections move to Progress**: race trajectory, HR zones, sleep, HRV, resting HR and the full
+  block rail. The year of run days stays on the cockpit.
+- **Marks carry their detail**: every cockpit mark answers hover, focus and a tap with a card;
+  day bars show their minutes per zone; the zone scale shows each zone's bpm.
 - **Coach copy splits by reader**: `coach.athleteNote` (short, second person) is what the
   athlete sees; `coach.log[].line` gives each plan change one line; the full log stays the
   coach's record, one tap away.

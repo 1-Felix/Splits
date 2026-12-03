@@ -9,17 +9,20 @@
 import { ribbon, dayBar, dayHBar, zScale, splitBars, planBar, nights, usualBar, paceAxis } from "./cockpit-marks.js";
 
 // Which section sits where. `phone` is the one reading order; `desk` is three
-// columns (two on a tablet, the third spanning both). Absent sections drop out.
+// columns (two on a tablet, the third spanning both), then `wide` rows across
+// all of them. Absent sections drop out.
 export const LAYOUT = {
-  open:     { phone: ["hero", "ready", "last", "stand", "week", "coach", "runs"],
-              desk: [["hero", "stand"], ["ready", "last", "runs"], ["week", "coach"]] },
-  building: { phone: ["hero", "ready", "last", "stand", "week", "coach", "runs"],
-              desk: [["hero", "stand"], ["ready", "last", "runs"], ["week", "coach"]] },
-  raceWeek: { phone: ["hero", "today", "ready", "last", "stand", "coach", "runs"],
-              desk: [["hero", "stand"], ["today", "ready", "last"], ["coach", "runs"]] },
-  raceDone: { phone: ["hero", "today", "ready", "last", "stand", "week", "coach", "runs"],
-              desk: [["hero", "stand"], ["today", "ready", "last"], ["week", "coach", "runs"]] },
+  open:     { phone: ["hero", "ready", "last", "stand", "week", "year", "coach", "runs"],
+              desk: [["hero", "stand"], ["ready", "last", "runs"], ["week", "coach"]], wide: ["year"] },
+  building: { phone: ["hero", "ready", "last", "stand", "week", "year", "coach", "runs"],
+              desk: [["hero", "stand"], ["ready", "last", "runs"], ["week", "coach"]], wide: ["year"] },
+  raceWeek: { phone: ["hero", "today", "ready", "last", "stand", "year", "coach", "runs"],
+              desk: [["hero", "stand"], ["today", "ready", "last"], ["coach", "runs"]], wide: ["year"] },
+  raceDone: { phone: ["hero", "today", "ready", "last", "stand", "week", "year", "coach", "runs"],
+              desk: [["hero", "stand"], ["today", "ready", "last"], ["week", "coach", "runs"]], wide: ["year"] },
 };
+// the year's label column on a desk, as wide as the strip's
+export const YEAR_HEAD = 250, YEAR_GAP = 32;
 export const DESK_MIN = 1100;
 const DESK_GAP = 40, TAB_GAP = 32, DESK_FR = [1.2, 1, 1];
 
@@ -81,13 +84,16 @@ export function renderCockpit(R, m, o) {
   const dayAria = (d) => d.dow + " " + d.dnum + (d.day ? ", " + (d.day.title || "") : "") + (d.plan ? ", " + d.plan + " km planned" : "")
     + (d.done ? ", " + d.done + " km run" : "") + (d.missed ? ", missed" : "") + (d.today ? ", today" : "");
 
-  // ── a planned week: one row a day, named, a plan day opens its sheet ──────
+  const zs = (t, W) => zScale(R, { ceiling: t.ceiling, planned: t.zone, zones: t.zones,
+    ready: m.ready ? "Readiness " + m.ready.score + (m.ready.status ? " · " + m.ready.status : "") : null }, Math.min(W, 380));
+
+  // ── a planned week: one row a day, named, a plan day opens in place ───────
   const agenda = (days, max) => h("ol", { className: "ck-agenda" }, days.map((d) => {
     const key = "wk:" + d.date, open = !!d.day && isOpen(key);
     const cls = "ck-day ck-ag-row" + (d.today ? " is-today" : "") + (d.missed ? " is-missed" : "") + (open ? " is-open" : "");
     const kids = [
       h("span", { key: "d", className: "ck-ag-d" }, h("span", { className: "ck-ag-dow" }, d.dow), " ", h("span", { className: "ck-ag-num ck-num" }, d.dnum)),
-      h("span", { key: "b", className: "ck-ag-bar" }, dayHBar(R, d, max, 48)),
+      h("span", { key: "b", className: "ck-ag-bar", "data-tip": d.tip }, dayHBar(R, d, max, 48)),
       h("span", { key: "t", className: "ck-ag-t" }, d.title),
       h("span", { key: "s", className: "ck-ag-s ck-num" }, d.size || ""),
       d.day ? h("span", { key: "c" }, chev(open)) : h("span", { key: "c" }),
@@ -99,7 +105,7 @@ export function renderCockpit(R, m, o) {
       open ? detail(key, d.detail) : null);
   }));
 
-  // ── a week of days: one column each, a plan day opens its sheet ───────────
+  // ── a week of days: one column each, a plan day opens in place ────────────
   // `compact` (the race week in the hero): weekday names only, shorter bars
   const dayStrip = (days, max, W, compact) => {
     const H = desk ? 96 : compact ? 52 : 72, room = days.some((d) => d.race);
@@ -113,9 +119,9 @@ export function renderCockpit(R, m, o) {
       const aria = dayAria(d);
       return d.day
         ? h("button", { key: d.date, type: "button", className: "ck-day is-plan" + (d.today ? " is-today" : "") + (isOpen("cd:" + d.date) ? " is-open" : ""),
-            "aria-label": aria, "aria-current": d.today ? "date" : undefined, ...opener("cd:" + d.date) }, ...kids)
+            "aria-label": aria, "aria-current": d.today ? "date" : undefined, "data-tip": d.tip, ...opener("cd:" + d.date) }, ...kids)
         : h("div", { key: d.date, className: "ck-day" + (d.today ? " is-today" : ""), "aria-label": aria,
-            "aria-current": d.today ? "date" : undefined }, ...kids);
+            "aria-current": d.today ? "date" : undefined, "data-tip": d.tip }, ...kids);
     }));
   };
 
@@ -130,7 +136,7 @@ export function renderCockpit(R, m, o) {
           : h("p", { className: "ck-t-title" }, t.title),
         dur ? h("span", { className: "ck-t-dur ck-num" }, dur) : null)];
       if (t.day && isOpen("today")) kids.push(detail("today", t.detail));
-      if (t.ceiling != null || t.zone != null) kids.push(h("div", { key: "zs", className: "ck-zs" }, zScale(R, { ceiling: t.ceiling, planned: t.zone }, Math.min(W, 380))));
+      if (t.ceiling != null || t.zone != null) kids.push(h("div", { key: "zs", className: "ck-zs" }, zs(t, W)));
       return kids;
     }
     // the session's detail sits on the label row, so it costs the first screen
@@ -142,7 +148,7 @@ export function renderCockpit(R, m, o) {
       t.dur ? h("span", { className: "ck-t-dur ck-num" }, t.dur) : null));
     if (t.target) kids.push(h("p", { key: "tg", className: "ck-t-target ck-num" }, t.target));
     if (t.steps.length) kids.push(h("ul", { key: "st", className: "ck-steps" }, t.steps.map((s, i) => h("li", { key: i }, s))));
-    if (t.ceiling != null || t.zone != null) kids.push(h("div", { key: "zs", className: "ck-zs" }, zScale(R, { ceiling: t.ceiling, planned: t.zone }, Math.min(W, 380))));
+    if (t.ceiling != null || t.zone != null) kids.push(h("div", { key: "zs", className: "ck-zs" }, zs(t, W)));
     if (t.day && isOpen("today")) kids.push(detail("today", t.detail));
     if (m.open) kids.push(openFacts(W));
     return kids;
@@ -229,8 +235,8 @@ export function renderCockpit(R, m, o) {
           r.status ? h("span", { className: "ck-rd-st" }, r.status) : null,
           h("span", { className: "ck-rd-bar", "aria-hidden": "true" }, h("i", { style: { width: Math.max(0, Math.min(100, r.score)) + "%" } }))),
         h("dl", { className: "ck-rd-ms" },
-          r.hrv != null ? metric("HRV", r.hrv, "ms", { spark: nights(R, r.hrvSeries, sw, 16, { label: "HRV, last nights" }) }, "hrv") : null,
-          r.sleep != null ? metric("Sleep", r.sleep, "h", { suspect: r.suspect, spark: nights(R, r.sleepSeries, sw, 16, { zero: true, suspect: r.suspect, label: "Sleep, last nights" }) }, "sleep") : null,
+          r.hrv != null ? metric("HRV", r.hrv, "ms", { spark: nights(R, r.hrvSeries, sw, 16, { label: "HRV, last nights", unit: "ms" }) }, "hrv") : null,
+          r.sleep != null ? metric("Sleep", r.sleep, "h", { suspect: r.suspect, spark: nights(R, r.sleepSeries, sw, 16, { zero: true, suspect: r.suspect, label: "Sleep, last nights", unit: "h" }) }, "sleep") : null,
           r.rhr != null ? metric("Rest HR", r.rhr, "bpm", null, "rhr") : null,
           r.load != null ? metric("Load", r.load, null, { sub: r.loadStatus, subClass: r.plannedLow ? "is-planned" : "" }, "load") : null)));
   };
@@ -317,11 +323,28 @@ export function renderCockpit(R, m, o) {
         })));
   };
 
-  const BUILD = { hero, today: todaySmall, ready, last, stand, week, coach, runs };
+  // ── the year: a GitHub-style grid of run days ─────────────────────────────
+  // The grid itself is the chart engine's (the page builds it: hover card,
+  // keys, the run-day drill); this section frames it.
+  const year = () => {
+    const y = m.year, g = o.year;
+    if (!y || !g) return null;
+    const key = h("div", { key: "k", className: "ck-yr-key", "aria-hidden": "true" }, "less",
+      [0, 1, 2, 3, 4].map((l) => h("i", { key: l, style: { background: "var(--hm" + l + ")" } })), "more");
+    return sec("year", null,
+      h("div", { className: "ck-yr-head" }, lbl("Last 52 weeks"),
+        h("dl", { className: "ck-facts ck-facts--row" }, fact("Distance", y.km, "km"), fact("Run days", y.runDays)), key),
+      h("div", { className: "ck-yr-body" },
+        h("div", { className: "scroller ck-yr-grid", "data-scroller": "end" }, h("div", { style: { width: g.w + "px" } }, g.chart)),
+        g.drill || null));
+  };
+
+  const BUILD = { hero, today: todaySmall, ready, last, stand, week, year, coach, runs };
   const order = LAYOUT[m.phase] || LAYOUT.open;
   const main = (kids) => h("main", { className: "ck ck--" + mode, id: "cockpit", "data-phase": m.phase }, strip(), ...kids);
   if (!desk) return main(order.phone.map((k) => BUILD[k](cols[0])).filter(Boolean));
   return main([h("div", { key: "grid", className: "ck-grid" },
     order.desk.map((col, i) => h("div", { key: i, className: "ck-col ck-col--" + "abc"[i] },
-      col.map((k) => BUILD[k](cols[i])).filter(Boolean))))]);
+      col.map((k) => BUILD[k](cols[i])).filter(Boolean)))),
+    ...(order.wide || []).map((k) => BUILD[k](o.cw)).filter(Boolean)]);
 }

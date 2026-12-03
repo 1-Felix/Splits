@@ -41,7 +41,7 @@ SHALL hide when its data key is absent.
 
 #### Scenario: The sections and what they hold
 - **WHEN** the progress page renders with full data
-- **THEN** training load holds weekly volume, the running streak heatmap with its day drill, fitness and fatigue, and heart-rate zones this week
+- **THEN** training load holds weekly volume, fitness and fatigue, and heart-rate zones this week
 - **AND** fitness holds VO₂ max, pace, cadence, pace at reference HR and cadence at reference pace
 - **AND** recovery groups sleep, HRV and resting HR
 
@@ -51,9 +51,8 @@ SHALL hide when its data key is absent.
 - **AND** a night under 3 hours is tagged suspect, drawn as a dotted outline and left out of the average
 
 #### Scenario: The moved charts keep their behavior
-- **WHEN** the progress page renders with `heatmapKm`, `hrZones` and `history.sleep`
-- **THEN** the heatmap, zone rows, sleep and HRV cards render, the heatmap's arrow-key navigation
-  and run-day drill work as they did on the cockpit, and today's heatmap cell wears the accent
+- **WHEN** the progress page renders with `hrZones` and `history.sleep`
+- **THEN** the zone rows, sleep and HRV cards render as they did on the cockpit
 
 #### Scenario: A suspect night is named, not averaged
 - **WHEN** one of fourteen nights reads 2.2 hours
@@ -93,7 +92,7 @@ appears only in tables. Page CSS SHALL live in the page's `<helmet>` and read to
 
 #### Scenario: Where the accent appears
 - **WHEN** the progress page renders
-- **THEN** the accent marks only the current week, today's heatmap cell and the active scope
+- **THEN** the accent marks only the current week and the active scope
 
 #### Scenario: A missed day is not an alarm
 - **WHEN** a block week holds missed days
@@ -112,7 +111,7 @@ from the phase strip SHALL always be listed.
 
 ### Requirement: The relocated long-game sections render on the progress page
 The progress page SHALL render the sections moved off the cockpit — weekly
-volume; the streak heatmap; fitness/fatigue; heart-rate zones; the chart grid of
+volume; fitness/fatigue; heart-rate zones; the chart grid of
 VO₂ max, average pace, cadence, pace at reference HR, and cadence at reference
 pace; sleep, HRV and resting HR; the race trajectory while a race is set; and
 the records feed — with their established behavior preserved: chart

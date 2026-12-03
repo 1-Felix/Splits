@@ -176,7 +176,7 @@ try {
   assert.ok(/\b39\s+days\b/.test(cockpit.stripText) && /Half Marathon, 9 Aug/.test(cockpit.stripText),
     "the strip counts down to the race");
   // every section of a building season renders from the demo data alone
-  assert.deepStrictEqual([...cockpit.sections].sort(), ["coach", "last", "ready", "runs", "stand", "strip", "today", "week"],
+  assert.deepStrictEqual([...cockpit.sections].sort(), ["coach", "last", "ready", "runs", "stand", "strip", "today", "week", "year"],
     "every section of the cockpit renders");
 
   // The vendored subresources were actually served from our origin.

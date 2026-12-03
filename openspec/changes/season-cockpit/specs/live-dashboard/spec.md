@@ -115,6 +115,47 @@ In the open phase the hero SHALL show this week's kilometres against your usual 
 - **WHEN** the live date is 34 days after the last sync and the sync day held a long run
 - **THEN** the last long run reads 34 days ago, not nothing
 
+### Requirement: The year of run days stays on the cockpit
+The cockpit SHALL draw the last 52 weeks as one cell a day, shaded by the km run, with the total distance and the number of run days beside it. On a phone it SHALL follow the week and open on today; on a desk it SHALL run across the page under the columns.
+
+#### Scenario: The year on a desk
+- **WHEN** the cockpit renders at 1440 px with `heatmapKm`
+- **THEN** a "Last 52 weeks" row spans the page below the three columns, its cells drawn at the width they are shown at, and today's cell wears the accent
+
+#### Scenario: The year on a phone
+- **WHEN** the cockpit renders at 390 px
+- **THEN** the year follows the week in a scroller that opens on today, and the page stays within three screens
+
+### Requirement: The cockpit's marks answer a pointer, a tap and the keyboard
+Every cockpit mark that stands for more than its label SHALL carry a card with what it holds. The card SHALL show on hover and on keyboard focus, SHALL never leave the screen, and SHALL hide when the pointer leaves or the page scrolls.
+
+#### Scenario: What the cards hold
+- **WHEN** the viewer points at a ribbon week, a day, a zone, a night, a split, a pace-axis mark or the usual-week bar
+- **THEN** the card holds, in turn: the week's dates, km against the plan, phase, race or gate; the day's plan, each run's km, pace and heart rate and its minutes per zone; the zone's name and bpm; the night's value; the split's pace, heart rate and zone; the mark's time, pace and date or source; the usual band and how it is measured
+
+#### Scenario: Hovering a day
+- **WHEN** the pointer rests on a day of the week that holds a run
+- **THEN** one card names the day, the run's km, pace and heart rate and its minutes in each zone, and the day is highlighted
+
+#### Scenario: A tap is a tap
+- **WHEN** a finger taps a mark that is not inside a button
+- **THEN** its card shows, and a second tap or a tap elsewhere puts it away
+- **AND** a tap on a planned day's bar opens the day in place and shows no card over it
+
+### Requirement: A run day's bar shows how hard it was
+A day bar SHALL split what was run by the minutes the day's runs spent in each heart-rate zone, easiest at the base (or the left, lying down), on the one intensity ramp; a day without zone minutes SHALL keep one fill in its zone.
+
+#### Scenario: A mixed run
+- **WHEN** a day's run spent 5, 20, 10 and 2 minutes in zones 1 to 4
+- **THEN** its bar is four stacked fills in z1, z2, z3 and z4, each as tall as its share of the minutes
+
+### Requirement: The zone scale states each zone's bpm
+When the athlete's zones are known, the zone scale under today SHALL print each zone's heart-rate range under its name, and the ready-for bracket's card SHALL name the top bpm it allows.
+
+#### Scenario: Zones from the watch
+- **WHEN** `hrZones` carries five zones with `lo` and `hi`
+- **THEN** each zone shows its range ("130–145") under "Z2", at no less than 11 px on a phone
+
 ## MODIFIED Requirements
 
 ### Requirement: Date-driven views follow the live clock
@@ -189,11 +230,11 @@ The cockpit page SHALL render its full content from static files alone, served b
 - **THEN** the cockpit renders the season strip, today, readiness, the last run, where you stand, the week, the coach note and recent runs, and the browser console reports no errors
 
 ### Requirement: The cockpit is scoped to now
-The cockpit SHALL comprise the season strip, the phase hero, today, readiness, the last run, where you stand, the week, the coach note with up to three plan changes, and recent runs with their splits. It SHALL NOT carry the race trajectory, heart-rate zones, sleep, HRV or resting-HR charts, the activity heatmap, the training-block rail, KPI tiles, weekly volume, the monthly chart grid or the records feed; those render on the progress page.
+The cockpit SHALL comprise the season strip, the phase hero, today, readiness, the last run, where you stand, the week, the year of run days, the coach note with up to three plan changes, and recent runs with their splits. It SHALL NOT carry the race trajectory, heart-rate zones, sleep, HRV or resting-HR charts, the training-block rail, KPI tiles, weekly volume, the monthly chart grid or the records feed; those render on the progress page.
 
 #### Scenario: Long-game sections are on the progress page, not the cockpit
 - **WHEN** the cockpit renders
-- **THEN** it contains no trajectory, zone, sleep, HRV, resting-HR, heatmap, block-rail or KPI section, and those render on `/progress`
+- **THEN** it contains no trajectory, zone, sleep, HRV, resting-HR, block-rail or KPI section, and those render on `/progress`
 
 #### Scenario: Everything the cockpit keeps behaves as before
 - **WHEN** the viewer activates a recent run that carries detail
@@ -269,7 +310,3 @@ On a phone the cockpit SHALL be one reading order whose first screen, above the 
 ### Requirement: The trajectory card links each week to its anchoring run
 **Reason**: The trajectory chart left the cockpit.
 **Migration**: The chart and its behaviour moved to `/progress` (progress-views: The cockpit's long-range charts render on the progress page).
-
-### Requirement: Heatmap day cells click through to their runs
-**Reason**: The activity heatmap left the cockpit.
-**Migration**: The heatmap and its drill render on `/progress` (progress-views: The cockpit's long-range charts render on the progress page).

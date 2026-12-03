@@ -152,7 +152,7 @@ try {
     assert.ok(r.collecting.some((l) => /^Pace at reference HR: collecting data, 2 of 3 months/.test(l)),
       "pace @ HR counts only confident months (25 and 54 min; 14 min is below the floor)");
     assert.ok(r.collecting.some((l) => /^Cadence at reference pace: collecting data, 1 of 3 months/.test(l)), "cadence @ pace collects");
-    assert.ok(r.heat, "the streak heatmap moved here");
+    assert.ok(!r.heat, "the year grid lives on the cockpit, not here");
     assert.strictEqual(r.zones, 5, "the five HR-zone rows moved here");
     assert.ok(r.body.includes("Sleep") && r.body.includes("HRV overnight"), "sleep and HRV sit together as recovery");
     assert.ok(r.body.includes("1 suspect"), "the 2.2 h night is called suspect: " + r.body.slice(0, 120));

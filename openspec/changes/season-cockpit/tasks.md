@@ -22,7 +22,8 @@
 - [x] 4.5 Rewrite the tests that pinned the old composition; delta spec live-dashboard.
 
 ## 5. Progress hosts the moved sections
-- [x] 5.1 Race trajectory, HR zones, sleep, HRV, resting HR, heatmap, full block rail on `/progress`.
+- [x] 5.1 Race trajectory, HR zones, sleep, HRV, resting HR, full block rail on `/progress`.
+- [x] 5.4 The year of run days back on the cockpit (Felix's review): after the week on a phone, across the page on a desk; its drill and keys move with it.
 - [x] 5.2 Collecting state for thin charts (chart policy `minPoints`).
 - [x] 5.3 Progress reads the season result; tests; delta spec progress-views, chart-engine.
 
@@ -30,6 +31,10 @@
 - [x] 6.1 Pick the direction from the prototype bake-off; record it in `notes.md`.
 - [x] 6.2 Tokens in `topbar.js` THEMES, intensity scale, type rules; `test_palette.mjs`.
 - [x] 6.3 Apply to every page.
+
+## 6b. Marks carry their detail (Felix's review)
+- [x] 6.4 `cockpit-tip.js`: one card for every mark, on hover, focus and tap; never over a button's tap.
+- [x] 6.5 Day bars split by minutes per zone; the zone scale prints bpm; cards on ribbon weeks, days, zones, nights, splits, the pace axis and the usual week.
 
 ## 7. Coach skill
 - [x] 7.1 `/coach` write contract: `athleteNote` (second person, ≤3 sentences, plain words) and a `line` on every new log entry.

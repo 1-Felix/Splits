@@ -220,6 +220,37 @@
   .ck-zbar{display:flex;gap:1px;height:10px;overflow:hidden;border-radius:3px}
   .ck-rt-bits{font-size:12px;color:var(--sub)}
 
+  /* hover cards (cockpit-tip.js): one card, the engine's .pop look */
+  .ck-tip{position:fixed;z-index:50;max-width:min(300px,calc(100vw - 16px));white-space:normal}
+  .ck-tip[hidden]{display:none}
+  .ck-tip-h{color:var(--sub);font-weight:600}
+  .ck-tip-v{color:var(--ink);font-weight:800}
+  .ck-hit{fill:transparent}
+  .ck-hit.is-tip{fill:var(--ink);fill-opacity:.08}
+  .ck-ribbon .ck-hit.is-tip{fill:var(--ck-band-ink);fill-opacity:.1}
+  .ck-days .ck-day.is-tip{background:var(--panel)}
+  .ck-ag-bar.is-tip{outline:2px solid var(--line);outline-offset:3px;border-radius:2px}
+  .ck-svg .ck-zs-bpm{font-size:11px}
+  .ck-svg .ck-zs-bpm.ck-zs-on{font-weight:500}
+
+  /* the year */
+  .ck-yr-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 24px;margin-bottom:10px}
+  .ck-yr-head .ck-lbl{margin-bottom:0}
+  .ck-yr-head .ck-fact dd b{font-size:17px}
+  .ck-yr-key{display:flex;align-items:center;gap:3px;margin-left:auto;font-size:11px;font-weight:600;color:var(--sub);white-space:nowrap}
+  .ck-yr-key i{width:11px;height:11px;border-radius:2px}
+  .ck-yr-key i:first-child{margin-left:4px}
+  .ck-yr-key i:last-child{margin-right:4px}
+  .ck-yd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px}
+  .ck-yd-sub{color:var(--sub);font-weight:600}
+  .ck-yd-warn{color:var(--warn);font-weight:700}
+  .ck-yd-runs{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+  .ck-yd-run{padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel2);color:var(--ink);font-weight:700;text-decoration:none}
+  .ck-yd-x{flex:none;width:24px;height:24px;border:1px solid var(--line);border-radius:var(--r-pill);background:transparent;color:var(--sub);font-family:inherit;cursor:pointer}
+  .ck--desk .ck-year{display:grid;grid-template-columns:250px minmax(0,1fr);gap:0 32px;align-items:start}
+  .ck--desk .ck-yr-head{flex-direction:column;align-items:flex-start;gap:12px}
+  .ck--desk .ck-yr-key{margin-left:0}
+
   /* wide: the strip across, columns below (two on a tablet, three above) */
   .ck:not(.ck--phone) .ck-strip{display:grid;grid-template-columns:250px minmax(0,1fr);align-items:end;gap:32px;padding:20px 24px}
   .ck:not(.ck--phone) .ck-strip.has-count{grid-template-columns:250px minmax(0,1fr) 200px}
@@ -235,6 +266,7 @@
 </helmet>
 
 <div class="app-root" style="{{ rootStyle }}">
+<div aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">{{ liveText }}</div>
 <div class="page-shell">
 
   <!-- ===== TOP BAR ===== -->
@@ -288,13 +320,132 @@
 class Component extends DCLogic {
   // theme, registry, sync machine, greeting and nav all live in topbar.js
   // (shared across pages, design D8); this component only holds the state.
-  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper', data: null, expandedRun: null, openDay: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false };
+  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper', data: null, expandedRun: null, openDay: null, hover: null, heatDrill: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false };
 
   tb() { return window.SplitsTopbar; }
 
   setTheme = (name) => { this.tb() && this.tb().persistTheme(name); this.setState({ theme: name }); };
   toggleRun = (i) => { this.setState({ expandedRun: this.state.expandedRun === i ? null : i }); };
   toggleDay = (k) => { this.setState({ openDay: this.state.openDay === k ? null : k }); };
+
+  // ---- the year grid's hover: the chart engine's pattern (progress twin) ----
+  hoverPoint = (chart, i) => { const h = this.state.hover; if (h && h.pinned) return; this.setState({ hover: { chart, i, pinned: false } }); };
+  leaveChart = (chart) => { const h = this.state.hover; if (h && !h.pinned && h.chart === chart) this.setState({ hover: null }); };
+  pinPoint = (chart, i, e) => { if (e && e.stopPropagation) e.stopPropagation(); const h = this.state.hover; if (h && h.pinned && h.chart === chart && h.i === i) { this.setState({ hover: null }); return; } this.setState({ hover: { chart, i, pinned: true } }); };
+  dismissHover = () => {
+    if (this.state.heatDrill) this.closeHeatDrill();
+    if (this.state.hover && this.state.hover.pinned) this.setState({ hover: null });
+  };
+  // the grid walks a calendar: left/right by day, up/down by week; functional
+  // setState, because rapid presses outrun the state commit
+  heatKey = (n, e) => {
+    const k = e.key;
+    const curOf = (s) => (s.hover && s.hover.chart === 'heat') ? s.hover.i : -1;
+    const step = (k === 'ArrowUp' || k === 'ArrowDown') ? 7 : 1;
+    if (k === 'ArrowRight' || k === 'ArrowDown') { if (e.preventDefault) e.preventDefault(); this.setState((s) => { const cur = curOf(s); return { hover: { chart: 'heat', i: Math.min(n - 1, (cur < 0 ? 0 : cur) + step), pinned: true } }; }); }
+    else if (k === 'ArrowLeft' || k === 'ArrowUp') { if (e.preventDefault) e.preventDefault(); this.setState((s) => { const cur = curOf(s); return { hover: { chart: 'heat', i: Math.max(0, (cur < 0 ? 0 : cur) - step), pinned: true } }; }); }
+    else if (k === 'Escape') { this.setState({ hover: null }); }
+  };
+
+  // ---- a year cell's drill (chart-drill D9): lazy lookup on activation ------
+  // The grid never needs the API; this fetch happens only when a pinned run day
+  // is activated. One archived run navigates straight to its page, several
+  // render a chooser under the grid, an unreachable archive an inline note.
+  heatLookup = (i, dateISO, label) => {
+    const seq = this._heatSeq = (this._heatSeq || 0) + 1;
+    this.setState({ heatDrill: { i, date: dateISO, label, state: 'loading', runs: [] } });
+    const settle = (patch) => {
+      const cur = this.state.heatDrill;
+      if (seq !== this._heatSeq || !cur || cur.i !== i) return; // superseded
+      this.setState({ heatDrill: { ...cur, ...patch } });
+    };
+    fetch('./api/archive/activities?type=running&from=' + dateISO + '&to=' + dateISO)
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then((j) => {
+        const runs = j.activities || [];
+        if (runs.length === 1) { window.location.href = './run/' + runs[0].activityId; return; }
+        settle({ state: 'chooser', runs });
+      })
+      .catch(() => settle({ state: 'offline' }));
+  };
+  closeHeatDrill = () => {
+    if (!this.state.heatDrill) return;
+    this._heatSeq = (this._heatSeq || 0) + 1;
+    this.setState({ heatDrill: null });
+  };
+  renderHeatDrill() {
+    const hd = this.state.heatDrill;
+    const R = window.React;
+    if (!hd || !R) return null;
+    const h = R.createElement;
+    let body;
+    if (hd.state === 'loading') body = h('span', { className: 'ck-yd-sub' }, hd.label + '…');
+    else if (hd.state === 'offline') body = h('span', { className: 'ck-yd-warn' }, 'Archive offline: ' + hd.label + ' can’t be looked up right now.');
+    else if (!(hd.runs || []).length) body = h('span', { className: 'ck-yd-sub' }, hd.label + ': no archived run.');
+    else body = h('span', { className: 'ck-yd-runs' },
+      h('span', { key: 'l', className: 'ck-yd-sub' }, hd.label + ' · ' + hd.runs.length + ' runs'),
+      ...hd.runs.map((r) => h('a', { key: r.activityId, className: 'heat-run ck-yd-run', href: './run/' + r.activityId },
+        (r.name || 'Run') + ' ', h('span', { key: 'km', className: 'ck-yd-sub' }, ((r.distanceM || 0) / 1000).toFixed(1) + ' km'))));
+    return h('div', { className: 'heat-drill ck-yd', role: 'status', onClick: (e) => { if (e.stopPropagation) e.stopPropagation(); } },
+      body,
+      h('button', { key: 'x', type: 'button', className: 'ck-yd-x', 'aria-label': 'Dismiss the day lookup', onClick: () => this.closeHeatDrill() }, '✕'));
+  }
+
+  // The year, one cell a day through the engine (cells), Monday on top. The
+  // pitch fills the room it is given up to a 20px cell; a phone scrolls a 13px
+  // one, opening on today.
+  yearChart(y, room, mode) {
+    const cc = this._cc, cv = this._cv, R = window.React;
+    if (!y || !R) return null;
+    const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const n = y.cells.length;
+    const day0 = new Date(y.cells[0].date + 'T00:00:00');
+    const cols = Math.ceil((((day0.getDay() + 6) % 7) + n) / 7);
+    const P = mode === 'phone' ? 13 : Math.max(11, Math.min(20, Math.floor((room - 4) / cols)));
+    const S = P - 2, TOP = 16;
+    const hh = this.state.hover;
+    const idx = (hh && hh.chart === 'heat') ? hh.i : null;
+    const cells = [], hp = [], drill = [], months = [];
+    let col = 0, lastMonth = -1;
+    y.cells.forEach((c, i) => {
+      const dt = new Date(c.date + 'T00:00:00');
+      const row = (dt.getDay() + 6) % 7;
+      if (i > 0 && row === 0) col++;
+      const cx = col * P, cy = TOP + row * P;
+      const label = WD[dt.getDay()] + ' ' + dt.getDate() + ' ' + M[dt.getMonth()];
+      const aria = label + ', ' + (c.km > 0 ? c.km.toFixed(1) + ' km' : 'rest') + (c.date === y.today ? ', today' : '');
+      cells.push({ x: cx, y: cy, w: S, h: S, rx: Math.max(2, S * 0.22), fill: 'var(--hm' + c.lvl + ')',
+        stroke: idx === i ? 'var(--ink)' : c.date === y.today ? 'var(--accent)' : undefined,
+        onEnter: () => this.hoverPoint('heat', i), onClick: (e) => this.pinPoint('heat', i, e), aria });
+      hp.push({ i, x: cx + S / 2, y: cy + S / 2, dots: [], aria,
+        lines: [{ t: label, em: false }, { t: c.km > 0 ? c.km.toFixed(1) + ' km' : 'rest', em: true }] });
+      // only a run day resolves, lazily on activation; no archive, no link
+      drill.push(c.km > 0 && this.state.archiveAvail !== false
+        ? { label: 'view this day →', action: () => this.heatLookup(i, c.date, label) } : null);
+      if (dt.getMonth() !== lastMonth && row <= 1) { lastMonth = dt.getMonth(); months.push({ x: col * P, y: 1, label: M[dt.getMonth()] }); }
+    });
+    const w = (col + 1) * P + 4, H = TOP + 7 * P;
+    let chart;
+    if (cc && cv) {
+      const spec = cc.buildSpec({
+        id: 'heat', kind: 'cells', hoverMode: 'cells',
+        ariaLabel: 'Running days, last ' + n + ' days. Arrow keys by day, up and down by week; Enter on a pinned run day opens it.',
+        height: H + 'px', frame: { w, h: H, pad: { l: 0, r: 0, t: 0, b: 0 } },
+        x: {}, y: {}, series: [],
+        extraLayers: [{ kind: 'labels', labels: months }, { kind: 'cells', cells }],
+        hoverPoints: hp, drill,
+        hover: { index: idx, pinned: !!(hh && hh.pinned),
+                 onKey: (e) => this.heatKey(n, e), onLeave: () => this.leaveChart('heat'),
+                 drilled: !!this.state.heatDrill, onDrillExit: () => this.closeHeatDrill() }
+      });
+      this._heatSpec = spec;
+      chart = cv.renderChart(spec, R);
+    } else {
+      chart = R.createElement('div', { style: { height: H + 'px' } });
+    }
+    return { chart, w, drill: this.renderHeatDrill() };
+  }
 
   // ---- sync pill (machine in topbar.js — one implementation, every page) ----
   syncNow = () => { this.tb() && this.tb().syncNow(this); };
@@ -384,6 +535,14 @@ class Component extends DCLogic {
     // nothing renders below the top bar until both resolve
     import('./cockpit-model.js').then((m) => { this._model = m; this.setState({}); }).catch((e) => console.error('cockpit-model', e));
     import('./cockpit-view.js').then((m) => { this._view = m; this.setState({}); }).catch((e) => console.error('cockpit-view', e));
+    // the year grid draws through the chart engine; a placeholder holds its
+    // place until both halves resolve
+    import('./chart-core.js').then((m) => { this._cc = m; this.setState({}); }).catch(() => {});
+    import('./chart-view.js').then((m) => { this._cv = m; this.setState({}); }).catch(() => {});
+    // every other mark's hover card (cockpit-tip.js), one listener on the root
+    import('./cockpit-tip.js').then((m) => { this._untip = m.installTips(document.querySelector('.app-root')); }).catch(() => {});
+    this._onDocClick = () => this.dismissHover();
+    document.addEventListener('click', this._onDocClick);
     // a failed data import must NOT silently leave the built-in placeholder
     // dataset on screen (an expired SSO session redirects this import into
     // HTML) — dataError raises an explicit banner over it instead.
@@ -400,7 +559,12 @@ class Component extends DCLogic {
     }, 60000);
   }
 
-  componentWillUnmount() { if (this._tick) clearInterval(this._tick); if (this._unwatchW) this._unwatchW(); }
+  componentWillUnmount() {
+    if (this._tick) clearInterval(this._tick);
+    if (this._unwatchW) this._unwatchW();
+    if (this._untip) this._untip();
+    if (this._onDocClick) document.removeEventListener('click', this._onDocClick);
+  }
 
   // ---- deterministic fallback so the dashboard renders standalone ----------
   buildData() {
@@ -491,14 +655,20 @@ class Component extends DCLogic {
     const now = this.state.now || new Date();
     const displayToday = this.localISO(now);
 
-    let body = null;
+    let body = null, liveText = '';
     const R = window.React;
+    this._heatSpec = null;
     if (R && this._model && this._view) {
-      const lay = this.layout();
-      body = this._view.renderCockpit(R, this._model.cockpitModel(D, displayToday), {
+      const lay = this.layout(), V = this._view;
+      const m = this._model.cockpitModel(D, displayToday);
+      const room = lay.mode === 'desk' ? lay.cw - V.YEAR_HEAD - V.YEAR_GAP : lay.cw;
+      body = V.renderCockpit(R, m, {
         mode: lay.mode, cw: lay.cw, expandedRun: this.state.expandedRun, openDay: this.state.openDay,
         onRun: this.toggleRun, onDay: this.toggleDay, onNote: this.openNote, onLog: this.openLog,
+        year: this.yearChart(m.year, room, lay.mode),
       });
+      const sp = this._heatSpec;
+      if (sp && sp.hover.card) liveText = sp.hover.card.rows.map((r) => r.t).join(', ');
     }
 
     // sync freshness — the pill model lives in topbar.js (shared across pages);
@@ -518,7 +688,7 @@ class Component extends DCLogic {
     return {
       rootStyle, themes, nav, initial: ((D.profile && D.profile.name) || '?')[0],
       greeting: this.greetingText(now) + ', ' + ((D.profile && D.profile.name) || 'runner'), syncWrap, loadFail,
-      body
+      body, liveText
     };
   }
 }

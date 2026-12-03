@@ -122,6 +122,18 @@ function clean(model, label) {
   assert.equal(tue.size, tue.plan + " km", "a missed day states what was planned");
   assert.ok(wed.detail && Array.isArray(wed.detail.segments), "a planned day carries what opens under it");
   assert.equal(m.today.detail.segments.length, wed.detail.segments.length, "today's details are the same day's");
+  assert.deepEqual(m.today.zones[1], { z: 2, name: "Endurance", lo: 130, hi: 145 }, "the zone scale knows each zone's bpm");
+  assert.deepEqual(wed.tip.split("\n").slice(0, 2), ["Wed 29 Jul · today", "5K Time Trial · 8 km planned"],
+    "a day's card names the date and the plan");
+  assert.ok(/missed$/.test(tue.tip), "and a miss");
+  const gateWk = wk.find((w) => w.gate);
+  assert.deepEqual(gateWk.tip.split("\n"), ["Wk 2 · 27 Jul – 2 Aug", gateWk.done + " km of 42 planned", "Peak", "5K Time Trial"],
+    "a ribbon week's card: dates, km against the plan, phase, the gate's session");
+  assert.equal(m.year.cells.length, 365, "the year: one cell a day");
+  assert.equal(m.year.cells[364].date, "2026-08-12", "ending on the sync day");
+  assert.equal(m.year.cells[0].date, back("2026-08-12", 364));
+  assert.deepEqual([m.year.cells[364].lvl, m.year.cells[363].lvl, m.year.cells[362].lvl], [4, 2, 0], "16 km, 7 km, rest");
+  assert.equal(m.year.runDays, m.year.cells.filter((c) => c.km > 0).length);
   assert.equal(m.last.plan.label, "5K Time Trial", "the planned entry judges the day, not the extra run");
   assert.deepEqual(m.stand.rows.map((r) => [r.dist, r.goal]), [["5K", null], ["10K", null], ["Half", 7199], ["Marathon", null]],
     "the goal sits on its own distance only");
@@ -167,6 +179,10 @@ function clean(model, label) {
   assert.deepEqual(m.strip.facts, [["Race", "Lakeside, Sun 9 Aug"], ["Block", "3 weeks"]]);
   assert.equal(m.strip.ribbon.future, 4);
   assert.ok(m.runs.every((r) => r.date !== "12 Aug"), "recent runs stop at today");
+  const mon = m.week.days.find((d) => d.date === "2026-08-11");
+  assert.deepEqual(mon.zones, [5, 20, 10, 2, 0], "a run day's bar is split by its minutes in each zone");
+  assert.deepEqual(m.last.splits[0], { pace: 350, zone: 2, hr: 140, km: 1 }, "a split carries its heart rate for its card");
+  assert.match(mon.tip, /^Tue 11 Aug · today\n5 km · 6:00 \/km · HR 150\nZ1 5 · Z2 20 · Z3 10 · Z4 2 min$/);
 }
 
 // ── race done, no result (a relay leg) ──────────────────────────────────────

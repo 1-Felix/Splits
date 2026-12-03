@@ -58,6 +58,7 @@ const TRACK = {
   "#ck-strip":  ["display", "grid-template-columns", "gap", "border-radius", "padding"],
   ".ck-grid":   ["display", "grid-template-columns", "gap"],
   ".ck-ag-row": ["display", "grid-template-columns", "gap"],
+  "#ck-year":   ["display", "grid-template-columns", "gap"],
   "#ck-hero":   ["display"],
 };
 
@@ -78,6 +79,7 @@ const LAYOUT = {
   "#ck-strip":   { 1920: 3, 1600: 3, 1200: 3, 768: 3, 390: 0, 360: 0 },
   ".ck-grid":    { 1920: 3, 1600: 3, 1200: 3, 768: 2, 390: 0, 360: 0 },
   ".ck-ag-row":  { 1920: 5, 1600: 5, 1200: 5, 768: 5, 390: 5, 360: 5 },
+  "#ck-year":    { 1920: 2, 1600: 2, 1200: 2, 768: 0, 390: 0, 360: 0 },
 };
 
 // /progress (progress-views 8.1): the relocated chart grid reflows like the
@@ -88,9 +90,10 @@ const PROGRESS_LAYOUT = {
   "#sec-charts": { 1920: [2, 5], 1600: [2, 5], 1200: [2, 4], 768: [1, 2], 390: 1, 360: 1 },
 };
 // season-cockpit D4: the long-range charts the cockpit gave up live here now —
-// the streak heatmap, load + HR zones, and the recovery group (the fixture
-// carries heatmapKm, hrZones and history.sleep, so absence is a regression).
-const PROGRESS_REQUIRED = ["#sec-records", "#sec-yoy", "#sec-heat", "#sec-load", "#card-zones", "#sec-body"];
+// load + HR zones and the recovery group (the fixture carries hrZones and
+// history.sleep, so absence is a regression). The year grid stayed on the
+// cockpit.
+const PROGRESS_REQUIRED = ["#sec-records", "#sec-yoy", "#sec-load", "#card-zones", "#sec-body"];
 
 // Topbar parity (design D8): markup is duplicated per page, so these computed
 // styles must stay identical between the cockpit and every other page.

@@ -19,6 +19,7 @@ const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dateOf = (iso) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)));
 export const dMon = (iso) => { const d = dateOf(iso); return d.getUTCDate() + " " + MON[d.getUTCMonth()]; };
 export const wdMon = (iso) => DOW[dateOf(iso).getUTCDay()] + " " + dMon(iso);
+const dMonY = (iso) => dMon(iso) + " " + iso.slice(0, 4);
 const dow = (iso) => DOW[dateOf(iso).getUTCDay()];
 const num = (x) => typeof x === "number" && Number.isFinite(x);
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -52,6 +53,32 @@ function planDayOn(block, iso) {
   for (const w of block) for (const d of (w && Array.isArray(w.days)) ? w.days : []) if (d && d.date === iso) return d;
   return null;
 }
+// The five heart-rate zones with their names and bpm: the watch's own when the
+// telemetry carries them, else the %maxHR floors intensity.js falls back to.
+const ZONE_NAME = ["Recovery", "Endurance", "Tempo", "Threshold", "VO2 max"];
+function zoneBands(data, floors) {
+  const hz = (Array.isArray(data.hrZones) ? data.hrZones : [])
+    .filter((z) => z && num(z.lo) && z.z >= 1 && z.z <= 5).sort((a, b) => a.z - b.z);
+  if (hz.length === 5) return hz.map((z) => ({ z: z.z, name: String(z.label || ZONE_NAME[z.z - 1]), lo: z.lo, hi: num(z.hi) ? z.hi : null }));
+  if (!floors) return null;
+  const max = data.profile && num(data.profile.maxHR) ? data.profile.maxHR : null;
+  return floors.map((lo, i) => ({ z: i + 1, name: ZONE_NAME[i], lo, hi: i < 4 ? floors[i + 1] : max }));
+}
+// minutes per zone over a day's runs, or null when no run carried them
+function zoneMinutes(dayRuns) {
+  const sum = [0, 0, 0, 0, 0];
+  let any = false;
+  for (const r of dayRuns) {
+    const zm = r.detail && Array.isArray(r.detail.zoneMin) ? r.detail.zoneMin : null;
+    if (!zm) continue;
+    zm.slice(0, 5).forEach((m, i) => { if (num(m) && m > 0) { sum[i] += m; any = true; } });
+  }
+  return any ? sum : null;
+}
+const runLine = (km, pace, hr) => [num(km) && km > 0 ? fmtKm(km) + " km" : null, num(pace) ? fmtPace(pace) + " /km" : null,
+  num(hr) ? "HR " + hr : null].filter(Boolean).join(" · ");
+const LEVEL_KM = [6, 9, 14];      // a year cell's shade: rest, then under 6, 9, 14 km, then more
+
 // "Côte Indigo, 25 Apr"; a race without a name is just its date
 const named = (name, date) => (name ? name + ", " + date : date);
 
@@ -120,6 +147,7 @@ export function cockpitModel(D, today) {
   const kmAll = dailyKm(data.heatmapKm, ISO.test(data.today || "") ? data.today : today);
   const kmOn = (iso) => (iso > today ? null : kmAll(iso));
   const floors = zoneFloors(data);
+  const splitOf = (s, i) => ({ pace: s.pace, zone: hrZoneOf(s.hr, floors), hr: num(s.hr) ? s.hr : null, km: num(s.km) ? s.km : i + 1 });
   const ceiling = readyCeiling(data.readiness);
   const race = season.race || season.lastRace;
   const raceShort = race ? shortRace(race.name) : null;
@@ -160,14 +188,21 @@ export function cockpitModel(D, today) {
   for (const b of Array.isArray(lens.past) ? lens.past : []) {
     if (b && ISO.test(b.raceDate || "") && !flags[mondayOf(b.raceDate)]) flags[mondayOf(b.raceDate)] = shortRace(b.raceName);
   }
-  const gates = {};
-  for (const g of gatesOf(block)) gates[mondayOf(g.date)] = g.label;
+  const gates = {}, gateTitle = {};
+  for (const g of gatesOf(block)) { gates[mondayOf(g.date)] = g.label; gateTitle[mondayOf(g.date)] = g.title; }
   const weeks = [];
   for (let mon = from; mon <= to; mon = addDays(mon, 7)) {
     const bw = block.find((w) => w && w.mon === mon);
     const done = mon <= nowMon ? weekKm(kmOn, mon, today) : null;
-    weeks.push({ mon, plan: bw && num(bw.km) ? bw.km : 0, done: done || 0, now: mon === nowMon,
-      flag: flags[mon] || null, gate: !flags[mon] && gates[mon] ? gates[mon] : null });
+    const plan = bw && num(bw.km) ? bw.km : 0;
+    const flag = flags[mon] || null, gate = !flag && gates[mon] ? gates[mon] : null;
+    const tip = [(bw && bw.wk ? bw.wk + " · " : "") + dMon(mon) + " – " + dMon(addDays(mon, 6))];
+    if (mon <= nowMon) tip.push(fmtKm(done || 0) + " km" + (plan ? " of " + fmtKm(plan) + " planned" : ""));
+    else if (plan) tip.push(fmtKm(plan) + " km planned");
+    if (bw && bw.phase) tip.push(String(bw.phase));
+    if (flag) tip.push((flag === "Race" ? raceShort : flag) + " race");
+    if (gate) tip.push(gateTitle[mon]);
+    weeks.push({ mon, plan, done: done || 0, now: mon === nowMon, flag, gate, tip: tip.join("\n") });
   }
   const strip = {
     phase: season.phase, word: WORD[season.phase], facts, count,
@@ -180,8 +215,8 @@ export function cockpitModel(D, today) {
   const todayM = pd
     ? { kind: "plan", title: pd.title || KIND_WORD[pd.kind] || "Planned", dur: durationOf(pd), target: targetOf(pd),
         zone: planZone(pd), steps: pd.kind !== "run" ? (pd.segments || []).map((s) => s && s.label).filter(Boolean).slice(0, 5) : [],
-        day: pd, detail: dayDetail(pd, compByDate[today]), ceiling }
-    : { kind: "free", title: "Free day", dur: null, target: null, zone: null, steps: [], day: null, ceiling };
+        day: pd, detail: dayDetail(pd, compByDate[today]), ceiling, zones: zoneBands(data, floors) }
+    : { kind: "free", title: "Free day", dur: null, target: null, zone: null, steps: [], day: null, ceiling, zones: zoneBands(data, floors) };
 
   // ── the open season: this week against your usual week, and the last hard/long run
   let open = null;
@@ -197,7 +232,7 @@ export function cockpitModel(D, today) {
       const v = kmOn(addDays(today, -i));
       if (v != null && v >= longKm) { longAgo = i; break; }     // a day past the last sync is no data, not a rest day
     }
-    open = { week: r1(week), usual: usual && { lo: r1(usual.lo), hi: r1(usual.hi), mid: r1(usual.mid) },
+    open = { week: r1(week), usual: usual && { lo: r1(usual.lo), hi: r1(usual.hi), mid: r1(usual.mid), weeks: usual.weeks },
       hardAgo: hard ? daysBetween(hard.date, today) : null, longAgo, longKm: r1(longKm) };
   }
 
@@ -211,13 +246,28 @@ export function cockpitModel(D, today) {
       if (compKm[iso] != null) done = compKm[iso];
       else { const v = kmOn(iso); done = v || 0; }
     }
-    const run = runs.find((r) => r.date === iso);
+    const dayRuns = runs.filter((r) => r.date === iso);
+    const run = dayRuns[0];
     const zone = isRun ? planZone(planned) : (done > 0 ? (run ? zoneOfRun(run, floors) : null) : null);
     const plan = isRun && num(planned.km) ? planned.km : 0;
     const missed = !!(past && plan > 0 && c && c.status === "missed" && done === 0);
-    return { date: iso, dow: dow(iso), dnum: +iso.slice(8, 10), plan, done: r1(done), zone, missed, today: isToday,
+    const doneOther = !!(planned && !isRun && planned.kind !== "rest" && past && c && c.status === "done");
+    const zones = done > 0 ? zoneMinutes(dayRuns) : null;
+    // what the day holds, for its hover card: the plan, each run, the zones
+    const tip = [wdMon(iso) + (isToday ? " · today" : "")];
+    if (planned) {
+      const size = plan ? fmtKm(plan) + " km planned" : isRun ? null : durationOf(planned);
+      tip.push((planned.title || KIND_WORD[planned.kind] || "Planned") + (size ? " · " + size : ""));
+    }
+    if (dayRuns.length) for (const r of dayRuns) tip.push(runLine(r.km, r.pace, r.hr));
+    else if (done > 0) tip.push(runLine(done, c && c.actualPaceS, c && c.actualHr));
+    if (zones) tip.push(zones.map((m, i) => (m > 0 ? "Z" + (i + 1) + " " + Math.round(m) : null)).filter(Boolean).join(" · ") + " min");
+    if (missed) tip.push("missed");
+    else if (doneOther) tip.push("done");
+    else if (!planned && !(done > 0)) tip.push(iso > today ? "nothing planned" : isToday ? "no run yet" : "no run");
+    return { date: iso, dow: dow(iso), dnum: +iso.slice(8, 10), plan, done: r1(done), zone, zones, missed, today: isToday, tip: tip.join("\n"),
       race: !!(race && iso === race.date && (season.phase === "building" || season.phase === "raceWeek" || season.phase === "raceDone")),
-      doneOther: !!(planned && !isRun && planned.kind !== "rest" && past && c && c.status === "done"),
+      doneOther,
       word: done > 0 ? fmtKm(done) : plan > 0 ? fmtKm(plan) : planned ? dayWord(planned) : "",
       title: planned ? planned.title || KIND_WORD[planned.kind] || "Planned" : done > 0 ? "Run" : "",
       size: done > 0 ? fmtKm(done) + " km" : planned ? durationOf(planned) : null,
@@ -278,7 +328,7 @@ export function cockpitModel(D, today) {
       const pb = !!(be && key && be[key] && be[key].date === race.date);
       const goal = parseTime(race.goalTime);
       const splits = (resultRun.detail && Array.isArray(resultRun.detail.splits) ? resultRun.detail.splits : [])
-        .filter((s) => s && num(s.pace)).map((s) => ({ pace: s.pace, zone: hrZoneOf(s.hr, floors) }));
+        .filter((s) => s && num(s.pace)).map(splitOf);
       debrief = { kind: "result", race: race.name, date: wdMon(race.date), time: secs ? fmtTime(secs) : null,
         pace: num(resultRun.pace) ? fmtPace(resultRun.pace) : null, hr: num(resultRun.hr) ? resultRun.hr : null,
         goal: goal ? fmtTime(goal) : null, pb, splits, planPace: num(race.goalPaceSecPerKm) ? race.goalPaceSecPerKm : null };
@@ -341,7 +391,7 @@ export function cockpitModel(D, today) {
       else if (num(c.plannedKm) && c.plannedKm > 0) plan = { plan: c.plannedKm, done: lr.km, unit: "km", label: c.title || "Planned" };
     }
     const splits = (lr.detail && Array.isArray(lr.detail.splits) ? lr.detail.splits : [])
-      .filter((s) => s && num(s.pace)).map((s) => ({ pace: s.pace, zone: hrZoneOf(s.hr, floors) }));
+      .filter((s) => s && num(s.pace)).map(splitOf);
     last = { date: wdMon(lr.date), ago: agoText(daysBetween(lr.date, today)), type: lr.type || null,
       km: num(lr.km) ? fmtKm(lr.km) : null, pace: num(lr.pace) ? fmtPace(lr.pace) : null, hr: num(lr.hr) ? lr.hr : null,
       zone: zoneOfRun(lr, floors), plan, splits };
@@ -354,15 +404,16 @@ export function cockpitModel(D, today) {
     const ex = new Set((Array.isArray(data.dataExclusions) ? data.dataExclusions : [])
       .map((x) => String(x && typeof x === "object" ? x.activityId : x)));
     const pbOf = (k) => (be[k] && num(be[k].sec) && !ex.has(String(be[k].activityId)) ? be[k].sec : null);
+    const pbOn = (k) => (pbOf(k) && ISO.test(be[k].date || "") ? dMonY(be[k].date) : null);
     const pred = data.predictions || {};
     const halfNow = parseTime(pred.halfNow);
     const goalPhase = season.phase === "building" || season.phase === "raceWeek";
     const goal = goalPhase && race ? parseTime(race.goalTime) : null;
     const rows = [
-      { dist: "5K", km: 5, pb: pbOf("fiveK"), now: parseTime(pred.fiveK), est: false },
-      { dist: "10K", km: 10, pb: pbOf("tenK"), now: parseTime(pred.tenK), est: false },
-      { dist: "Half", km: 21.0975, pb: pbOf("half"), now: halfNow, est: false },
-      { dist: "Marathon", km: 42.195, pb: pbOf("marathon"), now: halfNow ? Math.round(halfNow * Math.pow(2, 1.06)) : null, est: true },
+      { dist: "5K", km: 5, pb: pbOf("fiveK"), pbOn: pbOn("fiveK"), now: parseTime(pred.fiveK), est: false },
+      { dist: "10K", km: 10, pb: pbOf("tenK"), pbOn: pbOn("tenK"), now: parseTime(pred.tenK), est: false },
+      { dist: "Half", km: 21.0975, pb: pbOf("half"), pbOn: pbOn("half"), now: halfNow, est: false },
+      { dist: "Marathon", km: 42.195, pb: pbOf("marathon"), pbOn: pbOn("marathon"), now: halfNow ? Math.round(halfNow * Math.pow(2, 1.06)) : null, est: true },
     ].map((r) => ({ ...r, goal: goal && race && Math.abs(race.distanceKm - r.km) < 0.6 ? goal : null }))
       .filter((r) => r.pb || r.now || r.goal);
     if (rows.length) stand = { rows };
@@ -392,7 +443,7 @@ export function cockpitModel(D, today) {
     return { i, date: dMon(r.date), type: r.type || "Run", km: num(r.km) ? fmtKm(r.km) : "", time: r.time || "",
       pace: num(r.pace) ? fmtPace(r.pace) : "", hr: num(r.hr) ? String(r.hr) : "", zone: zoneOfRun(r, floors),
       detail: d && {
-        splits: (Array.isArray(d.splits) ? d.splits : []).filter((s) => s && num(s.pace)).map((s) => ({ pace: s.pace, zone: hrZoneOf(s.hr, floors) })),
+        splits: (Array.isArray(d.splits) ? d.splits : []).filter((s) => s && num(s.pace)).map(splitOf),
         zoneMin: Array.isArray(d.zoneMin) ? d.zoneMin.map((m) => (num(m) ? m : 0)) : null,
         drift: num(d.driftBpm) ? d.driftBpm : null, te: num(d.te) ? r1(d.te) : null,
         tempC: num(d.tempC) ? Math.round(d.tempC) : null,
@@ -401,6 +452,18 @@ export function cockpitModel(D, today) {
       } };
   });
 
+  // ── the year: one cell a day, the sync day last ─────────────────────────────
+  let year = null;
+  const hk = Array.isArray(data.heatmapKm) ? data.heatmapKm : [];
+  if (hk.length) {
+    const syncDay = ISO.test(data.today || "") ? data.today : today;
+    const cells = hk.map((v, i) => {
+      const km = num(v) && v > 0 ? r1(v) : 0;
+      return { date: addDays(syncDay, i - (hk.length - 1)), km, lvl: km === 0 ? 0 : 1 + LEVEL_KM.filter((t) => km >= t).length };
+    });
+    year = { cells, today, km: Math.round(cells.reduce((a, x) => a + x.km, 0)), runDays: cells.filter((x) => x.km > 0).length };
+  }
+
   return { phase: season.phase, season, strip, today: todayM, open, countdown, debrief, ready, last, stand,
-    week: season.phase === "raceWeek" ? null : week, coach, runs: recent };
+    week: season.phase === "raceWeek" ? null : week, coach, runs: recent, year };
 }

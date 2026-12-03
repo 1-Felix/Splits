@@ -57,8 +57,6 @@
   .zone-track { height: 14px; background: var(--line); border-radius: var(--r-sm); overflow: hidden; }
   .zone-m    { text-align: right; font-size: var(--fs-sm); font-weight: 700; }
 
-  .heat-key { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--sub); font-weight: 600; white-space: nowrap; }
-  .heat-key span { width: 11px; height: 11px; border-radius: var(--r-sm); }
 
   /* the block: outline = the plan, fill = what was done (blkMark) */
   .blk-ph, .blk-tag, .blk-phase-label, .rec-unit-head, .rec-cell-k { letter-spacing: 0; }
@@ -201,27 +199,6 @@
     <div class="scope-row"><sc-for list="{{ vol.scopes }}" as="s" hint-placeholder-count="0"><button class="scope-chip" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}">{{ s.label }}</button></sc-for></div>
     {{ vol.chart }}
   </div>
-
-  <!-- STREAK HEATMAP (moved from the cockpit) — a year of run days; a pinned
-       run day drills to its run (chart-drill D9). Hidden without heatmapKm. -->
-  <sc-if value="{{ hasHeat }}">
-  <div id="sec-heat" class="card" style="margin-bottom:var(--sp-4)">
-    <div class="card-head" style="margin-bottom:var(--sp-3)">
-      <div><div class="card-title">Running streak</div><div class="card-sub">{{ heat.sub }}</div></div>
-      <div class="heat-key" aria-hidden="true">less
-        <span style="background:var(--hm0)"></span><span style="background:var(--hm1)"></span><span style="background:var(--hm2)"></span><span style="background:var(--hm3)"></span><span style="background:var(--hm4)"></span>more
-      </div>
-    </div>
-    <!-- data-scroller="end": a year-long heatmap opens on TODAY, not on the
-         oldest half of the year, and says at which edge more of it lives -->
-    <div class="scroller" data-scroller="end">
-      <div style="width:{{ heat.w }}px">{{ heat.chart }}</div>
-    </div>
-    <sc-for list="{{ heat.drill }}" as="hd" hint-placeholder-count="0">
-      <div>{{ hd.el }}</div>
-    </sc-for>
-  </div>
-  </sc-if>
 
   <section id="sec-load" class="chart-grid">
     <!-- FITNESS / FATIGUE -->
@@ -525,7 +502,6 @@ class Component extends DCLogic {
   pinPoint = (chart, i, e) => { if (e && e.stopPropagation) e.stopPropagation(); const h = this.state.hover; if (h && h.pinned && h.chart === chart && h.i === i) { this.setState({ hover: null }); return; } this.setState({ hover: { chart, i, pinned: true } }); };
   dismissHover = () => {
     if (this.state.panel) this.closePanel();
-    if (this.state.heatDrill) this.closeHeatDrill();
     if (this.state.hover && this.state.hover.pinned) this.setState({ hover: null });
   };
   // functional setState — rapid presses outrun the state commit, and stepping
@@ -538,74 +514,6 @@ class Component extends DCLogic {
     else if (k === 'Escape') { this.setState({ hover: null }); }
     else if (k === 'Enter' || k === ' ') { if (e.preventDefault) e.preventDefault(); this.setState((s) => ({ hover: { chart, i: curOf(s) < 0 ? 0 : curOf(s), pinned: true } })); }
   };
-  // the heatmap walks a calendar: left/right by day, up/down by week
-  heatKey = (n, e) => {
-    const k = e.key;
-    const curOf = (s) => (s.hover && s.hover.chart === 'heat') ? s.hover.i : -1;
-    const step = (k === 'ArrowUp' || k === 'ArrowDown') ? 7 : 1;
-    if (k === 'ArrowRight' || k === 'ArrowDown') { if (e.preventDefault) e.preventDefault(); this.setState((s) => { const cur = curOf(s); return { hover: { chart: 'heat', i: Math.min(n - 1, (cur < 0 ? 0 : cur) + step), pinned: true } }; }); }
-    else if (k === 'ArrowLeft' || k === 'ArrowUp') { if (e.preventDefault) e.preventDefault(); this.setState((s) => { const cur = curOf(s); return { hover: { chart: 'heat', i: Math.max(0, (cur < 0 ? 0 : cur) - step), pinned: true } }; }); }
-    else if (k === 'Escape') { this.setState({ hover: null }); }
-  };
-
-  // ---- heatmap day-cell drill (chart-drill D9): lazy lookup on activation ----
-  // The heatmap itself never needs the API; this fetch happens only when a
-  // pinned run day is activated. One archived run navigates straight to its
-  // page, several render a chooser under the heatmap, an unreachable archive
-  // an inline note — the cell and the page stay untouched throughout.
-  heatLookup = (i, dateISO, label) => {
-    const seq = this._heatSeq = (this._heatSeq || 0) + 1;
-    this.setState({ heatDrill: { i, date: dateISO, label, state: 'loading', runs: [] } });
-    const settle = (patch) => {
-      const cur = this.state.heatDrill;
-      if (seq !== this._heatSeq || !cur || cur.i !== i) return; // superseded
-      this.setState({ heatDrill: { ...cur, ...patch } });
-    };
-    fetch('./api/archive/activities?type=running&from=' + dateISO + '&to=' + dateISO)
-      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-      .then((j) => {
-        const runs = j.activities || [];
-        if (runs.length === 1) { window.location.href = './run/' + runs[0].activityId; return; }
-        settle({ state: 'chooser', runs });
-      })
-      .catch(() => settle({ state: 'offline' }));
-  };
-  closeHeatDrill = () => {
-    if (!this.state.heatDrill) return;
-    this._heatSeq = (this._heatSeq || 0) + 1;
-    this.setState({ heatDrill: null });
-  };
-  // the chooser / offline strip under the heatmap: a 0/1 list of { el }
-  renderHeatDrill() {
-    const hd = this.state.heatDrill;
-    const R = window.React;
-    if (!hd || !R) return [];
-    const h = R.createElement;
-    let body;
-    if (hd.state === 'loading') {
-      body = h('span', { style: { color: 'var(--sub)', fontWeight: 600 } }, hd.label + '…');
-    } else if (hd.state === 'offline') {
-      body = h('span', { style: { color: 'var(--warn)', fontWeight: 700 } }, 'Archive offline — ' + hd.label + ' can’t be looked up right now.');
-    } else if (!(hd.runs || []).length) {
-      body = h('span', { style: { color: 'var(--sub)', fontWeight: 600 } }, hd.label + ' — no archived run.');
-    } else {
-      body = h('span', { style: { display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 'var(--sp-3)' } },
-        h('span', { key: 'l', style: { color: 'var(--sub)', fontWeight: 700 } }, hd.label + ' · ' + hd.runs.length + ' runs'),
-        ...hd.runs.map((r) => h('a', {
-          key: r.activityId, className: 'heat-run', href: './run/' + r.activityId,
-          style: { color: 'var(--ink)', fontWeight: 700, textDecoration: 'none', border: '1px solid var(--line)', borderRadius: 'var(--r-pill)', padding: 'var(--sp-1) var(--sp-3)', background: 'var(--panel2)' } },
-          (r.name || 'Run') + ' ', h('span', { key: 'km', style: { color: 'var(--sub)', fontWeight: 600 } }, ((r.distanceM || 0) / 1000).toFixed(1) + ' km'))));
-    }
-    const el = h('div', {
-      className: 'heat-drill', role: 'status',
-      onClick: (e) => { if (e.stopPropagation) e.stopPropagation(); },
-      style: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 'var(--sp-3)', marginTop: 'var(--sp-3)', paddingTop: 'var(--sp-3)', borderTop: '1px solid var(--line)', fontSize: 'var(--fs-sm)' },
-    },
-      body,
-      h('button', { key: 'x', 'aria-label': 'Dismiss the day lookup', onClick: () => this.closeHeatDrill(),
-        style: { border: '1px solid var(--line)', borderRadius: 'var(--r-pill)', background: 'transparent', color: 'var(--sub)', width: '24px', height: '24px', cursor: 'pointer', fontFamily: 'inherit', flex: 'none' } }, '✕'));
-    return [{ el }];
-  }
 
   // ---- record click-through: navigate to the run's own page (run-detail 7.1)
   openRecord = (id) => { window.location.href = './run/' + id; };
@@ -1984,67 +1892,6 @@ class Component extends DCLogic {
     };
     const hasBody = hasSleep || hasRhr;
 
-    // ---- the running streak: a year of run days through the engine (cells);
-    // a pinned run day drills to its run (chart-drill D9). Today wears the accent.
-    const hkm = Array.isArray(D.heatmapKm) ? D.heatmapKm.map((v) => (Number.isFinite(v) ? v : 0)) : [];
-    const hasHeat = hkm.length > 0;
-    const heat = { w: 0, sub: '', chart: null, drill: [] };
-    if (hasHeat) {
-      const start = new Date(D.today); start.setDate(start.getDate() - (hkm.length - 1));
-      const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-      const cells = [], heatHp = [], heatDrillArr = [], months = [];
-      let col = 0, lastMonth = -1;
-      const CELL = 13, TOP = 14;
-      const hh = this.state.hover;
-      const heatIdx = (hh && hh.chart === 'heat') ? hh.i : null;
-      for (let i = 0; i < hkm.length; i++) {
-        const dt = new Date(start); dt.setDate(start.getDate() + i);
-        const dow = dt.getDay(); const row = (dow + 6) % 7;
-        if (i > 0 && row === 0) col++;
-        const v = hkm[i]; const lvl = v === 0 ? 0 : v < 6 ? 1 : v < 9 ? 2 : v < 14 ? 3 : 4;
-        const cx = col * CELL, cy = TOP + row * CELL;
-        const dayLabel = WD[dow] + ' ' + M[dt.getMonth()] + ' ' + dt.getDate();
-        const aria = dayLabel + ', ' + (v > 0 ? v.toFixed(1) + ' km' : 'rest') + (i === hkm.length - 1 ? ', today' : '');
-        cells.push({ x: cx, y: cy, w: 11, h: 11, rx: 2.5, fill: 'var(--hm' + lvl + ')',
-          stroke: heatIdx === i ? 'var(--ink)' : i === hkm.length - 1 ? 'var(--accent)' : undefined,
-          onEnter: () => this.hoverPoint('heat', i),
-          onClick: (e) => this.pinPoint('heat', i, e),
-          aria });
-        heatHp.push({ i, x: cx + 5.5, y: cy + 5.5, dots: [], aria,
-          lines: [
-            { t: dayLabel, em: false },
-            { t: v > 0 ? v.toFixed(1) + ' km' : 'rest', em: true }
-          ] });
-        // only a run day resolves, lazily on activation; no archive → no link
-        heatDrillArr.push(v > 0 && this.state.archiveAvail !== false
-          ? { label: 'view this day →', action: ((iso, lbl, idx) => () => this.heatLookup(idx, iso, lbl))(this.localISO(dt), dayLabel, i) }
-          : null);
-        if (dt.getMonth() !== lastMonth && row <= 1) { lastMonth = dt.getMonth(); months.push({ x: col * CELL, y: 1, label: M[dt.getMonth()] }); }
-      }
-      const heatW = (col + 1) * CELL + 4, heatH = TOP + 7 * CELL;
-      heat.w = heatW;
-      heat.sub = Math.round(hkm.reduce((a, b) => a + b, 0)) + ' km · ' + hkm.filter((v) => v > 0).length + ' run days · 52 weeks';
-      if (cc && this._cv && window.React) {
-        const heatSpec = cc.buildSpec({
-          id: 'heat', kind: 'cells', hoverMode: 'cells',
-          ariaLabel: 'Running heatmap, ' + hkm.length + ' days. Arrow keys by day, up and down by week; Enter on a pinned run day opens it.',
-          height: heatH + 'px', frame: { w: heatW, h: heatH, pad: { l: 0, r: 0, t: 0, b: 0 } },
-          x: {}, y: {}, series: [],
-          extraLayers: [{ kind: 'labels', labels: months }, { kind: 'cells', cells }],
-          hoverPoints: heatHp,
-          drill: heatDrillArr,
-          hover: { index: heatIdx, pinned: !!(hh && hh.pinned),
-                   onKey: (e) => this.heatKey(hkm.length, e), onLeave: () => this.leaveChart('heat'),
-                   drilled: !!this.state.heatDrill, onDrillExit: () => this.closeHeatDrill() }
-        });
-        this._specs.heat = heatSpec;
-        heat.chart = this._cv.renderChart(heatSpec, window.React);
-      } else if (window.React) {
-        heat.chart = window.React.createElement('div', { style: { height: heatH + 'px' } });
-      }
-      heat.drill = this.renderHeatDrill();
-    }
-
     let liveText = '';
     { const h = this.state.hover; const sp = h && this._specs && this._specs[h.chart];
       if (sp && sp.hover.card) liveText = sp.hover.card.rows.map(r => r.t).join(', '); }
@@ -2076,7 +1923,7 @@ class Component extends DCLogic {
       greeting: this.greetingText(now) + ', ' + D.profile.name, syncWrap, loadFail,
       onDismiss: () => this.dismissHover(),
       loadMeta: 'synced ' + pill.dateLabel,
-      trajCard, vol, hasHeat, heat, hasZones, zones,
+      trajCard, vol, hasZones, zones,
       hasVo2, vo2, pace, fit, form: formObj, cad,
       hasBody, hasSleep, sleep, hrv, hasRhr, rhr,
       hasInsights, eff, cadRef, recs, wall,

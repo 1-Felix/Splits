@@ -18,8 +18,9 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 const PORT = 8181 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 
-// The streak heatmap moved here from the cockpit (season-cockpit D4). Cell i ↔
-// (today − 364 + i): i 182 = 2026-01-10, the day of the single archived run 950.
+// The year grid's day drill is checked here, on the cockpit, because this
+// suite owns the archive it looks runs up in. Cell i ↔ (today − 364 + i):
+// i 182 = 2026-01-10, the day of the single archived run 950.
 const I_HEAT_SINGLE = 182;
 const heatmapKm = Array.from({ length: 365 }, () => 0);
 heatmapKm[I_HEAT_SINGLE] = 15.0;
@@ -265,17 +266,17 @@ try {
   await page.waitForFunction(() => /^\/run\/\d+$/.test(window.location.pathname), null, { timeout: 10000 });
   assert.ok(/\/run\/9[56]0$/.test(new URL(page.url()).pathname), "a January run's page opened: " + page.url());
 
-  // ── the moved heatmap: a run day drills lazily to its run ──────────────────
-  step = "heatmap day drill";
-  await page.goto(B + "/progress", { waitUntil: "domcontentloaded" });
+  // ── the cockpit's year grid: a run day drills lazily to its run ────────────
+  step = "year day drill";
+  await page.goto(B + "/", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.querySelectorAll('rect[data-hb="heat"]').length === 365, null, { timeout: 15000 });
   const heatBefore = archiveRequests.length;
   await page.evaluate((i) => document.querySelectorAll('rect[data-hb="heat"]')[i].dispatchEvent(
     new MouseEvent("click", { bubbles: true, cancelable: true })), I_HEAT_SINGLE);
   await page.waitForFunction(() => document.querySelector('[data-card="heat"]')
     && document.querySelector('[data-card="heat"]').innerText.includes("view this day"), null, { timeout: 10000 });
-  assert.strictEqual(archiveRequests.length, heatBefore, "pinning a heatmap day fetches nothing");
-  await page.focus('svg[aria-label^="Running heatmap"]');
+  assert.strictEqual(archiveRequests.length, heatBefore, "pinning a year day fetches nothing");
+  await page.focus('svg[aria-label^="Running days"]');
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.location.pathname === "/run/950", null, { timeout: 10000 });
   assert.ok(archiveRequests.some((u) => u.includes("from=2026-01-10") && u.includes("to=2026-01-10")),

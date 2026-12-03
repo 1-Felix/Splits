@@ -8,8 +8,9 @@
 // screens; no overflow) and the wide one (the strip across, three filled
 // columns), and Felix's rules: no goal means no countdown, no goal mark and no
 // red; no NaN / undefined / null in the text. Then the interactions: a plan
-// day, the coach note and the plan changes open in the sheet; a run opens its
-// splits; and the cockpit renders complete with every /api/* route failing.
+// day opens in place, the plan changes open in the sheet, a run opens its
+// splits; the marks answer a mouse, a finger and the year grid's keys; and the
+// cockpit renders complete with every /api/* route failing.
 import assert from "node:assert";
 import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -122,8 +123,8 @@ async function waitReady(errRef) {
 }
 
 // Open the cockpit with the browser clock fixed at `date` (08:00 local).
-async function openAt(browser, date, viewport, errs) {
-  const ctx = await browser.newContext({ viewport });
+async function openAt(browser, date, viewport, errs, touch) {
+  const ctx = await browser.newContext({ viewport, hasTouch: !!touch, isMobile: !!touch });
   const page = await ctx.newPage();
   page.on("console", (m) => { if (m.type() === "error") errs.push(date + " " + viewport.width + ": " + m.text()); });
   page.on("pageerror", (e) => errs.push(date + " " + viewport.width + ": " + String(e)));
@@ -362,6 +363,57 @@ try {
     assert.match(await page.innerText("#ck-runs .ck-rt-drill"), /HR 130 → 150/, "with its heart-rate drift");
     await row.click();
     assert.strictEqual(await page.locator("#ck-runs .ck-rt-drill").count(), 0, "and closes again");
+    await ctx.close();
+  }
+
+  // ── the marks answer: a card on hover, on a tap, never over a button's tap ─
+  step = "hover cards";
+  {
+    const { ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs);
+    const card = () => page.evaluate(() => { const t = document.querySelector("#ck-tip"); return t && !t.hidden ? t.innerText : null; });
+    const tue = page.locator("#ck-week .ck-day[data-tip^='Tue 11 Aug']");
+    await tue.hover();
+    const dayCard = await card();
+    assert.match(dayCard || "", /Tue 11 Aug\n5 km · 6:00 \/km · HR 150\nZ1 5 · Z2 20 · Z3 10 · Z4 2 min/, "a day's card: its run and its zones");
+    assert.deepStrictEqual(await tue.locator("svg.ck-daybar rect").evaluateAll((rs) => rs.map((r) => r.getAttribute("fill"))),
+      ["var(--z1)", "var(--z2)", "var(--z3)", "var(--z4)"], "the bar itself is split by its minutes in each zone, easiest at the base");
+    await page.mouse.move(2, 2);
+    assert.strictEqual(await card(), null, "leaving the marks hides the card");
+
+    await page.locator("#ck-strip .ck-hit").last().hover();
+    assert.match(await card() || "", /10 Aug – 16 Aug\n.* km/, "a ribbon week's card: its dates and km");
+    const zone = page.locator(".ck-zscale .ck-hit").nth(1);
+    await zone.hover();
+    assert.match(await card() || "", /Z2 · Endurance\n130–145 bpm/, "a zone's card: its name and bpm");
+    assert.match(await page.textContent(".ck-zscale"), /130–145/, "and the bpm sit under the zone, unhovered");
+
+    assert.strictEqual(await page.locator("#ck-year rect[data-hb='heat']").count(), 365, "the year: one cell a day");
+    assert.match(await page.textContent("#ck-year"), /Last 52 weeks/);
+    await page.locator("#ck-year rect[data-hb='heat']").last().hover();
+    await page.waitForSelector("#ck-year [data-card='heat']", { timeout: 5000 });
+    assert.match(await page.innerText("#ck-year [data-card='heat']"), /Wed 12 Aug\n16.0 km/, "the year's card names the day and its km");
+    await page.focus('#ck-year svg[aria-label^="Running days"]');
+    await page.keyboard.press("ArrowUp");
+    assert.match(await page.innerText("#ck-year [data-card='heat']"), /Wed 5 Aug/, "up walks back a week");
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await openAt(browser, "2026-08-12", PHONE, errs, true);
+    const shown = () => page.evaluate(() => { const t = document.querySelector("#ck-tip"); return !!t && !t.hidden; });
+    const tue = page.locator("#ck-week .ck-day[data-tip^='Tue 11 Aug']");
+    await tue.tap();
+    assert.ok(await shown(), "a tap on a day shows its card");
+    await tue.tap();
+    assert.ok(!(await shown()), "a second tap puts it away");
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await openAt(browser, "2026-07-29", PHONE, errs, true);
+    const row = page.locator("#ck-week button.ck-day[aria-current='date']");
+    await row.locator(".ck-ag-bar").tap();
+    assert.strictEqual(await row.getAttribute("aria-expanded"), "true", "a tap on a plan day's bar opens the day");
+    assert.ok(await page.evaluate(() => { const t = document.querySelector("#ck-tip"); return !t || t.hidden; }),
+      "and shows no card over it");
     await ctx.close();
   }
 

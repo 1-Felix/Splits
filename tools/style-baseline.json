@@ -20,6 +20,11 @@
     "grid-template-columns": "50px 48px 120.047px 38.9531px 12px",
     "gap": "10px"
   },
+  "#ck-year": {
+    "display": "grid",
+    "grid-template-columns": "250px 838px",
+    "gap": "0px 32px"
+  },
   "#ck-hero": {
     "display": "block"
   }

@@ -52,9 +52,15 @@ fits in two more screens: three phone screens in total.
 
 ## D4. What leaves the cockpit
 
-Race trajectory, HR zones, sleep, HRV, resting HR, the streak heatmap and the full block rail
-move to Progress, which already owns the long game. The cockpit keeps a compact block bar
-(weeks as segments, the current one marked) in building and race week.
+Race trajectory, HR zones, sleep, HRV, resting HR and the full block rail move to Progress,
+which already owns the long game. The cockpit keeps a compact block bar (weeks as segments, the
+current one marked) in building and race week.
+
+The year of run days stays (Felix, on review: "I want it on the main cockpit"). It is the week
+zoomed out: on a phone it follows the week; on a desk it runs across the page under the columns,
+its label column as wide as the strip's, so the page opens on the season and closes on the year.
+It still draws through the chart engine, which brings its hover card, arrow keys and run-day
+drill with it.
 
 ## D5. Coach copy splits by reader
 
@@ -83,6 +89,23 @@ Chosen from a three-way prototype bake-off (see `notes.md`). Tokens stay in `top
 so the look can change without touching templates. Rules that hold whatever the direction:
 one intensity scale (easy to hard) reused in week days, splits, zones and the run page; accent
 only for now and you; monospace only for tabular numbers; no all-caps prose.
+
+## D10. Marks carry their detail, not more text
+
+Felix, on review: the cockpit was static, and the zones and the week did not explain themselves
+at a glance. The answer is depth in the marks, not sentences beside them:
+
+- Every mark that stands for more than its label carries a card (`cockpit-tip.js`): a `data-tip`
+  attribute on the mark, lines joined by a newline, the first a heading. One listener on the page
+  root shows the one card on hover, focus or a tap, in the chart engine's `.pop` look, placed
+  above the mark (below when there is no room) and kept on screen. Small marks get an invisible
+  `.ck-hit` target the size of their column, so a 4 px sparkline bar is as easy to hit as a day.
+- A tap inside a button is that button's action: a planned day opens in place, it shows no card.
+- A day's done bar is split by its minutes per zone, easiest at the base, on the one ramp, so a
+  planned easy run that went hard reads as a dark top inside an easy outline.
+- The zone scale prints each zone's bpm under its name; the ready-for bracket's card names the
+  top bpm it allows. These are labels a runner uses on the watch, not prose.
+- The year grid keeps the chart engine's own card; both cards share one look.
 
 ## D9. Plan contract widens, carefully
 

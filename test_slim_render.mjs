@@ -238,6 +238,7 @@ try {
     assert.ok(!r.text.includes("Readiness") && !r.text.includes("HRV"), "no readiness copy, no HRV");
     assert.ok(!/NaN|undefined|null/.test(r.text), "no NaN / undefined / null on the slim cockpit");
     assert.ok(/Last run/.test(r.text), "the banked runs reach the last run");
+    assert.strictEqual(r.heatCells, 365, "the year grid, one cell a day");
   }
 
   // ── data-load failure: the demo fallback must announce itself ─────────────
@@ -269,7 +270,7 @@ try {
     assert.ok(r.text.includes("Fitness & fatigue"), "fitness card renders");
     assert.ok(r.text.includes("Recovery"), "HR zones render (moved here from the cockpit)");
     assert.ok(r.text.includes("Resting HR"), "RHR trend card shows when banked (D12)");
-    assert.strictEqual(r.heatCells, 365, "full heatmap (moved here from the cockpit)");
+    assert.strictEqual(r.heatCells, 0, "the year grid lives on the cockpit, not here");
   }
 
   // ── slim instance: the archive surfaces are LIVE (add-ingest-archive) ─────
@@ -299,15 +300,16 @@ try {
       "the run banked without a speed series compares by summary, honestly");
   }
 
-  // ── slim instance: the heatmap day-drill (on /progress since season-cockpit)
-  step = "slim heat drill";
+  // ── slim instance: the year grid's day drill (on the cockpit) ─────────────
+  step = "slim year drill";
   {
     const page = await browser.newPage({ viewport: { width: 1200, height: 1600 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://localhost:${BASE_PORT}/progress`, { waitUntil: "domcontentloaded" });
+    await page.goto(`http://localhost:${BASE_PORT}/`, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.querySelectorAll('rect[data-hb="heat"]').length === 365 &&
-      document.body.innerText.includes("Avg run pace"), null, { timeout: 15000 });
+      !!document.querySelector("#ck-strip") && document.querySelector("#ck-strip").innerText.includes("First Half"),
+      null, { timeout: 15000 });
     // today's cell (index 364) holds the 5 km run — pinning it must offer the
     // drill affordance again now that the instance has an archive
     await page.evaluate(() =>
@@ -317,7 +319,7 @@ try {
       document.querySelector('[data-card="heat"]') &&
       document.querySelector('[data-card="heat"]').innerText.includes("view this day"),
       null, { timeout: 10000 });
-    await page.focus('svg[aria-label^="Running heatmap"]');
+    await page.focus('svg[aria-label^="Running days"]');
     await page.keyboard.press("Enter");
     await page.waitForFunction((id) => window.location.pathname === "/run/" + id,
       aid("hc-uid-1"), { timeout: 10000 });
@@ -332,12 +334,13 @@ try {
     assert.deepStrictEqual(r.errors, [], "zero-runs cockpit throws nothing");
     assert.ok(/Building/.test(r.text) && /Today/.test(r.text), "the strip and today render with no runs");
     assert.ok(!/NaN|undefined|null/.test(r.text), "no NaN / undefined / null with no runs");
+    assert.strictEqual(r.heatCells, 365, "an empty year still draws its 365 cells");
   }
   step = "empty progress";
   {
     const r = await render(BASE_PORT + 1, "/progress", progressReady);
     assert.deepStrictEqual(r.errors, [], "zero-runs progress throws nothing");
-    assert.strictEqual(r.heatCells, 365, "empty heatmap still renders 365 cells");
+    assert.strictEqual(r.heatCells, 0, "no year grid on progress");
   }
 
   // ── Garmin-shaped instance: the guards must change nothing ────────────────

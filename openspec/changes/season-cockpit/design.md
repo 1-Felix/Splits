@@ -23,11 +23,18 @@ the countdown did); a phase per block week label (labels are free text the coach
 
 ## D2. Open is a first-class phase
 
-Felix's rule: no goal must stay alive and never read as failure. The open hero shows what the
-athlete could race now: 5K, 10K and half from Garmin's predictions, the marathon as a Riegel
-estimate from the half (exponent 1.06, labelled as an estimate), each next to its PB. Below it,
-the fitness direction (VO2 max and weekly volume trend). No countdown, no dashes where a goal
-would sit, no red. When a plan week covers today, the today card still shows that day.
+Felix's rule: no goal must stay alive and never read as failure. The open hero shows the
+athlete's own rhythm: today (a free day, or the plan's day when a plan week covers today), this
+week's km against their usual week (the 26-week interquartile band, counted from the first run),
+and days since the last hard and the last long run. "Where you stand", shown in every phase,
+holds what the athlete could race now: 5K, 10K and half from Garmin's predictions, the marathon
+as a Riegel estimate from the half (exponent 1.06, dashed as an estimate), each next to its PB
+from `insights.bestEfforts`. The fitness direction lives on /progress. No countdown, no dashes
+where a goal would sit, no red.
+
+*Amended during the build (2026-12-03):* the first draft put the race-now ladder and a fitness
+direction in the open hero. The arena showed the ladder earns its place in every phase, and the
+rhythm numbers answer the open-phase question ("what is normal for me now") better.
 
 ## D3. The first phone screen
 

@@ -15,11 +15,11 @@
 - [x] 3.3 Tests + delta spec insight-metrics.
 
 ## 4. Cockpit recomposition
-- [ ] 4.1 Cockpit reads the season result; no direct `D.race` reads remain.
-- [ ] 4.2 First screen: season line, today, last run, readiness.
-- [ ] 4.3 Open hero (race-now ladder + fitness direction); race-done debrief.
-- [ ] 4.4 Week strip, coach note + one-line plan changes, compact block bar, fitness numbers, recent runs; ≤3 phone screens.
-- [ ] 4.5 Rewrite the tests that pinned the old composition; delta spec live-dashboard.
+- [x] 4.1 Cockpit reads the season result; no direct `D.race` reads remain.
+- [x] 4.2 First screen: season line, today, last run, readiness.
+- [x] 4.3 Open hero (free day, this week vs your usual week, days since hard and long); Where you stand in every phase; race-done debrief.
+- [x] 4.4 Week strip, coach note + one-line plan changes, compact block bar, fitness numbers, recent runs; ≤3 phone screens.
+- [x] 4.5 Rewrite the tests that pinned the old composition; delta spec live-dashboard.
 
 ## 5. Progress hosts the moved sections
 - [x] 5.1 Race trajectory, HR zones, sleep, HRV, resting HR, heatmap, full block rail on `/progress`.
@@ -28,8 +28,8 @@
 
 ## 6. Visual language
 - [x] 6.1 Pick the direction from the prototype bake-off; record it in `notes.md`.
-- [ ] 6.2 Tokens in `topbar.js` THEMES, intensity scale, type rules; `test_palette.mjs`.
-- [ ] 6.3 Apply to every page.
+- [x] 6.2 Tokens in `topbar.js` THEMES, intensity scale, type rules; `test_palette.mjs`.
+- [x] 6.3 Apply to every page.
 
 ## 7. Coach skill
 - [x] 7.1 `/coach` write contract: `athleteNote` (second person, ≤3 sentences, plain words) and a `line` on every new log entry.
@@ -38,6 +38,6 @@
 - [x] 8.1 A patch for both live plan files: athlete notes, log lines, Max's `dataExclusions`.
 
 ## 9. Verification
-- [ ] 9.1 `pnpm test`, `pnpm run test:layout`, pytest all green.
+- [x] 9.1 `pnpm test`, `pnpm run test:layout`, pytest all green.
 - [ ] 9.2 Screenshots of every phase for both athletes at 390 and 1440, before and after.
 - [ ] 9.3 Real-phone check on both instances (carried from make-mobile-native 10.7) after deploy.

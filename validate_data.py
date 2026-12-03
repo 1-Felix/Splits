@@ -260,6 +260,47 @@ def validate_coach_fields(d: dict, e: list[str]) -> None:
               f"dataExclusions[{i}].reason must be a non-empty string", e)
 
 
+OTHER_KINDS = ("strength", "cross", "other")
+_SESSION_KEYS = {"date", "kind", "type", "min", "hr"}
+
+
+def _iso_day(v) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(v) if isinstance(v, str) and len(v) == 10 else None
+    except ValueError:
+        return None
+
+
+def validate_other_sessions(sessions, today: str | None, e: list[str]) -> None:
+    """The optional `otherSessions` list: strength, bike and other-sport
+    sessions in the heatmap's 365-day window. Without a `today` only the
+    window check is skipped."""
+    if not isinstance(sessions, list):
+        check(False, "otherSessions must be a list", e)
+        return
+    end = _iso_day(today)
+    start = end - dt.timedelta(days=364) if end else None
+    for i, s in enumerate(sessions):
+        if not isinstance(s, dict):
+            check(False, f"otherSessions[{i}] must be an object", e)
+            continue
+        check(set(s) == _SESSION_KEYS,
+              f"otherSessions[{i}] keys must be exactly {sorted(_SESSION_KEYS)} (got {sorted(s)})", e)
+        day = _iso_day(s.get("date"))
+        check(day is not None, f"otherSessions[{i}].date must be an ISO date (got {s.get('date')!r})", e)
+        if day and end:
+            check(start <= day <= end, f"otherSessions[{i}].date {s.get('date')} is outside the window", e)
+        check(s.get("kind") in OTHER_KINDS, f"otherSessions[{i}].kind invalid: {s.get('kind')!r}", e)
+        check(isinstance(s.get("type"), str) and s.get("type") != "",
+              f"otherSessions[{i}].type must be a non-empty string", e)
+        m = s.get("min")
+        check(isinstance(m, int) and not isinstance(m, bool) and m >= 5,
+              f"otherSessions[{i}].min must be an int of at least 5 (got {m!r})", e)
+        hr = s.get("hr")
+        check(hr is None or (isinstance(hr, int) and not isinstance(hr, bool)),
+              f"otherSessions[{i}].hr must be an int or null (got {hr!r})", e)
+
+
 def validate(d: dict) -> list[str]:
     e: list[str] = []
     h = d.get("history", {})
@@ -267,6 +308,8 @@ def validate(d: dict) -> list[str]:
     # heatmap
     hm = d.get("heatmapKm", [])
     check(len(hm) == 365, f"heatmapKm must be 365 days (got {len(hm)})", e)
+    if "otherSessions" in d:
+        validate_other_sessions(d["otherSessions"], d.get("today"), e)
 
     # vo2 consistency
     vo2 = h.get("vo2max", [])

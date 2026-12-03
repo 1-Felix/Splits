@@ -115,3 +115,18 @@ def test_an_open_season_insights_block_may_carry_no_goal():
     insights["trajectory"]["goalSec"] = "1:59:59"
     errors = _errors(race=None, block=[], insights=insights)
     assert any("trajectory.goalSec" in m for m in errors), errors
+
+
+def test_other_sessions_are_optional_and_shaped():
+    ok = {"date": "2026-12-01", "kind": "strength", "type": "strength_training", "min": 59, "hr": 116}
+    assert _errors() == []                                   # absent is fine
+    assert _errors(today="2026-12-03", otherSessions=[]) == []
+    assert _errors(today="2026-12-03", otherSessions=[ok, {**ok, "kind": "cross", "type": "indoor_cycling", "hr": None}]) == []
+    bad = [
+        {**ok, "kind": "run"}, {**ok, "kind": "bike"}, {**ok, "type": ""}, {**ok, "min": 4},
+        {**ok, "min": 59.5}, {**ok, "hr": "116"}, {**ok, "date": "1 Dec"}, {**ok, "date": "2025-12-03"},
+        {**ok, "name": "Workout"},
+    ]
+    for entry in bad:
+        assert _errors(today="2026-12-03", otherSessions=[entry]) != [], entry
+    assert _errors(today="2026-12-03", otherSessions={"date": "2026-12-01"}) != [], "must be a list"

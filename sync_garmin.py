@@ -50,6 +50,7 @@ import insight_metrics
 import interval_lens
 import plan_compliance
 import shelf
+import validate_data
 
 # Windows consoles default to cp1252, which can't encode the ✓/… glyphs below.
 for _stream in (sys.stdout, sys.stderr):
@@ -633,6 +634,44 @@ def fetch_heatmap(acts: list[dict]) -> list[float]:
     return out  # index 364 == today
 
 
+MIN_SESSION_S = 300   # a 1-minute "strength" start is not a session
+
+
+def session_kind(type_key: str | None) -> str | None:
+    """Garmin type_key → the cockpit's other-sport kind. Strength and bike are
+    compliance's own classification, so the plan's ticks and the grid never
+    disagree; `other` is a whitelist so a new odd Garmin type stays out."""
+    kind = plan_compliance.kind_for_type(type_key)
+    if kind in ("strength", "cross"):
+        return kind
+    if kind == "run":
+        return None
+    t = (type_key or "").lower()
+    if t == "hiking" or "swimming" in t or t == "multi_sport":
+        return "other"
+    return None
+
+
+def fetch_other_sessions(acts: list[dict]) -> list[dict]:
+    """Every non-run session of at least MIN_SESSION_S in the heatmap's
+    window, oldest first. A multisport leg (it carries a parentId) is skipped:
+    its parent already counts the minutes."""
+    first = (TODAY - dt.timedelta(days=HEATMAP_DAYS - 1)).isoformat()
+    last = TODAY.isoformat()
+    out = []
+    for a in sorted(acts, key=lambda a: a.get("startTimeLocal") or ""):
+        if a.get("parentId"):
+            continue
+        kind = session_kind((a.get("activityType") or {}).get("typeKey"))
+        d = act_date(a)
+        if kind is None or not (first <= d <= last) or act_dur(a) < MIN_SESSION_S:
+            continue
+        out.append({"date": d, "kind": kind,
+                    "type": (a.get("activityType") or {}).get("typeKey"),
+                    "min": int(round(act_dur(a) / 60)), "hr": act_hr(a)})
+    return out
+
+
 def fetch_weekly(acts: list[dict], weeks: int = WEEKS) -> tuple[list[float], list[int]]:
     monday = TODAY - dt.timedelta(days=TODAY.weekday())
     starts = [monday - dt.timedelta(weeks=(weeks - 1 - i)) for i in range(weeks)]
@@ -1195,6 +1234,7 @@ def build_data(client, acts: list[dict], pred_doc: dict | None = None,
             "sleep": sleep,
         },
         "heatmapKm": fetch_heatmap(acts),
+        "otherSessions": fetch_other_sessions(acts),
     }
     # coach_pass owns the archive-derived blocks (ingest-coach-loop design D1):
     # one connection for all four assemblies, each an independent fail domain,
@@ -1250,6 +1290,9 @@ def validate(data: dict) -> None:
     for k in ("weeklyKm", "weeklyRuns", "ctl", "atl"):
         assert all(v is not None for v in h[k]), f"history.{k} has gaps (None values)"
     assert len(h["sleep"]) == SLEEP_NIGHTS, "history.sleep must have 14 nights"
+    errs: list[str] = []
+    validate_data.validate_other_sessions(data.get("otherSessions", []), TODAY.isoformat(), errs)
+    assert not errs, errs
     log("✓ telemetry validation passed")
 
 

@@ -106,7 +106,11 @@ no modes.
    leaves that run out of best efforts, the records feed and the race
    trajectory, and the next-best effort takes its place. The run stays in the
    archive. To restore it, remove the entry.
-8. **Never touch `garmin-data.js`** or any other sync-owned file. Never edit
+8. **Attach the race course when a race is set.** Ask the athlete to import
+   the official route into Garmin Connect, then put its id in `race.courseId`.
+   The next sync fetches the track and the Course page fills in. Without it
+   the page shows a short empty state; it never tells the athlete how.
+9. **Never touch `garmin-data.js`** or any other sync-owned file. Never edit
    the archive. The sync reads your plan tomorrow night and scores against it
    — that's the loop closing.
 

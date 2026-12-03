@@ -93,6 +93,11 @@ export function ribbon(R, rb, W, big) {
   const kids = [], labels = [];
   weeks.forEach((w, i) => {
     const x = i * (cw + gap), cx = x + cw / 2, k = "w" + i;
+    if (w.sel) {   // the week on show below, when it is not this one
+      kids.push(R.createElement("rect", { key: k + "s", className: "ck-rb-sel", x: r1(x - gap / 2), y: top - 14, width: r1(cw + gap),
+        height: base - top + 14 + 3, rx: 2, fill: "var(--ck-band-ink)", fillOpacity: 0.09 }));
+      kids.push(R.createElement("rect", { key: k + "u", x: r1(x), y: base + 3, width: r1(cw), height: 2.5, fill: "var(--ck-band-ink)" }));
+    }
     if (w.plan > 0) {
       const ph = hOf(w.plan);
       kids.push(R.createElement("rect", { key: k + "p", x: r1(x + 0.6), y: r1(base - ph + 0.6), width: r1(Math.max(0.5, cw - 1.2)),
@@ -127,6 +132,49 @@ export function ribbon(R, rb, W, big) {
   }
   const lr = labelRows(R, labels, W, base + 22, base + 36);
   return svg(R, W, base + (lr.rows === 2 ? 40 : lr.rows ? 26 : 12), "ck-ribbon", rb.label || "Weekly km this season", kids.concat(lr.nodes));
+}
+
+// ── the phone's week picker ──────────────────────────────────────────────────
+// The ribbon's weeks again, small, under the week they pick: a box around the
+// week on show, this week in the accent, the race flagged. Decoration only:
+// the slider around it carries the role and the value.
+export function weekTrack(R, weeks, W) {
+  const n = weeks.length;
+  if (!n) return null;
+  const slot = W / n, gap = n > 30 ? 1.5 : 2, bw = Math.max(1, slot - gap);
+  const top = 12, H = 24, base = top + H;
+  const maxKm = Math.max(1, ...weeks.map((w) => Math.max(w.plan || 0, w.done || 0)));
+  const hOf = (km) => (km > 0 ? Math.max(2, (km / maxKm) * H) : 0);
+  const kids = [];
+  const on = Math.max(0, weeks.findIndex((w) => w.sel) >= 0 ? weeks.findIndex((w) => w.sel) : weeks.findIndex((w) => w.now));
+  const boxW = Math.max(slot + 4, 14), boxX = Math.min(W - boxW, Math.max(0, on * slot + slot / 2 - boxW / 2));
+  kids.push(R.createElement("rect", { key: "box", className: "ck-wt-box", x: r1(boxX), y: 2, width: r1(boxW), height: base, rx: 3,
+    fill: "var(--ink)", fillOpacity: 0.06, stroke: "var(--ink)", strokeWidth: 1.5 }));
+  weeks.forEach((w, i) => {
+    const x = i * slot + gap / 2, k = "t" + i;
+    if (w.plan > 0) {
+      const ph = hOf(w.plan);
+      kids.push(R.createElement("rect", { key: k + "p", x: r1(x + 0.5), y: r1(base - ph + 0.5), width: r1(Math.max(0.5, bw - 1)),
+        height: r1(Math.max(0.5, ph - 0.5)), fill: "none", stroke: w.now ? "var(--accent)" : "var(--ck-faint)", strokeWidth: 1 }));
+    }
+    if (w.done > 0) {
+      const dh = hOf(w.done);
+      kids.push(R.createElement("rect", { key: k + "d", x: r1(x), y: r1(base - dh), width: r1(bw), height: r1(dh), fill: w.now ? "var(--accent)" : "var(--sub)" }));
+    }
+    if (!w.plan && !w.done) kids.push(R.createElement("rect", { key: k + "z", x: r1(x), y: base - 1.5, width: r1(bw), height: 1.5, fill: "var(--line)" }));
+    if (w.flag) {
+      const cx = x + bw / 2, fd = cx > W - 8 ? -6 : 6;   // the last week's flag flies inward
+      kids.push(R.createElement("line", { key: k + "f", x1: r1(cx), y1: base, x2: r1(cx), y2: 1, stroke: "var(--ink)", strokeWidth: 1.2 }));
+      kids.push(R.createElement("path", { key: k + "g", d: `M${r1(cx)} 1 l${fd} 3 l${-fd} 3 Z`, fill: "var(--ink)" }));
+    }
+  });
+  const nowI = weeks.findIndex((w) => w.now);
+  if (nowI >= 0) {
+    const cx = nowI * slot + slot / 2;
+    kids.push(R.createElement("path", { key: "now", d: `M${r1(cx - 4)} ${base + 10} L${r1(cx)} ${base + 4} L${r1(cx + 4)} ${base + 10} Z`, fill: "var(--accent)" }));
+  }
+  return R.createElement("svg", { className: "ck-svg ck-wtrack", viewBox: `0 0 ${r1(W)} ${base + 10}`, width: "100%", "aria-hidden": "true",
+    preserveAspectRatio: "none", style: { display: "block", height: base + 10 + "px", overflow: "visible" } }, ...kids);
 }
 
 // ── one day's bar (week strip and race week) ─────────────────────────────────

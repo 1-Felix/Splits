@@ -1,7 +1,8 @@
 // cockpit-model.js — everything the cockpit shows, as plain data.
 //
-// cockpitModel(D, today) reads the merged athlete data and the live local date
-// and returns what each section draws: numbers, labels and mark inputs, no
+// cockpitModel(D, today, { weekMon }) reads the merged athlete data and the live
+// local date (and the Monday of a week picked on the ribbon, if any) and
+// returns what each section draws: numbers, labels and mark inputs, no
 // DOM and no React. The page renders it; test_cockpit_model.mjs drives it in
 // node. Absent data yields an absent section (null), never a dash.
 
@@ -20,6 +21,11 @@ const dateOf = (iso) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1
 export const dMon = (iso) => { const d = dateOf(iso); return d.getUTCDate() + " " + MON[d.getUTCMonth()]; };
 export const wdMon = (iso) => DOW[dateOf(iso).getUTCDay()] + " " + dMon(iso);
 const dMonY = (iso) => dMon(iso) + " " + iso.slice(0, 4);
+// a week's dates, Monday to Sunday: "7–13 Dec", or "28 Dec – 3 Jan" across a month
+const span = (mon) => {
+  const a = dMon(mon), b = dMon(addDays(mon, 6));
+  return a.split(" ")[1] === b.split(" ")[1] ? a.split(" ")[0] + "–" + b : a + " – " + b;
+};
 const dow = (iso) => DOW[dateOf(iso).getUTCDay()];
 const num = (x) => typeof x === "number" && Number.isFinite(x);
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -127,7 +133,7 @@ export function dayDetail(day, c) {
   };
 }
 
-export function cockpitModel(D, today) {
+export function cockpitModel(D, today, opts) {
   const data = D || {};
   const season = seasonOf(data, today);
   const block = Array.isArray(data.block) ? data.block : [];
@@ -282,7 +288,7 @@ export function cockpitModel(D, today) {
     }
     return days;
   };
-  let week = null;
+  let week;
   if (planWeek && Array.isArray(planWeek.days) && planWeek.days.length) {
     week = { mode: "plan", wk: planWeek.wk || null, days: weekOf(planWeek) };
   } else if (planWeek) {
@@ -293,7 +299,33 @@ export function cockpitModel(D, today) {
     for (let i = 6; i >= 0; i--) days.push(dayCol(addDays(today, -i), null));
     week = { mode: "rolling", wk: null, days };
   }
-  if (week) week.max = Math.max(5, ...week.days.map((d) => Math.max(d.plan, d.done)));
+
+  // ── the week on show: this one, or any ribbon week picked ───────────────────
+  // A picked week is one of the ribbon's bars; anything else (a stale pick, a
+  // week the ribbon no longer holds) falls back to this week.
+  const mons = weeks.map((w) => w.mon);
+  const homeMon = week.mode === "plan" && planWeek && ISO.test(planWeek.mon || "") ? planWeek.mon : nowMon;
+  const pick = opts && opts.weekMon;
+  const selMon = pick && pick !== homeMon && mons.includes(pick) ? pick : homeMon;
+  if (selMon !== homeMon) {
+    const bw = block.find((w) => w && w.mon === selMon);
+    week = bw
+      ? { mode: "plan", wk: bw.wk || null, days: weekOf({ mon: selMon, days: Array.isArray(bw.days) ? bw.days : [] }) }
+      : { mode: "days", wk: null, days: weekOf({ mon: selMon, days: [] }) };
+  }
+  week.max = Math.max(5, ...week.days.map((d) => Math.max(d.plan, d.done)));
+  const at = mons.indexOf(selMon), ago = Math.round(daysBetween(nowMon, selMon) / 7);
+  const rw = weeks[at];
+  const kmText = !rw ? null : selMon > nowMon ? (rw.plan ? fmtKm(rw.plan) + " km planned" : null)
+    : fmtKm(rw.done) + (rw.plan ? " of " + fmtKm(rw.plan) : "") + " km";
+  week.nav = {
+    mon: selMon, home: selMon === homeMon,
+    prev: at > 0 ? mons[at - 1] : null, next: at >= 0 && at < mons.length - 1 ? mons[at + 1] : null,
+    title: selMon === homeMon ? (week.mode === "rolling" ? "Last 7 days" : "This week")
+      : ago === 1 ? "Next week" : ago === -1 ? "Last week" : ago > 0 ? "In " + ago + " weeks" : -ago + " weeks ago",
+    when: [week.wk, selMon === homeMon && week.mode === "rolling" ? null : span(selMon), selMon === homeMon ? null : kmText].filter(Boolean).join(" · "),
+  };
+  for (const w of weeks) w.sel = w.mon === selMon && selMon !== homeMon;
 
   // ── race week: the countdown and the seven days that end on race day ────────
   // Not the race's calendar week: for a Saturday race, or on the Sunday six days

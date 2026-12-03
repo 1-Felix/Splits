@@ -127,6 +127,23 @@ at a glance. The answer is depth in the marks, not sentences beside them:
   card holds both, and run links are drawn over every other target.
 - A mouse focus on a chart draws no ring; only the keyboard does (`:focus:not(:focus-visible)`).
 
+## D11. Weeks are picked where weeks are drawn
+
+Felix, after go-live: the old dashboard let him pick a week to see what is coming, but its rail of
+one card per week was fiddly, and the redesign had dropped picking. The season ribbon already draws
+every week of the season, so it becomes the picker:
+
+- On a wide screen, the ribbon itself: press or drag across it. The week on show gets a tinted
+  column and an underline, apart from the accent that marks now.
+- On a phone the ribbon sits two screens above the week and its bars are 8 px wide: too small to
+  tap, and out of sight of what they change. The week section carries a small copy of it as a
+  slider (tap or drag; arrow, Home and End keys). A tap on the top ribbon still only shows its card.
+- Arrows step one week and stop at the ribbon's ends; "Today" comes back. The heading says how
+  far ("Next week", "In 16 weeks", "3 weeks ago"), then the week, its dates and its km.
+- The range is the ribbon's: the block to race day while building, the last half year in the open
+  season, where past weeks are calendar weeks of runs. The open future has nothing to pick.
+- A step slides the week in from the side it came from, unless reduced motion is asked for.
+
 ## D9. Plan contract widens, carefully
 
 - `race` may be absent or null. When it is, `block` may be empty.

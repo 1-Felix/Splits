@@ -149,6 +149,47 @@ function clean(model, label) {
   assert.equal(m.open, null);
 }
 
+// ── any week of the ribbon can be on show ───────────────────────────────────
+{
+  const at = (weekMon) => cockpitModel(athlete(), "2026-07-29", { weekMon });
+  const sel = (m) => m.strip.ribbon.weeks.filter((w) => w.sel).map((w) => w.mon);
+  const home = at(null);
+  assert.deepEqual([home.week.nav.title, home.week.nav.when, home.week.nav.home], ["This week", "Wk 2 · 27 Jul – 2 Aug", true]);
+  assert.deepEqual([home.week.nav.prev, home.week.nav.next], ["2026-07-20", "2026-08-03"], "the arrows step to the ribbon's neighbours");
+  assert.deepEqual(sel(home), [], "this week needs no second mark on the ribbon");
+
+  const next = at("2026-08-03");
+  clean(next, "next week");
+  assert.deepEqual([next.week.nav.title, next.week.nav.when, next.week.nav.next], ["Next week", "Wk 3 · 3–9 Aug · 12 km planned", null],
+    "a later week: how far ahead, its dates and its planned km; the ribbon's last week ends the way on");
+  assert.equal(next.week.mode, "plan");
+  assert.equal(next.week.days[6].title, "RACE — Lakeside Half Marathon", "it shows its own sessions");
+  assert.ok(next.week.days[6].detail, "which open in place");
+  assert.deepEqual(sel(next), ["2026-08-03"], "the ribbon marks the week on show");
+  assert.equal(next.today.title, "5K Time Trial", "today stays today");
+
+  const prev = at("2026-07-20");
+  assert.equal(prev.week.nav.title, "Last week");
+  assert.equal(prev.week.nav.prev, null, "the ribbon's first week ends the way back");
+  assert.ok(/^Wk 1 · 20–26 Jul · [\d.]+ of 40 km$/.test(prev.week.nav.when), "a past week: what was run of the plan — " + prev.week.nav.when);
+
+  assert.equal(at("2026-07-27").week.nav.home, true, "picking this week is this week");
+  assert.equal(at("2026-09-07").week.nav.home, true, "a week off the ribbon falls back to this week");
+  assert.equal(at("2026-07-21").week.nav.home, true, "so does a day that is no Monday");
+}
+{
+  const at = (weekMon) => cockpitModel(athlete(), "2026-09-15", { weekMon });
+  const home = at(null).week;
+  assert.deepEqual([home.mode, home.nav.title, home.nav.when, home.nav.next], ["rolling", "Last 7 days", "", null],
+    "the open season: the last seven days, and nothing ahead to step to");
+  const last = at("2026-09-07").week;
+  assert.deepEqual([last.mode, last.nav.title, last.days[0].date, last.days[6].date], ["days", "Last week", "2026-09-07", "2026-09-13"],
+    "a week back is a calendar week");
+  const race = at("2026-08-03").week;
+  assert.deepEqual([race.mode, race.nav.title, race.wk], ["plan", "6 weeks ago", "Wk 3"], "a block week in the past shows its plan");
+  assert.equal(at("2026-09-21").week.nav.home, true, "the open future cannot be picked");
+}
+
 // ── race week ───────────────────────────────────────────────────────────────
 {
   const m = cockpitModel(athlete(), "2026-08-05");

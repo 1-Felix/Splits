@@ -74,6 +74,29 @@ The cockpit SHALL show seven days: the current plan week when it carries days, o
 - **WHEN** a planned run day has passed with no kilometres
 - **THEN** its outline is dashed in the faint colour and labelled missed for assistive technology
 
+### Requirement: Any week of the season ribbon can be shown
+The week section SHALL show any week of the season ribbon, picked with arrows, on the ribbon itself on a wide screen, or with a slider of the ribbon's weeks on a phone, and SHALL come back to this week in one activation. The week on show SHALL be marked on the ribbon and SHALL name how far it is from this week, its dates and its kilometres.
+
+#### Scenario: Looking ahead
+- **WHEN** the athlete presses the next-week arrow
+- **THEN** the section reads "Next week" with the week's number, dates and planned kilometres, lists that week's sessions, each opening in place, marks the week on the ribbon and offers "Today" to come back
+
+#### Scenario: The ribbon picks on a wide screen
+- **WHEN** a pointer presses or drags along the season ribbon
+- **THEN** the week under it is shown
+
+#### Scenario: A slider picks on a phone
+- **WHEN** a finger taps or drags along the slider in the week section
+- **THEN** the week under it is shown; the slider takes arrow, Home and End keys and names the week for assistive technology, the arrows are at least 44 px, and a tap on the top ribbon still only shows its card
+
+#### Scenario: The ribbon's ends
+- **WHEN** the week shown is the ribbon's first or last
+- **THEN** the arrow that way is disabled, and in the open season nothing ahead of this week can be picked
+
+#### Scenario: A past week in the open season
+- **WHEN** a week before this one is picked in the open season
+- **THEN** it is a calendar week, Monday to Sunday, of the runs done, or the block week's plan when it was one
+
 ### Requirement: A plan week names its sessions
 A plan week SHALL list its days as rows, each naming its session and its size: the kilometres run, else the kilometres or minutes planned.
 
@@ -330,7 +353,7 @@ On a phone the cockpit SHALL be one reading order whose first screen, above the 
 ## REMOVED Requirements
 
 ### Requirement: Selecting a training-block week drives the THIS WEEK view
-**Reason**: The cockpit no longer carries the training-block rail; the season ribbon shows the block at a glance and the week shown follows the live date.
+**Reason**: The cockpit no longer carries the training-block rail of one card per week; weeks are picked on the season ribbon instead (see "Any week of the season ribbon can be shown").
 **Migration**: The full block, with its weeks, lives on `/progress` (progress-views).
 
 ### Requirement: Weeks without a detailed plan show a graceful placeholder

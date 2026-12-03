@@ -195,6 +195,7 @@
   @media (prefers-reduced-motion:reduce){.ck-wk-body.is-step{animation:none}}
   .ck-agenda{margin:0;padding:0;border-top:1px solid var(--line);list-style:none}
   .ck-ag-row{display:grid;grid-template-columns:50px 48px minmax(0,1fr) auto 12px;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font:inherit;text-align:left}
+  .ck-agenda.has-tiles .ck-ag-row{grid-template-columns:50px 74px minmax(0,1fr) auto 12px}
   .ck-ag-row.is-today{box-shadow:inset 3px 0 0 var(--accent)}
   .ck-ag-dow{font-size:12px;color:var(--sub)}
   .ck-ag-num{font-size:15px;font-weight:700}
@@ -266,7 +267,9 @@
   .ck-yr-key{display:flex;align-items:center;gap:3px;margin-left:auto;font-size:11px;font-weight:600;color:var(--sub);white-space:nowrap}
   .ck-yr-key i{width:11px;height:11px;border-radius:2px}
   .ck-yr-key i:first-child{margin-left:4px}
-  .ck-yr-key i:last-child{margin-right:4px}
+  .ck-yr-key i:nth-of-type(5){margin-right:4px}
+  .ck-yr-sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  .ck-yr-key .ck-yr-sw{width:11px;height:11px;margin:0 4px 0 10px}
   .ck-yd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px}
   .ck-yd-sub{color:var(--sub);font-weight:600}
   .ck-yd-warn{color:var(--warn);font-weight:700}
@@ -436,7 +439,7 @@ class Component extends DCLogic {
   // pitch fills the room it is given up to a 20px cell; a phone scrolls a 13px
   // one, opening on today.
   yearChart(y, room, mode) {
-    const cc = this._cc, cv = this._cv, R = window.React;
+    const cc = this._cc, cv = this._cv, R = window.React, md = this._model;
     if (!y || !R) return null;
     const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -455,12 +458,19 @@ class Component extends DCLogic {
       if (i > 0 && row === 0) col++;
       const cx = col * P, cy = TOP + row * P;
       const label = WD[dt.getDay()] + ' ' + dt.getDate() + ' ' + M[dt.getMonth()];
-      const aria = label + ', ' + (c.km > 0 ? c.km.toFixed(1) + ' km' : 'rest') + (c.date === y.today ? ', today' : '');
-      cells.push({ x: cx, y: cy, w: S, h: S, rx: Math.max(2, S * 0.22), fill: 'var(--hm' + c.lvl + ')',
+      // a run day keeps its shade; another session colours a run-free day
+      // or the run day's lower-right half, by the kind with the most minutes
+      const sessions = c.sessions || [];
+      const kindFill = c.kind ? md.kindFill(c.kind) : undefined;
+      const parts = (c.km > 0 ? [c.km.toFixed(1) + ' km'] : []).concat(sessions.map((s) => md.sessionLabel(s) + ' ' + s.min + ' min'));
+      const aria = label + ', ' + (parts.length ? parts.join(', ') : 'rest') + (c.date === y.today ? ', today' : '');
+      cells.push({ x: cx, y: cy, w: S, h: S, rx: Math.max(2, S * 0.22),
+        fill: c.lvl || !kindFill ? 'var(--hm' + c.lvl + ')' : kindFill, fill2: c.lvl && kindFill ? kindFill : undefined,
         stroke: idx === i ? 'var(--ink)' : c.date === y.today ? 'var(--accent)' : undefined,
         onEnter: () => this.hoverPoint('heat', i), onClick: (e) => this.pinPoint('heat', i, e), aria });
+      const lines = (c.km > 0 ? [c.km.toFixed(1) + ' km'] : []).concat(sessions.map((s) => md.sessionLine(s)));
       hp.push({ i, x: cx + S / 2, y: cy + S / 2, dots: [], aria,
-        lines: [{ t: label, em: false }, { t: c.km > 0 ? c.km.toFixed(1) + ' km' : 'rest', em: true }] });
+        lines: [{ t: label, em: false }].concat((lines.length ? lines : ['rest']).map((t, li) => ({ t, em: li === 0 }))) });
       // only a run day resolves, lazily on activation; no archive, no link
       drill.push(c.km > 0 && this.state.archiveAvail !== false
         ? { label: 'view this day →', action: () => this.lookupDay('year', i, c.date, label) } : null);
@@ -471,7 +481,7 @@ class Component extends DCLogic {
     if (cc && cv) {
       const spec = cc.buildSpec({
         id: 'heat', kind: 'cells', hoverMode: 'cells',
-        ariaLabel: 'Running days, last ' + n + ' days. Arrow keys by day, up and down by week; Enter on a pinned run day opens it.',
+        ariaLabel: 'Training days, last ' + n + ' days. Arrow keys by day, up and down by week; Enter on a pinned run day opens it.',
         height: H + 'px', frame: { w, h: H, pad: { l: 0, r: 0, t: 0, b: 0 } },
         x: {}, y: {}, series: [],
         extraLayers: [{ kind: 'labels', labels: months }, { kind: 'cells', cells }],

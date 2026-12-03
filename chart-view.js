@@ -174,6 +174,24 @@ export function renderChart(spec, React) {
           onMouseEnter: c.onEnter, onClick: c.onClick,
           "aria-label": c.aria,
         }));
+        // a second fill takes the cell's lower-right half, on its diagonal,
+        // clipped to the rounded cell; the cell above stays the one hit target
+        // and a ring, when drawn, is drawn again over the half so it stays whole
+        if (c.fill2) {
+          const id = hover.id + "-split-" + ci, rx = c.rx != null ? c.rx : 2.5;
+          svgKids.push(h("clipPath", { key: "L" + li + "k" + ci, id },
+            h("rect", { x: c.x, y: c.y, width: c.w, height: c.h, rx })));
+          svgKids.push(h("polygon", {
+            key: "L" + li + "t" + ci, clipPath: "url(#" + id + ")",
+            points: [[c.x + c.w, c.y], [c.x + c.w, c.y + c.h], [c.x, c.y + c.h]].map((p) => p.join(",")).join(" "),
+            style: { fill: c.fill2, pointerEvents: "none" },
+          }));
+          if (c.stroke) svgKids.push(h("rect", {
+            key: "L" + li + "s" + ci, x: c.x, y: c.y, width: c.w, height: c.h, rx, fill: "none",
+            stroke: c.stroke, strokeWidth: c.strokeWidth != null ? c.strokeWidth : 1.5,
+            style: { pointerEvents: "none" },
+          }));
+        }
       });
     }
   });

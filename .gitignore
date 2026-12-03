@@ -46,3 +46,6 @@ Thumbs.db
 # Tooling artifacts
 .playwright-mcp/
 splits-*.png
+
+# superpowers brainstorm companion (mockups, local only)
+.superpowers/

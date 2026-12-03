@@ -345,6 +345,55 @@ function clean(model, label) {
   assert.ok(cockpitModel(legacy, "2026-07-29").stand.rows.every((r) => r.pb == null), "personalBests is never read for display");
 }
 
+// ── other sessions: strength, bike and other days in the year and the week ──
+{
+  const S = (date, kind, min, type = kind === "cross" ? "indoor_cycling" : kind === "strength" ? "strength_training" : "hiking", hr = 120) =>
+    ({ date, kind, type, min, hr });
+  const withS = (list) => cockpitModel(athlete({ otherSessions: list }), "2026-08-12");
+  const plain = cockpitModel(athlete(), "2026-08-12");
+  const m = withS([S("2026-08-12", "strength", 59), S("2026-08-10", "cross", 45), S("2026-08-10", "strength", 30),
+                   S("2026-08-04", "cross", 40), { date: "bad" }, S("2027-01-01", "strength", 50),
+                   { ...S("2026-08-11", "strength", 40), min: "40" }, { ...S("2026-08-11", "run", 40) }]);
+  clean(m, "other sessions");
+  const cell = (iso) => m.year.cells.find((c) => c.date === iso);
+  assert.deepEqual(m.year.cells.map((c) => [c.date, c.km, c.lvl]), plain.year.cells.map((c) => [c.date, c.km, c.lvl]), "run shades never move");
+  assert.equal(m.year.km, plain.year.km); assert.equal(m.year.runDays, plain.year.runDays);
+  assert.equal(cell("2026-08-12").kind, "strength");
+  assert.equal(cell("2026-08-10").kind, "cross", "the kind with the most minutes leads");
+  assert.deepEqual(cell("2026-08-10").sessions.map((s) => s.kind), ["cross", "strength"]);
+  assert.deepEqual(m.year.days, { strength: 2, cross: 2, other: 0 });
+  assert.equal(cell("2026-08-11").kind, null, "malformed entries are skipped"); assert.deepEqual(cell("2026-08-11").sessions, []);
+  assert.deepEqual(plain.year.days, { strength: 0, cross: 0, other: 0 });
+  assert.deepEqual(cockpitModel(athlete({ otherSessions: [] }), "2026-08-12").year, plain.year, "empty = absent");
+  assert.deepEqual(cockpitModel(athlete({ otherSessions: [] }), "2026-08-12").week, plain.week, "empty = absent, the week too");
+  // minutes summed per kind: two short lifts outweigh one longer ride
+  const summed = withS([S("2026-08-10", "strength", 30), S("2026-08-10", "strength", 30), S("2026-08-10", "cross", 45)]);
+  assert.equal(summed.year.cells.find((c) => c.date === "2026-08-10").kind, "strength");
+  // the week: this week's days carry their sessions, a browsed week carries its own
+  const d12 = m.week.days.find((d) => d.date === "2026-08-12");
+  assert.deepEqual(d12.sessions.map((s) => s.kind), ["strength"]);
+  assert.ok(d12.tip.includes("Strength · 59 min · 120 bpm"));
+  assert.equal(d12.word, "16", "a day with a run keeps its km");
+  const d10 = m.week.days.find((d) => d.date === "2026-08-10");   // index 362: run-free in this fixture
+  assert.ok(!/no run/.test(d10.tip), "a day with a session is not a day without anything");
+  assert.deepEqual(d10.tip.split("\n").slice(1), ["Bike · 45 min · 120 bpm", "Strength · 30 min · 120 bpm"]);
+  assert.deepEqual([d10.word, d10.title, d10.size], ["45′", "Bike", "45 min"], "an unplanned day names its longest session");
+  const browsed = cockpitModel(athlete({ otherSessions: [S("2026-08-04", "cross", 40)] }), "2026-08-12", { weekMon: "2026-08-03" });
+  assert.equal(browsed.week.nav.home, false, "2026-08-03 is a browsed week, not the home week");
+  assert.deepEqual(browsed.week.days.find((d) => d.date === "2026-08-04").sessions.map((s) => s.kind), ["cross"]);
+  // a planned rest day with a session keeps the plan's title and borrows the session's size
+  const rest = cockpitModel(athlete({ otherSessions: [S("2026-07-27", "strength", 59)] }), "2026-07-29").week.days[0];
+  assert.deepEqual([rest.title, rest.size, rest.sessions.length], ["Rest", "59 min", 1]);
+  // the race week: a planned run day with a lift and no run keeps the plan's km as its label
+  const rw = cockpitModel(athlete({ otherSessions: [S("2026-08-04", "strength", 45)] }), "2026-08-05");
+  const tue = rw.countdown.days.find((d) => d.date === "2026-08-04");
+  assert.deepEqual([tue.done, tue.plan, tue.sessions.length], [0, 6, 1]);
+  assert.equal(tue.word, "6", "a lift never stands in for the planned km");
+  // a day after today has no sessions yet, even if the telemetry ran ahead
+  const ahead = cockpitModel(athlete({ otherSessions: [S("2026-07-30", "strength", 59)] }), "2026-07-29").week.days[3];
+  assert.deepEqual([ahead.date, ahead.sessions], ["2026-07-30", []]);
+}
+
 // ── helpers ─────────────────────────────────────────────────────────────────
 assert.equal(shortRace("Filderstadt-Halbmarathon"), "Filderstadt");
 assert.equal(shortRace("Semi-Marathon Côte Indigo"), "Côte Indigo");

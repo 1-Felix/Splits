@@ -278,7 +278,7 @@ tags, because a routine version bump would otherwise leave the page blank.
 - **THEN** `support.js` is byte-identical to the generated artifact it ships as
 
 ### Requirement: The cockpit is scoped to now
-The cockpit SHALL comprise the season strip, the phase hero, today, readiness, the last run, where you stand, the week, the year of run days, the coach note with up to three plan changes, and recent runs with their splits. It SHALL NOT carry the race trajectory, heart-rate zones, sleep, HRV or resting-HR charts, the training-block rail, KPI tiles, weekly volume, the monthly chart grid or the records feed; those render on the progress page.
+The cockpit SHALL comprise the season strip, the phase hero, today, readiness, the last run, where you stand, the week, the year of training days, the coach note with up to three plan changes, and recent runs with their splits. It SHALL NOT carry the race trajectory, heart-rate zones, sleep, HRV or resting-HR charts, the training-block rail, KPI tiles, weekly volume, the monthly chart grid or the records feed; those render on the progress page.
 
 #### Scenario: Long-game sections are on the progress page, not the cockpit
 - **WHEN** the cockpit renders
@@ -512,7 +512,7 @@ In the open phase the hero SHALL show this week's kilometres against your usual 
 - **WHEN** the live date is 34 days after the last sync and the sync day held a long run
 - **THEN** the last long run reads 34 days ago, not nothing
 
-### Requirement: The year of run days stays on the cockpit
+### Requirement: The year of training days stays on the cockpit
 The cockpit SHALL draw the last 52 weeks as one cell a day, with the total distance and the number of run days beside it. A run day's shade SHALL be its rank among the athlete's own run days in the window, in quarters, ties sharing the middle of their rank. On a phone it SHALL follow the week and open on today; on a desk it SHALL run across the page under the columns.
 
 #### Scenario: The year on a desk
@@ -530,6 +530,28 @@ The cockpit SHALL draw the last 52 weeks as one cell a day, with the total dista
 #### Scenario: Equal runs
 - **WHEN** every run day is 4 km
 - **THEN** every run day takes the third shade, not the lightest or the darkest
+
+### Requirement: Other sessions colour the year
+When the telemetry carries `otherSessions` (strength, bike and other-sport sessions in the window, each `{date, kind, type, min, hr}` with kind `strength`, `cross` or `other`), the year SHALL draw a day with a session and no run flat in the colour of its kind with the most minutes, and SHALL split a day with a run and a session on its diagonal, the run's shade upper left. Shades, distance and run days SHALL come from runs alone.
+
+#### Scenario: A strength day
+- **WHEN** a day with no run carries a 59-minute strength session at 116 bpm
+- **THEN** its cell is drawn in the strength colour, its card reads "Strength · 59 min · 116 bpm", and pinning it offers no run
+
+#### Scenario: A run and a ride on one day
+- **WHEN** a 7 km run day also carries a 45-minute indoor ride
+- **THEN** the cell's upper-left half keeps the run's shade, its lower-right half is the bike colour, the whole cell stays one target, and the card lists the run's km, then the ride
+
+#### Scenario: No sessions in the telemetry
+- **WHEN** `otherSessions` is absent or empty
+- **THEN** the year renders as it did before: run shades only, Distance and Run days, no further counts or swatches
+
+### Requirement: The year counts strength and bike days
+Beside the run days the year SHALL count strength days and bike days, each with its swatch, whenever there are any; other sports SHALL get a swatch in the key and no count. A day's card SHALL list each session as its label, minutes and, when known, bpm, and only a run day SHALL offer its runs.
+
+#### Scenario: Two rides and no lifts
+- **WHEN** the year holds two indoor rides and no strength session
+- **THEN** "Bike 2" stands beside the run days with the bike swatch, and no Strength count is shown
 
 ### Requirement: The cockpit's marks answer a pointer, a tap and the keyboard
 Every cockpit mark that stands for more than its label SHALL carry a card with what it holds. The card SHALL show on hover and on keyboard focus, SHALL never leave the screen, and SHALL hide when the pointer leaves or the page scrolls.
@@ -583,6 +605,21 @@ A day bar SHALL split what was run by the minutes the day's runs spent in each h
 #### Scenario: A mixed run
 - **WHEN** a day's run spent 5, 20, 10 and 2 minutes in zones 1 to 4
 - **THEN** its bar is four stacked fills in z1, z2, z3 and z4, each as tall as its share of the minutes
+
+### Requirement: A day's other sessions sit below the baseline
+A day's strength, bike and other-sport sessions SHALL be flat tiles in their kind's colour that never touch a zone fill: under a column bar's baseline, at most two, every column of the week growing alike so the labels stay level; in a plan row where the empty-day tick sat, or after the run marks with a gap. A week without sessions SHALL draw exactly as before.
+
+#### Scenario: The open week
+- **WHEN** the last seven days hold a 45-minute ride on a day without a run
+- **THEN** that column shows a bike tile under the baseline and the label "45′" in place of the empty-day dash, and every label of the week stays on one line
+
+#### Scenario: A plan-week row
+- **WHEN** the plan's rest day carries a 59-minute strength session
+- **THEN** its row keeps the title "Rest", shows "59 min", draws a strength tile where the empty-day tick sat, and its label names "Strength 59 min"
+
+#### Scenario: A bike under a run never touches a zone fill
+- **WHEN** a day with a run's zone fills also carries a ride
+- **THEN** the ride's tile sits below the baseline, or after the run in a row, with a gap from every zone fill
 
 ### Requirement: The zone scale states each zone's bpm
 When the athlete's zones are known, the zone scale under today SHALL print each zone's heart-rate range under its name, and the ready-for bracket's card SHALL name the top bpm it allows.

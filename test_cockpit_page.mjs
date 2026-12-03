@@ -58,6 +58,12 @@ const TELEMETRY = {
     { date: "2026-07-28", wk: "Wk 2", plannedKind: "run", plannedKm: 6, title: "Easy + Strides · pre-TT", status: "missed" },
   ], weeks: [] },
   blockLens: { past: [{ raceName: "Lakeside Half Marathon", raceDate: "2026-08-09", weeksTotal: 3, percentExecuted: 80, kmPlanned: 90, kmActual: 85 }] },
+  otherSessions: [
+    { date: "2026-07-27", kind: "strength", type: "strength_training", min: 59, hr: 116 },  // Wk 2's planned rest day
+    { date: "2026-08-03", kind: "other", type: "hiking", min: 120, hr: null },              // a run day too → split; in the race week
+    { date: "2026-08-10", kind: "cross", type: "indoor_cycling", min: 45, hr: 140 },        // run-free (index 362)
+    { date: "2026-08-11", kind: "strength", type: "strength_training", min: 59, hr: 116 },  // a run day too → split
+  ],
 };
 TELEMETRY.heatmapKm[364 - 15] = 0;      // 2026-07-28, the missed day
 
@@ -244,6 +250,20 @@ try {
     assert.strictEqual(await page.locator("#ck-hero svg.ck-zscale").count(), 1, label + ": the ready-for scale");
     assert.strictEqual(await page.locator("#ck-week .ck-day").count(), 7, label + ": a week of seven days");
     assert.match(await page.innerText("#ck-week"), /5K Time Trial/, label + ": the week names its sessions");
+    // a lift on the planned rest day: the plan's name, the lift's size, a tile where the tick sat
+    const restRow = page.locator("#ck-week .ck-ag-row").first();
+    assert.strictEqual((await restRow.locator(".ck-ag-t").innerText()).trim(), "Rest", label + ": the rest day keeps its name");
+    assert.strictEqual((await restRow.locator(".ck-ag-s").innerText()).trim(), "59 min", label + ": and shows the lift's minutes");
+    assert.strictEqual(await restRow.locator("svg.ck-dayhbar rect.ck-tile").count(), 1, label + ": a tile for the lift");
+    assert.strictEqual(await restRow.locator("svg.ck-dayhbar line").count(), 0, label + ": no empty-day tick under it");
+    assert.match(await restRow.getAttribute("aria-label"), /Strength 59 min/, label + ": the row names the lift");
+    const clear = await page.evaluate(() => [...document.querySelectorAll("#ck-week .ck-ag-row")].every((row) => {
+      const t = row.querySelector(".ck-ag-t").getBoundingClientRect();
+      return [...row.querySelectorAll("rect.ck-tile")].every((r) => r.getBoundingClientRect().right <= t.left);
+    }));
+    assert.ok(clear, label + ": no tile runs into a row's title");
+    assert.strictEqual(await page.locator("#ck-week .ck-agenda.has-tiles").count(), 0,
+      label + ": a lift on a day without a run needs no room after the bar, so the titles stay put");
     const stand = await page.textContent("#ck-stand svg");
     assert.match(stand, /goal 1:59:59/, label + ": the goal on its distance");
     assert.match(stand, /est\./, label + ": the marathon is an estimate");
@@ -265,6 +285,9 @@ try {
     assert.strictEqual(await page.locator("#ck-week").count(), 0, label + ": no second week strip");
     assert.match(await page.innerText('[data-section="today"]'), /Rest/, label + ": today, as a row");
     assert.match(await page.innerText("#ck-ready"), /planned low/, label + ": a taper week's load is planned low");
+    assert.strictEqual(await page.locator("#ck-hero svg.ck-daybar rect.ck-tile").count(), 1, label + ": Monday's hike, under its run");
+    const tops = await page.locator("#ck-hero .ck-d-word").evaluateAll((ws) => ws.map((w) => Math.round(w.getBoundingClientRect().top)));
+    assert.strictEqual(new Set(tops).size, 1, label + ": the race week's labels stay level " + JSON.stringify(tops));
     await contract(page, label, vp === WIDE);
     await ctx.close();
   }
@@ -376,8 +399,26 @@ try {
     await tue.hover();
     const dayCard = await card();
     assert.match(dayCard || "", /Tue 11 Aug\n5 km · 6:00 \/km · HR 150\nZ1 5 · Z2 20 · Z3 10 · Z4 2 min/, "a day's card: its run and its zones");
-    assert.deepStrictEqual(await tue.locator("svg.ck-daybar rect").evaluateAll((rs) => rs.map((r) => r.getAttribute("fill"))),
+    assert.deepStrictEqual(await tue.locator("svg.ck-daybar rect:not(.ck-tile)").evaluateAll((rs) => rs.map((r) => r.getAttribute("fill"))),
       ["var(--z1)", "var(--z2)", "var(--z3)", "var(--z4)"], "the bar itself is split by its minutes in each zone, easiest at the base");
+    assert.match(dayCard || "", /Z4 2 min\nStrength · 59 min · 116 bpm/, "then the lift");
+    // the week's other sessions: tiles under the baseline, labels level, the ride named by its minutes
+    assert.strictEqual((await page.locator("#ck-week .ck-day[data-tip^='Mon 10 Aug'] .ck-d-word").innerText()).trim(), "45′",
+      "a ride with no run is labelled by its minutes");
+    const week = await page.evaluate(() => {
+      const box = (el) => el.getBoundingClientRect();
+      const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const bars = [...document.querySelectorAll("#ck-week .ck-d-bar svg")];
+      return {
+        tiles: bars.reduce((n, s) => n + s.querySelectorAll("rect.ck-tile").length, 0),
+        touch: bars.some((s) => [...s.querySelectorAll("rect.ck-tile")].some((t) =>
+          [...s.querySelectorAll("rect:not(.ck-tile)")].some((z) => meet(box(t), box(z))))),
+        tops: [...document.querySelectorAll("#ck-week .ck-d-word")].map((w) => Math.round(box(w).top)),
+      };
+    });
+    assert.strictEqual(week.tiles, 2, "a tile per session this week: the ride and the lift");
+    assert.ok(!week.touch, "no tile touches a run's zone fill");
+    assert.strictEqual(new Set(week.tops).size, 1, "the week's labels stay level " + JSON.stringify(week.tops));
     await page.mouse.move(2, 2);
     assert.strictEqual(await card(), null, "leaving the marks hides the card");
 
@@ -393,9 +434,33 @@ try {
     await page.locator("#ck-year rect[data-hb='heat']").last().hover();
     await page.waitForSelector("#ck-year [data-card='heat']", { timeout: 5000 });
     assert.match(await page.innerText("#ck-year [data-card='heat']"), /Wed 12 Aug\n16.0 km/, "the year's card names the day and its km");
-    await page.focus('#ck-year svg[aria-label^="Running days"]');
+    await page.focus('#ck-year svg[aria-label^="Training days"]');
     await page.keyboard.press("ArrowUp");
     assert.match(await page.innerText("#ck-year [data-card='heat']"), /Wed 5 Aug/, "up walks back a week");
+    // other sessions: counted with a swatch, their own colour, a split run day, a card that names them
+    const facts = await page.textContent("#ck-year .ck-facts");
+    assert.match(facts, /Strength\s*2/, "the year counts its strength days");
+    assert.match(facts, /Bike\s*1/, "and its bike days");
+    assert.match(await page.textContent("#ck-year .ck-yr-key"), /Other/, "an other-sport day gets a swatch in the key");
+    assert.strictEqual(await page.locator("#ck-year .ck-yr-sw").count(), 3, "a swatch per fact and for Other");
+    await page.keyboard.press("Escape");                    // the keys pinned a card; a hover moves only a free one
+    await page.locator("#ck-year rect[data-hb='heat']").nth(362).hover();
+    const rideCard = await page.innerText("#ck-year [data-card='heat']");
+    assert.match(rideCard, /Mon 10 Aug\nBike · 45 min · 140 bpm/, "a ride's card names it: " + JSON.stringify(rideCard));
+    assert.strictEqual(await page.locator("#ck-year [clip-path]").count(), 2, "two split days: a hike and a lift, each on a run day");
+    const split = await page.evaluate(() => {
+      const tri = document.querySelector('#ck-year [clip-path="url(#heat-split-363)"]');
+      const probe = document.createElement("i");
+      probe.style.color = "var(--kindStrength)";
+      document.querySelector("#ck-year").appendChild(probe);
+      const want = getComputedStyle(probe).color;
+      probe.remove();
+      return tri && [getComputedStyle(tri).fill, want];
+    });
+    assert.ok(split && split[0] === split[1], "the lift's half of 11 Aug wears the strength colour " + JSON.stringify(split));
+    await page.locator("#ck-year rect[data-hb='heat']").nth(363).hover();
+    assert.match(await page.innerText("#ck-year [data-card='heat']"), /Tue 11 Aug\n7.0 km\nStrength · 59 min · 116 bpm/,
+      "a split day's card: the run, then the lift");
     await ctx.close();
   }
   {
@@ -410,6 +475,7 @@ try {
     await tue.tap();
     assert.strictEqual(await tue.getAttribute("aria-expanded"), "true", "a tap on a run day opens the run");
     assert.ok(!(await shown()), "with no card over it");
+    assert.match(await page.innerText("#ck-week .ck-detail"), /Strength · 59 min · 116 bpm/, "the opened run day names the lift too");
     await ctx.close();
   }
   {
@@ -419,6 +485,11 @@ try {
     assert.strictEqual(await row.getAttribute("aria-expanded"), "true", "a tap on a plan day's bar opens the day");
     assert.ok(await page.evaluate(() => { const t = document.querySelector("#ck-tip"); return !t || t.hidden; }),
       "and shows no card over it");
+    // a phone has no hover: the opened rest day names the lift it carries
+    await page.locator("#ck-week button.ck-ag-row").first().tap();
+    const rest = await page.innerText("#ck-week .ck-detail");
+    assert.match(rest, /Strength · 59 min · 116 bpm/, "a tap on the rest day names its lift: " + JSON.stringify(rest));
+    assert.ok(!/No further detail/.test(rest), "a day with a lift is not a day with nothing in it");
     await ctx.close();
   }
 
@@ -473,6 +544,20 @@ try {
     ({ ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs, false, archive));
     await page.locator("#ck-last .ck-link").filter({ hasText: "Open run" }).click();
     await page.waitForURL(/\/run\/812$/, { timeout: 10000, waitUntil: "commit" });
+    await ctx.close();
+
+    step = "run links: year";
+    ({ ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs, false, archive));
+    const yearCell = (i) => page.locator("#ck-year rect[data-hb='heat']").nth(i);
+    await yearCell(363).click();
+    await page.waitForFunction(() => document.querySelector("#ck-year [data-card='heat']")
+      && document.querySelector("#ck-year [data-card='heat']").innerText.includes("view this day"), null, { timeout: 10000 });
+    await yearCell(362).click();
+    await page.waitForFunction(() => /Mon 10 Aug/.test((document.querySelector("#ck-year [data-card='heat']") || {}).innerText || ""), null, { timeout: 5000 });
+    assert.ok(!(await page.innerText("#ck-year [data-card='heat']")).includes("view this day"), "a ride with no run opens nothing");
+    await page.focus('#ck-year svg[aria-label^="Training days"]');
+    await page.keyboard.press("ArrowLeft");
+    assert.match(await page.innerText("#ck-year [data-card='heat']"), /Sun 9 Aug/, "the keys walk on across it");
     await ctx.close();
 
     step = "run links: race day";

@@ -319,7 +319,7 @@ try {
       document.querySelector('[data-card="heat"]') &&
       document.querySelector('[data-card="heat"]').innerText.includes("view this day"),
       null, { timeout: 10000 });
-    await page.focus('svg[aria-label^="Running days"]');
+    await page.focus('svg[aria-label^="Training days"]');
     await page.keyboard.press("Enter");
     await page.waitForFunction((id) => window.location.pathname === "/run/" + id,
       aid("hc-uid-1"), { timeout: 10000 });

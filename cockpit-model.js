@@ -13,6 +13,8 @@ import {
   zoneOfRun, isHardRun, longRunKm, dailyKm, weekKm, completeWeeks,
   addDays, mondayOf, USUAL_WEEKS, PLANNED_LOW_WEEKS,
 } from "./season-rules.js";
+import { KINDS, sessionLabel, sessionLine, sessionsByDate } from "./sport-kinds.js";
+export { KINDS, kindFill, sessionLabel, sessionLine } from "./sport-kinds.js";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -149,7 +151,10 @@ export function cockpitModel(D, today, opts) {
   const runs = (Array.isArray(data.recentRuns) ? data.recentRuns : [])
     .filter((r) => r && ISO.test(r.date || "") && r.date <= today)
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  const kmAll = dailyKm(data.heatmapKm, ISO.test(data.today || "") ? data.today : today);
+  const syncDay = ISO.test(data.today || "") ? data.today : today;
+  const kmAll = dailyKm(data.heatmapKm, syncDay);
+  // strength, bike and other sessions by day, over the telemetry's year
+  const sessionsOn = sessionsByDate(data.otherSessions, addDays(syncDay, -364), syncDay);
   const kmOn = (iso) => (iso > today ? null : kmAll(iso));
   const floors = zoneFloors(data);
   const splitOf = (s, i) => ({ pace: s.pace, zone: hrZoneOf(s.hr, floors), hr: num(s.hr) ? s.hr : null, km: num(s.km) ? s.km : i + 1 });
@@ -258,7 +263,8 @@ export function cockpitModel(D, today, opts) {
     const missed = !!(past && plan > 0 && c && c.status === "missed" && done === 0);
     const doneOther = !!(planned && !isRun && planned.kind !== "rest" && past && c && c.status === "done");
     const zones = done > 0 ? zoneMinutes(dayRuns) : null;
-    // what the day holds, for its hover card: the plan, each run, the zones
+    const sessions = iso <= today ? sessionsOn.get(iso) || [] : [];
+    // what the day holds, for its hover card: the plan, each run, the zones, each other session
     const tip = [wdMon(iso) + (isToday ? " · today" : "")];
     if (planned) {
       const size = plan ? fmtKm(plan) + " km planned" : isRun ? null : durationOf(planned);
@@ -267,15 +273,17 @@ export function cockpitModel(D, today, opts) {
     if (dayRuns.length) for (const r of dayRuns) tip.push(runLine(r.km, r.pace, r.hr));
     else if (done > 0) tip.push(runLine(done, c && c.actualPaceS, c && c.actualHr));
     if (zones) tip.push(zones.map((m, i) => (m > 0 ? "Z" + (i + 1) + " " + Math.round(m) : null)).filter(Boolean).join(" · ") + " min");
+    for (const s of sessions) tip.push(sessionLine(s));
     if (missed) tip.push("missed");
     else if (doneOther) tip.push("done");
-    else if (!planned && !(done > 0)) tip.push(iso > today ? "nothing planned" : isToday ? "no run yet" : "no run");
+    else if (!planned && !(done > 0) && !sessions.length) tip.push(iso > today ? "nothing planned" : isToday ? "no run yet" : "no run");
     return { date: iso, label: wdMon(iso), dow: dow(iso), dnum: +iso.slice(8, 10), plan, done: r1(done), zone, zones, missed, today: isToday, tip: tip.join("\n"),
       race: !!(race && iso === race.date && (season.phase === "building" || season.phase === "raceWeek" || season.phase === "raceDone")),
-      doneOther,
-      word: done > 0 ? fmtKm(done) : plan > 0 ? fmtKm(plan) : planned ? dayWord(planned) : "",
-      title: planned ? planned.title || KIND_WORD[planned.kind] || "Planned" : done > 0 ? "Run" : "",
-      size: done > 0 ? fmtKm(done) + " km" : planned ? durationOf(planned) : null,
+      doneOther, sessions,
+      word: done > 0 ? fmtKm(done) : plan > 0 ? fmtKm(plan) : sessions.length ? sessions[0].min + "′" : planned ? dayWord(planned) : "",
+      title: planned ? planned.title || KIND_WORD[planned.kind] || "Planned" : done > 0 ? "Run" : sessions.length ? sessionLabel(sessions[0]) : "",
+      // a planned day keeps its own size; a sizeless plan (Rest) borrows the session's
+      size: done > 0 ? fmtKm(done) + " km" : (planned && durationOf(planned)) || (sessions.length ? sessions[0].min + " min" : null),
       detail: planned ? dayDetail(planned, c) : null,
       day: planned || null };
   };
@@ -488,7 +496,6 @@ export function cockpitModel(D, today, opts) {
   let year = null;
   const hk = Array.isArray(data.heatmapKm) ? data.heatmapKm : [];
   if (hk.length) {
-    const syncDay = ISO.test(data.today || "") ? data.today : today;
     const kms = hk.map((v) => (num(v) && v > 0 ? r1(v) : 0));
     // A run day's shade is its rank among this athlete's own run days, in
     // quarters (GitHub's way): a year of 3 km runs uses the whole ramp as
@@ -497,9 +504,19 @@ export function cockpitModel(D, today, opts) {
     const runs = kms.filter((km) => km > 0).sort((a, b) => a - b);
     const rank = new Map();
     runs.forEach((km, i) => { if (!rank.has(km)) rank.set(km, (i + (runs.lastIndexOf(km) - i + 1) / 2) / runs.length); });
-    const cells = kms.map((km, i) => ({ date: addDays(syncDay, i - (hk.length - 1)), km,
-      lvl: km === 0 ? 0 : 1 + Math.min(3, Math.floor(4 * rank.get(km))) }));
-    year = { cells, today, km: Math.round(cells.reduce((a, x) => a + x.km, 0)), runDays: cells.filter((x) => x.km > 0).length };
+    // A day's other sessions colour it by the kind with the most minutes
+    // (ties in KINDS order); they never touch the run shades above.
+    const lead = (list) => {
+      const mins = KINDS.map((k) => list.reduce((a, s) => a + (s.kind === k ? s.min : 0), 0));
+      const top = Math.max(...mins);
+      return top > 0 ? KINDS[mins.indexOf(top)] : null;
+    };
+    const cells = kms.map((km, i) => {
+      const date = addDays(syncDay, i - (hk.length - 1)), sessions = sessionsOn.get(date) || [];
+      return { date, km, lvl: km === 0 ? 0 : 1 + Math.min(3, Math.floor(4 * rank.get(km))), kind: lead(sessions), sessions };
+    });
+    const days = Object.fromEntries(KINDS.map((k) => [k, cells.filter((c) => c.sessions.some((s) => s.kind === k)).length]));
+    year = { cells, today, km: Math.round(cells.reduce((a, x) => a + x.km, 0)), runDays: cells.filter((x) => x.km > 0).length, days };
   }
 
   return { phase: season.phase, season, strip, today: todayM, open, countdown, debrief, ready, last, stand,

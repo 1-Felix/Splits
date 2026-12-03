@@ -7,6 +7,7 @@
 // the grammar (outline = plan, fill = done, accent = now) holds everywhere.
 
 import { ribbon, weekTrack, dayBar, dayHBar, zScale, splitBars, planBar, nights, usualBar, paceAxis } from "./cockpit-marks.js";
+import { kindFill, sessionLabel, sessionLine } from "./sport-kinds.js";
 
 // Which section sits where. `phone` is the one reading order; `desk` is three
 // columns (two on a tablet, the third spanning both), then `wide` rows across
@@ -81,11 +82,14 @@ export function renderCockpit(R, m, o) {
     const rs = runsOn(date);
     return rs.length ? rs.map((r) => peek(r, W, from, true)) : [runLink(from, date, label)];
   };
+  // a day's other sessions, one line each, for a phone that has no hover card
+  const sessionLines = (list) => (list || []).map((s, i) => h("p", { key: "ss" + i, className: "ck-dt-line ck-num" },
+    h("i", { className: "ck-yr-sw", style: { background: kindFill(s.kind) } }), sessionLine(s)));
   const runDetail = (key, d, W, from) => h("div", { key: "dt", id: "ck-dt-" + key.replace(/[^\w-]/g, ""), className: "ck-detail" },
-    h("p", { className: "ck-dt-head" }, d.label), ...runsIn(d.date, d.label, W, from));
-  const detail = (key, det, head, run, W) => {
+    h("p", { className: "ck-dt-head" }, d.label), ...runsIn(d.date, d.label, W, from), ...sessionLines(d.sessions));
+  const detail = (key, det, head, run, W, sessions) => {
     const line = (k, v) => h("p", { className: "ck-dt-line" }, h("span", { className: "ck-dt-k" }, k), " ", v);
-    const empty = !run && !det.segments.length && !det.status && !det.note && !det.extra && !det.fuel;
+    const empty = !run && !det.segments.length && !det.status && !det.note && !det.extra && !det.fuel && !(sessions || []).length;
     return h("div", { key: "dt", id: "ck-dt-" + key.replace(/[^\w-]/g, ""), className: "ck-detail" },
       head ? h("p", { className: "ck-dt-head" }, head) : null,
       det.note ? h("p", { className: "ck-dt-note" }, det.note) : null,
@@ -95,7 +99,7 @@ export function renderCockpit(R, m, o) {
       det.extra ? line("Also", det.extra) : null,
       det.fuel ? line("Fuel", det.fuel) : null,
       empty ? h("p", { className: "ck-dt-note" }, "No further detail was written for this day.") : null,
-      ...(run ? runsIn(run.date, run.label, W, run.from) : []));
+      ...(run ? runsIn(run.date, run.label, W, run.from) : []), ...sessionLines(sessions));
   };
   const opener = (key) => ({ "aria-expanded": String(isOpen(key)), "aria-controls": "ck-dt-" + key.replace(/[^\w-]/g, ""),
     onClick: () => o.onDay(key) });
@@ -137,13 +141,17 @@ export function renderCockpit(R, m, o) {
   };
 
   const dayAria = (d) => d.dow + " " + d.dnum + (d.day ? ", " + (d.day.title || "") : "") + (d.plan ? ", " + d.plan + " km planned" : "")
-    + (d.done ? ", " + d.done + " km run" : "") + (d.missed ? ", missed" : "") + (d.today ? ", today" : "");
+    + (d.done ? ", " + d.done + " km run" : "") + (d.sessions || []).map((s) => ", " + sessionLabel(s) + " " + s.min + " min").join("")
+    + (d.missed ? ", missed" : "") + (d.today ? ", today" : "");
 
   const zs = (t, W) => zScale(R, { ceiling: t.ceiling, planned: t.zone, zones: t.zones,
     ready: m.ready ? "Readiness " + m.ready.score + (m.ready.status ? " · " + m.ready.status : "") : null }, Math.min(W, 380));
 
   // ── a planned week: one row a day, named, a plan day opens in place ───────
-  const agenda = (days, max, W) => h("ol", { className: "ck-agenda" }, days.map((d) => {
+  // a tile drawn after a run's marks widens the bar column, so a full-length run's tiles never reach the title;
+  // a tile where the tick sits needs no room
+  const tilesAfter = (days) => days.some((d) => (d.sessions || []).length && (d.plan > 0 || d.done > 0));
+  const agenda = (days, max, W) => h("ol", { className: "ck-agenda" + (tilesAfter(days) ? " has-tiles" : "") }, days.map((d) => {
     const key = "wk:" + d.date, opens = !!d.day || canOpenRun(d), open = opens && isOpen(key);
     const cls = "ck-day ck-ag-row" + (d.today ? " is-today" : "") + (d.missed ? " is-missed" : "") + (open ? " is-open" : "");
     const kids = [
@@ -158,7 +166,7 @@ export function renderCockpit(R, m, o) {
       ? h("button", { ...common, type: "button", ...opener(key) }, ...kids)
       : h("div", common, ...kids),
       !open ? null : d.day
-        ? detail(key, d.detail, null, canOpenRun(d) ? { from: "week", date: d.date, label: d.label } : null, W)
+        ? detail(key, d.detail, null, canOpenRun(d) ? { from: "week", date: d.date, label: d.label } : null, W, d.sessions)
         : runDetail(key, d, W, "week"));
   }));
 
@@ -166,11 +174,12 @@ export function renderCockpit(R, m, o) {
   // `compact` (the race week in the hero): weekday names only, shorter bars
   const dayStrip = (days, max, W, compact) => {
     const H = desk ? 96 : compact ? 52 : 72, room = days.some((d) => d.race);
+    const tileRows = Math.min(2, Math.max(0, ...days.map((d) => (d.sessions || []).length)));
     return h("div", { className: "ck-days" + (compact ? " is-compact" : "") }, days.map((d) => {
       const kids = [
         h("span", { key: "w", className: "ck-d-dow" + (compact && d.today ? " is-today" : "") }, d.dow),
         compact ? null : h("span", { key: "n", className: "ck-d-num ck-num" + (d.today ? " is-today" : "") }, d.dnum),
-        h("span", { key: "b", className: "ck-d-bar" }, dayBar(R, d, max, H, room)),
+        h("span", { key: "b", className: "ck-d-bar" }, dayBar(R, d, max, H, room, tileRows)),
         h("span", { key: "l", className: "ck-d-word" + (d.missed ? " is-missed" : "") }, d.word || " "),
       ];
       const aria = dayAria(d);
@@ -245,7 +254,7 @@ export function renderCockpit(R, m, o) {
             c.goalPace ? h("span", { className: "ck-num" }, " · " + c.goalPace + " /km") : null) : null)),
       dayStrip(c.days, c.max, W, true),
       ...c.days.filter((d) => d.day && isOpen("cd:" + d.date))
-        .map((d) => detail("cd:" + d.date, d.detail, d.dow + " · " + d.title, canOpenRun(d) ? { from: "hero", date: d.date, label: d.label } : null, W)),
+        .map((d) => detail("cd:" + d.date, d.detail, d.dow + " · " + d.title, canOpenRun(d) ? { from: "hero", date: d.date, label: d.label } : null, W, d.sessions)),
       ...stripRun(c.days, W, "hero"),
       drillIn("hero"),
     ];
@@ -406,17 +415,25 @@ export function renderCockpit(R, m, o) {
       drillIn("runs"));
   };
 
-  // ── the year: a GitHub-style grid of run days ─────────────────────────────
+  // ── the year: a GitHub-style grid of training days ────────────────────────
   // The grid itself is the chart engine's (the page builds it: hover card,
-  // keys, the run-day drill); this section frames it.
+  // keys, the run-day drill); this section frames it. Strength and bike days
+  // are counted beside the runs, each with its swatch; other sports only get
+  // a swatch in the key.
   const year = () => {
     const y = m.year, g = o.year;
     if (!y || !g) return null;
+    const days = y.days || {};
+    const sw = (k) => h("i", { key: "sw-" + k, className: "ck-yr-sw", style: { background: kindFill(k) } });
+    const kindFact = (k, word) => h("div", { key: k, className: "ck-fact" }, h("dt", null, sw(k), word),
+      h("dd", null, h("b", { className: "ck-num" }, days[k])));
     const key = h("div", { key: "k", className: "ck-yr-key", "aria-hidden": "true" }, "less",
-      [0, 1, 2, 3, 4].map((l) => h("i", { key: l, style: { background: "var(--hm" + l + ")" } })), "more");
+      [0, 1, 2, 3, 4].map((l) => h("i", { key: l, style: { background: "var(--hm" + l + ")" } })), "more",
+      days.other > 0 ? [sw("other"), "Other"] : null);
     return sec("year", null,
       h("div", { className: "ck-yr-head" }, lbl("Last 52 weeks"),
-        h("dl", { className: "ck-facts ck-facts--row" }, fact("Distance", y.km, "km"), fact("Run days", y.runDays)), key),
+        h("dl", { className: "ck-facts ck-facts--row" }, fact("Distance", y.km, "km"), fact("Run days", y.runDays),
+          days.strength > 0 ? kindFact("strength", "Strength") : null, days.cross > 0 ? kindFact("cross", "Bike") : null), key),
       h("div", { className: "ck-yr-body" },
         h("div", { className: "scroller ck-yr-grid", "data-scroller": "end" }, h("div", { style: { width: g.w + "px" } }, g.chart)),
         drillIn("year")));

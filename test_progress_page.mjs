@@ -276,7 +276,7 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-card="heat"]')
     && document.querySelector('[data-card="heat"]').innerText.includes("view this day"), null, { timeout: 10000 });
   assert.strictEqual(archiveRequests.length, heatBefore, "pinning a year day fetches nothing");
-  await page.focus('svg[aria-label^="Running days"]');
+  await page.focus('svg[aria-label^="Training days"]');
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.location.pathname === "/run/950", null, { timeout: 10000 });
   assert.ok(archiveRequests.some((u) => u.includes("from=2026-01-10") && u.includes("to=2026-01-10")),

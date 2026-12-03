@@ -16,6 +16,7 @@
 // column, drawn last so it sits on top.
 
 import { zoneColor } from "./intensity.js";
+import { kindFill } from "./sport-kinds.js";
 
 // the shared ramp; a mark with no step keeps the page's faint fallback
 const Z = (z) => (z >= 1 && z <= 5 ? zoneColor(z) : "var(--ck-faint)");
@@ -177,10 +178,20 @@ export function weekTrack(R, weeks, W) {
     preserveAspectRatio: "none", style: { display: "block", height: base + 10 + "px", overflow: "visible" } }, ...kids);
 }
 
+// A day's other sessions (strength, bike, other) are flat tiles in their
+// kind's colour, never on a zone fill: under the column bar's baseline, or
+// after the row bar's run marks.
+const tile = (R, key, x, y, w, h, s) => R.createElement("rect", { key, className: "ck-tile", x: r1(x), y: r1(y),
+  width: r1(w), height: r1(h), rx: 2, fill: kindFill(s.kind) });
+const TILE = 9, TILE_GAP = 2;
+
 // ── one day's bar (week strip and race week) ─────────────────────────────────
-// day: { plan, done, zone, missed, race } on a shared scale maxKm.
-export function dayBar(R, day, maxKm, H, flagRoom) {
+// day: { plan, done, zone, missed, race, sessions } on a shared scale maxKm.
+// `tileRows` (the strip's most sessions on one day, at most 2) adds room under
+// the baseline so every column of the strip keeps one height.
+export function dayBar(R, day, maxKm, H, flagRoom, tileRows = 0) {
   const W = 30, top = flagRoom ? 18 : 2, base = top + H;
+  const sessions = (day.sessions || []).slice(0, tileRows);
   const hOf = (km) => Math.max(5, (km / maxKm) * H);
   const kids = [];
   if (day.plan > 0) {
@@ -197,17 +208,21 @@ export function dayBar(R, day, maxKm, H, flagRoom) {
     kids.push(R.createElement("line", { key: "fl", x1: W / 2, y1: r1(ft), x2: W / 2, y2: r1(ft - 14), stroke: "var(--ink)", strokeWidth: 1.2 }));
     kids.push(R.createElement("path", { key: "fg", d: `M${W / 2} ${r1(ft - 14)} l8 3.5 l-8 3.5 Z`, fill: "var(--ink)" }));
   }
-  if (!day.plan && !day.done) {
+  if (!day.plan && !day.done && !(day.sessions || []).length) {
     kids.push(R.createElement("line", { key: "b", x1: 7, y1: base - 1, x2: W - 7, y2: base - 1,
       stroke: day.doneOther ? "var(--ink)" : "var(--ck-faint)", strokeWidth: 2 }));
   }
-  return R.createElement("svg", { className: "ck-daybar", viewBox: `0 0 ${W} ${base}`, width: W, height: base,
+  sessions.forEach((s, i) => kids.push(tile(R, "s" + i, 0, base + TILE_GAP + i * (TILE + TILE_GAP), W, TILE, s)));
+  const SH = base + tileRows * (TILE + TILE_GAP);
+  return R.createElement("svg", { className: "ck-daybar", viewBox: `0 0 ${W} ${SH}`, width: W, height: SH,
     "aria-hidden": "true", style: { display: "block", overflow: "visible" } }, ...kids);
 }
 
 // ── one day's bar lying down (the planned week's rows) ──────────────────────
 // The same marks as dayBar on a shared scale: outline the plan, fill what was
-// run, dash a miss; a day with no km is a short tick, ink once done.
+// run, dash a miss; a day with no km is a short tick, ink once done. Other
+// sessions are up to two square tiles where the tick sits, or 4 px after the
+// run marks: up to 26 px past W, which the page's .has-tiles agenda keeps free.
 export function dayHBar(R, day, maxKm, W) {
   const H = 10, wOf = (km) => Math.max(5, (km / maxKm) * W);
   const kids = [];
@@ -216,10 +231,13 @@ export function dayHBar(R, day, maxKm, W) {
       stroke: day.missed ? "var(--ck-faint)" : Z(day.zone), strokeWidth: 2, strokeDasharray: day.missed ? "3 3" : undefined }));
   }
   if (day.done > 0) kids.push(...zoneFill(R, day, 0, 0, wOf(day.done), H, true));
-  if (!day.plan && !day.done && day.day) {
+  const sessions = (day.sessions || []).slice(0, 2);
+  if (!day.plan && !day.done && day.day && !sessions.length) {
     kids.push(R.createElement("line", { key: "t", x1: 0, y1: H / 2, x2: 10, y2: H / 2,
       stroke: day.doneOther ? "var(--ink)" : "var(--ck-faint)", strokeWidth: 2 }));
   }
+  const x0 = day.plan || day.done ? Math.max(day.plan ? wOf(day.plan) : 0, day.done ? wOf(day.done) : 0) + 4 : 0;
+  sessions.forEach((s, i) => kids.push(tile(R, "s" + i, x0 + i * (H + 2), 0, H, H, s)));
   if (day.race) {
     const x = r1(Math.min(W - 9, wOf(day.plan || day.done || 0) + 4));
     kids.push(R.createElement("line", { key: "fl", x1: x, y1: H, x2: x, y2: -4, stroke: "var(--ink)", strokeWidth: 1.2 }));

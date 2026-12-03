@@ -15,6 +15,12 @@
 // honest by test_course_page.mjs, which asserts this implementation against the
 // same fixture the Python tests use.
 
+// The elevation profile's smallest y-range, in metres. The chart engine widens a
+// narrower course symmetrically to this span, so a course's relief keeps its
+// real proportion: a 19 m rolling course fills a fifth of the profile and reads
+// flat, rather than being stretched floor-to-ceiling into a mountain stage.
+export const PROFILE_MIN_SPAN_M = 100;
+
 // Per-kilometre targets for one finish time.
 //
 //   lens                 the stored course document (needs perKm[].factor)

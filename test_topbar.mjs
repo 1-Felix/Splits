@@ -3,7 +3,7 @@
 import assert from "node:assert";
 import {
   THEME_KEY, DEFAULT_THEME, THEMES,
-  initialTheme, persistTheme, themePicker,
+  initialTheme, persistTheme, themePicker, themeSwatch,
   navModel, dayBucket, greetingText, syncPillModel,
   PHONE_MAX, tabModel, applyThemeVars,
 } from "./topbar.js";
@@ -19,12 +19,17 @@ assert.strictEqual(initialTheme(fakeStorage()), DEFAULT_THEME, "no stored theme 
 // round-trip: persist then read back
 {
   const s = fakeStorage();
-  persistTheme("track", s);
-  assert.strictEqual(s.m.get(THEME_KEY), "track", "persist writes the splits.theme key");
-  assert.strictEqual(initialTheme(s), "track", "round-trip: the persisted theme is read back");
+  persistTheme("night", s);
+  assert.strictEqual(s.m.get(THEME_KEY), "night", "persist writes the splits.theme key");
+  assert.strictEqual(initialTheme(s), "night", "round-trip: the persisted theme is read back");
 }
 // unknown or corrupt stored values fall back to the default, never break render
 assert.strictEqual(initialTheme(fakeStorage({ [THEME_KEY]: "neon-nonsense" })), DEFAULT_THEME, "unknown theme → default");
+// a theme name from before the season-cockpit redesign is just an unknown name
+for (const old of ["volt", "track", "sunset"]) {
+  assert.strictEqual(initialTheme(fakeStorage({ [THEME_KEY]: old })), DEFAULT_THEME, `retired theme '${old}' → default`);
+}
+assert.strictEqual(DEFAULT_THEME, "paper", "paper is the default theme");
 {
   const s = fakeStorage();
   persistTheme("neon-nonsense", s);
@@ -35,20 +40,22 @@ assert.strictEqual(initialTheme(null), DEFAULT_THEME, "no storage → default");
 assert.strictEqual(
   initialTheme({ getItem: () => { throw new Error("blocked"); } }),
   DEFAULT_THEME, "throwing storage → default");
-assert.doesNotThrow(() => persistTheme("volt", { setItem: () => { throw new Error("full"); } }));
+assert.doesNotThrow(() => persistTheme("paper", { setItem: () => { throw new Error("full"); } }));
 
 // ── theme picker model ────────────────────────────────────────────────────────
 {
   const picked = [];
-  const sw = themePicker("track", (n) => picked.push(n));
-  assert.deepStrictEqual(sw.map((t) => t.name), Object.keys(THEMES), "one swatch per registry theme");
+  const sw = themePicker("night", (n) => picked.push(n));
+  assert.deepStrictEqual(sw.map((t) => t.name), ["paper", "night", "bands"], "one swatch per registry theme");
   for (const t of sw) {
-    assert.strictEqual(t.swatch, THEMES[t.name].accent, "swatch = the theme's accent");
-    assert.strictEqual(t.ring, t.name === "track" ? THEMES.track.accent : "transparent",
+    assert.strictEqual(t.swatch, themeSwatch(t.name), "the picker and the sheet draw the same swatch");
+    assert.ok(t.swatch.includes(THEMES[t.name].bg) && t.swatch.includes(THEMES[t.name].accent),
+      "a swatch shows the theme's ground and its accent, so light and dark themes look different");
+    assert.strictEqual(t.ring, t.name === "night" ? THEMES.night.accent : "transparent",
       "only the current theme carries the ring");
   }
   sw[2].pick();
-  assert.deepStrictEqual(picked, ["sunset"], "pick handler passes the theme name through");
+  assert.deepStrictEqual(picked, ["bands"], "pick handler passes the theme name through");
 }
 
 // ── nav model ─────────────────────────────────────────────────────────────────
@@ -200,11 +207,12 @@ assert.deepStrictEqual(tabModel([]), [], "an empty nav yields no bar");
 // contract is testable without a document.
 {
   const el = { style: { _m: new Map(), setProperty(k, v) { this._m.set(k, v); } } };
-  applyThemeVars("track", el);
-  assert.strictEqual(el.style._m.get("--accent"), THEMES.track.accent, "the accent lands on the target");
-  assert.strictEqual(el.style._m.get("--bg"), THEMES.track.bg, "so does the surface colour");
-  applyThemeVars("sunset", el);
-  assert.strictEqual(el.style._m.get("--accent"), THEMES.sunset.accent,
+  applyThemeVars("night", el);
+  assert.strictEqual(el.style._m.get("--accent"), THEMES.night.accent, "the accent lands on the target");
+  assert.strictEqual(el.style._m.get("--bg"), THEMES.night.bg, "so does the surface colour");
+  assert.strictEqual(el.style._m.get("--band"), THEMES.night.band, "and the new contract tokens");
+  applyThemeVars("bands", el);
+  assert.strictEqual(el.style._m.get("--accent"), THEMES.bands.accent,
     "a second switch overwrites — the hoisted values never go stale");
   applyThemeVars("nonesuch", el);
   assert.strictEqual(el.style._m.get("--accent"), THEMES[DEFAULT_THEME].accent,

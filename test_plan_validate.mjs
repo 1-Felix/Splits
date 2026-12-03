@@ -96,6 +96,96 @@ for (const [label, val] of [["string", '"493447940"'], ["zero", "0"],
 r = await validatePlanText(`export const planData = { block: [ ${week("Wk 1", "null")} ] };`);
 assert.ok(r.ok, "plan without a race object stays valid: " + r.error);
 
+// season-cockpit D9: no race is an open season, a normal state, and only then may the
+// block be empty. A race always has weeks leading to it.
+r = await validatePlanText(`export const planData = { race: null, block: [] };`);
+assert.ok(r.ok, "open season (race null, empty block) accepted: " + r.error);
+assert.strictEqual(r.weeks, 0, "an empty block reports zero weeks");
+
+r = await validatePlanText(`export const planData = { block: [] };`);
+assert.ok(r.ok, "open season (no race key, empty block) accepted: " + r.error);
+
+r = await validatePlanText(`export const planData = { race: null, block: [ ${week("Wk 1", "null")} ] };`);
+assert.ok(r.ok, "open weeks without a race accepted: " + r.error);
+
+r = await validatePlanText(`export const planData = { race: { name:"R", date:"2026-08-09" }, block: [] };`);
+assert.ok(!r.ok && /block/.test(r.error), "a race with an empty block rejected");
+
+r = await validatePlanText(`export const planData = { race: null };`);
+assert.ok(!r.ok && /block/.test(r.error), "no race still needs a block array");
+
+// coach.athleteNote (D5): the athlete's own words, optional, at most 320 characters
+const withCoach = (coach) =>
+  `export const planData = { coach: ${coach}, block: [ ${week("Wk 1", "null")} ] };`;
+
+r = await validatePlanText(withCoach(`{ athleteNote: "Easy week. Run by feel." }`));
+assert.ok(r.ok, "short athleteNote accepted: " + r.error);
+
+r = await validatePlanText(withCoach(`{ athleteNote: "${"x".repeat(320)}" }`));
+assert.ok(r.ok, "athleteNote of exactly 320 characters accepted: " + r.error);
+
+r = await validatePlanText(withCoach(`{ athleteNote: "${"ä".repeat(320)}" }`));
+assert.ok(r.ok, "the cap counts characters, not bytes: " + r.error);
+
+r = await validatePlanText(withCoach(`{ athleteNote: "${"x".repeat(321)}" }`));
+assert.ok(!r.ok && /athleteNote/.test(r.error), "athleteNote over 320 characters rejected");
+
+r = await validatePlanText(withCoach(`{ athleteNote: 42 }`));
+assert.ok(!r.ok && /athleteNote/.test(r.error), "non-string athleteNote rejected");
+
+r = await validatePlanText(withCoach(`{ athleteNote: null }`));
+assert.ok(r.ok, "explicit null athleteNote is 'absent': " + r.error);
+
+// coach.log[].line (D5): one line per plan change, optional, at most 100 characters
+r = await validatePlanText(withCoach(`{ log: [
+  { date:"2026-12-02", text:"Long reasoning for the coach.", line:"Moved the long run to Saturday." },
+  { date:"2026-11-25", text:"An older entry without a line." } ] }`));
+assert.ok(r.ok, "log entries with and without a line accepted: " + r.error);
+
+r = await validatePlanText(withCoach(`{ log: [ { date:"2026-12-02", text:"t", line:"${"x".repeat(100)}" } ] }`));
+assert.ok(r.ok, "a line of exactly 100 characters accepted: " + r.error);
+
+r = await validatePlanText(withCoach(`{ log: [ { date:"2026-12-02", text:"t" },
+  { date:"2026-11-25", text:"t", line:"${"x".repeat(101)}" } ] }`));
+assert.ok(!r.ok && /log\[1\]\.line/.test(r.error), "a line over 100 characters rejected, naming its entry: " + r.error);
+
+r = await validatePlanText(withCoach(`{ log: [ { date:"2026-12-02", text:"t", line:["a"] } ] }`));
+assert.ok(!r.ok && /line/.test(r.error), "non-string line rejected");
+
+// dataExclusions (D6): the coach's list of activities records must not count
+const withExclusions = (list) =>
+  `export const planData = { dataExclusions: ${list}, block: [ ${week("Wk 1", "null")} ] };`;
+
+r = await validatePlanText(withExclusions(`[ { activityId: 20718839210, reason: "Health Connect artefact" } ]`));
+assert.ok(r.ok, "a well-formed exclusion accepted: " + r.error);
+
+r = await validatePlanText(withExclusions(`[]`));
+assert.ok(r.ok, "an empty exclusion list accepted: " + r.error);
+
+r = await validatePlanText(withExclusions(`{ activityId: 1, reason: "r" }`));
+assert.ok(!r.ok && /dataExclusions/.test(r.error), "a non-array dataExclusions rejected");
+
+for (const [label, entry] of [
+  ["string id", `{ activityId: "20718839210", reason: "r" }`],
+  ["float id", `{ activityId: 1.5, reason: "r" }`],
+  ["zero id", `{ activityId: 0, reason: "r" }`],
+  ["missing id", `{ reason: "r" }`],
+  ["non-object entry", `20718839210`],
+]) {
+  r = await validatePlanText(withExclusions(`[ ${entry} ]`));
+  assert.ok(!r.ok && /dataExclusions\[0\]\.activityId/.test(r.error), `${label} rejected: ${r.error}`);
+}
+
+for (const [label, entry] of [
+  ["missing reason", `{ activityId: 1 }`],
+  ["empty reason", `{ activityId: 1, reason: "" }`],
+  ["blank reason", `{ activityId: 1, reason: "   " }`],
+  ["non-string reason", `{ activityId: 1, reason: 7 }`],
+]) {
+  r = await validatePlanText(withExclusions(`[ ${entry} ]`));
+  assert.ok(!r.ok && /dataExclusions\[0\]\.reason/.test(r.error), `${label} rejected: ${r.error}`);
+}
+
 // hashPlan: stable and content-sensitive
 assert.strictEqual(hashPlan("abc"), hashPlan("abc"), "hash is stable");
 assert.notStrictEqual(hashPlan("abc"), hashPlan("abd"), "hash differs on content change");

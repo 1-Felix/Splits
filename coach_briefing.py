@@ -80,12 +80,13 @@ def parse_pace_target(s) -> float | None:
 
 
 def best_10k_pace(conn, today: dt.date) -> float | None:
-    """Demonstrated threshold-ish fitness: pace of the best outdoor 10k effort
-    in the trailing window, from run_metrics at the current version."""
+    """Demonstrated threshold-ish fitness: pace of the best record-eligible
+    10k effort (outdoor, not excluded by the coach) in the trailing window, at
+    the current metrics version — the effort the trajectory anchors on."""
     since = (today - dt.timedelta(days=FITNESS_WINDOW_DAYS)).isoformat()
     row = conn.execute(
-        "SELECT MIN(best_10k_s) FROM run_metrics WHERE is_treadmill = 0 "
-        "AND metrics_version = ? AND substr(start_time_local, 1, 10) >= ?",
+        "SELECT MIN(best_10k_s) FROM record_efforts "
+        "WHERE metrics_version = ? AND substr(start_time_local, 1, 10) >= ?",
         (insight_metrics.METRICS_VERSION, since)).fetchone()
     return row[0] / 10.0 if row and row[0] else None
 
@@ -310,6 +311,8 @@ def render_briefing(conn, plan: dict, data: dict, today: dt.date) -> str:
                  f"{race['date']} — **{days_to} days**")
         L.append(f"- Goal: {race.get('goalTime', '—')} "
                  f"({_fmt_pace(race.get('goalPaceSecPerKm'))}/km) · PB {race.get('pb', '—')}")
+    else:
+        L.append("- no goal race set: open season")
     current = next((w for w in block
                     if w.get("mon", "") <= today.isoformat() <= w.get("sun", "")), None)
     if current:

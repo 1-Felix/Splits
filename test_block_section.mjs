@@ -214,7 +214,7 @@ try {
   assert.strictEqual(await page.evaluate(() => document.querySelectorAll("#block-section button.block-past").length), 1,
     "a summary-less {} past entry is skipped, never rendered or crashed on");
   assert.ok(/Wk 1/.test(text) && /Wk 3/.test(text), "every week row renders");
-  assert.ok(text.includes("TO RACE DAY"), "forward tilt renders on the live card");
+  assert.ok(text.includes("To race day"), "forward tilt renders on the live card");
   assert.strictEqual(archiveRequests.length, 0, "no archive request before any past-block drill");
   assert.ok(!text.includes("Garmin predictor"), "a normal goal gap carries no source-change note");
 
@@ -224,7 +224,7 @@ try {
     const el = document.querySelector("#block-section .block-insufficient");
     return !!el && /insufficient data/i.test(el.innerText);
   }), "a null EF delta renders the explicit insufficient-data mark");
-  assert.ok(!/PACE @ REF HR\s*\n\s*0/.test(text), "never a zero presented as the EF value");
+  assert.ok(!/(^|\n)0\s*\n\s*Pace @ ref HR/.test(text), "never a zero presented as the EF value");
 
   // ── week drill: day rows + run links, still fully static ──────────────────
   step = "week drill";
@@ -262,9 +262,9 @@ try {
   await page.waitForFunction(() => !!document.querySelector("#block-section .block-compare"), null, { timeout: 15000 });
   const cmp = await page.evaluate(() => document.querySelector("#block-section .block-compare").innerText);
   assert.ok(cmp.includes("Sonthofen Half") && cmp.includes("Spring Half"), "both blocks render side by side without interaction");
-  assert.ok(cmp.includes("EXECUTED") && cmp.includes("GOAL GAP"), "headline metrics compare row by row");
+  assert.ok(cmp.includes("Executed") && cmp.includes("Goal gap"), "headline metrics compare row by row");
   assert.strictEqual(archiveRequests.length, before, "the comparison renders from static summaries");
-  // best-per-row: Spring's 100% wins EXECUTED (accent + 800)
+  // best-per-row: Spring's 100% wins Executed (weight 800, no "good" colour)
   assert.ok(await page.evaluate(() => {
     const cells = [...document.querySelectorAll("#block-section .block-compare div")];
     const c = cells.find((el) => el.textContent.trim() === "100%");
@@ -297,7 +297,7 @@ try {
   await pageRestart.goto(Brestart + "/progress", { waitUntil: "domcontentloaded" });
   await pageRestart.waitForFunction(() => !!document.getElementById("block-section"), null, { timeout: 15000 });
   const restartText = await pageRestart.evaluate(() => document.getElementById("block-section").innerText);
-  assert.ok(restartText.includes("since 2026-10-21 · Garmin predictor"),
+  assert.ok(restartText.includes("since Oct 21 · Garmin predictor"),
     "the restarted goal gap names its baseline: " + restartText);
   await pageRestart.close();
 
@@ -306,8 +306,8 @@ try {
   const pageNone = await browser.newPage({ viewport: { width: 1200, height: 1800 } });
   pageNone.on("pageerror", (e) => pageErrors.push(String(e)));
   await pageNone.goto(Bnone + "/progress", { waitUntil: "domcontentloaded" });
-  await pageNone.waitForFunction(() => document.body.innerText.includes("THE LONG GAME"), null, { timeout: 15000 });
-  assert.ok(!(await pageNone.evaluate(() => document.body.innerText.includes("THE BLOCK"))),
+  await pageNone.waitForFunction(() => document.body.innerText.includes("Training load"), null, { timeout: 15000 });
+  assert.ok(!(await pageNone.evaluate(() => document.body.innerText.includes("The block"))),
     "no blockLens → no Block section");
   assert.ok(!(await pageNone.evaluate(() => !!document.getElementById("block-section"))), "…and no empty shell either");
   await pageNone.close();

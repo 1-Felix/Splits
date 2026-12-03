@@ -347,7 +347,7 @@ function demoSpec(overrides = {}) {
   assert.strictEqual(band.props.width, specBand.width);
   assert.strictEqual(band.props.y, spec.plot.y, "band spans the full plot height, not a data y");
   assert.strictEqual(band.props.height, spec.plot.h);
-  assert.strictEqual(band.props.fill, "var(--accentFade)", "styled via the existing CSS custom property, no new colour");
+  assert.strictEqual(band.props.fill, "var(--panel2)", "a theme token, and not the accent (which means now and you)");
   assert.strictEqual(band.props["aria-hidden"], "true", "decorative — the crosshair/hover card announces the rep, not the band");
 }
 
@@ -362,6 +362,27 @@ function demoSpec(overrides = {}) {
   const el = renderChart(spec, React);
   assert.strictEqual(collect(el, (n) => n.props.className === "rep-band").length, 0,
     "no repBands on the descriptor → no band nodes rendered");
+}
+
+// ── a collecting state renders no chart at all (season-cockpit D7) ──────────
+{
+  const spec = buildSpec({
+    id: "cad", ariaLabel: "Cadence", pointUnit: "months",
+    x: { kind: "time", dates: ["2026-10", "2026-11", "2026-12"].map(monthKeyToDate) },
+    y: { policy: POLICIES.cadence },
+    series: [{ key: "cad", name: "Cadence", color: "var(--series1)", values: [151, 151, 151] }],
+    hover: { index: null, onEnter: () => {}, onPin: () => {}, onKey: () => {}, onLeave: () => {} },
+  });
+  const el = renderChart(spec, React);
+  assert.strictEqual(collect(el, (n) => n.type === "svg").length, 0, "no svg: nothing to read a line from");
+  assert.strictEqual(el.props.role, "img");
+  assert.strictEqual(el.props["aria-label"], "Cadence: collecting data, 3 of 4 months");
+  const words = collect(el, (n) => typeof n.type === "string").map(text).join(" | ");
+  assert.ok(words.includes("Collecting data") && words.includes("3 of 4 months"), words);
+  const marks = collect(el, (n) => n.props["data-collected"] != null);
+  assert.strictEqual(marks.length, 4, "one mark per point the policy needs");
+  assert.deepStrictEqual(marks.map((m) => m.props["data-collected"]), ["1", "1", "1", "0"],
+    "filled for the months that exist, open for the one still to come");
 }
 
 console.log("ALL PASS");

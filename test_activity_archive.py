@@ -1445,7 +1445,33 @@ def test_schema_v11_tables_exist():
     assert "quality_json" in comp, "schema v14 (add-plan-prescription)"
     assert "planned_s" in comp, "schema v15 (honest-compliance)"
     assert "actual_s" in comp, "schema v15 (honest-compliance)"
-    assert arch.get_meta(conn, "schema_version") == "15"
+    assert "data_exclusions" in names, "schema v16 (season-cockpit)"
+    assert arch.get_meta(conn, "schema_version") == "16"
+    conn.close()
+
+
+def test_schema_v16_record_efforts_is_outdoor_and_trusted():
+    """v16 (season-cockpit D6): `record_efforts` is the one records policy —
+    a treadmill run and an excluded run are both outside it, and replacing
+    the exclusion list puts a removed id back."""
+    conn = arch.open_archive(_tmp())
+    for aid, treadmill in ((1, 0), (2, 1), (3, 0)):
+        arch.upsert_run_metrics(conn, {
+            "activity_id": aid, "metrics_version": 3, "is_treadmill": treadmill,
+            "start_time_local": "2026-06-01 08:00:00", "best_5k_s": 1500.0 + aid})
+
+    def eligible():
+        return [r[0] for r in conn.execute(
+            "SELECT activity_id FROM record_efforts ORDER BY activity_id")]
+
+    assert eligible() == [1, 3]
+    arch.replace_data_exclusions(conn, {3: "GPS glitch"})
+    assert eligible() == [1]
+    assert arch.data_exclusion_ids(conn) == [3]
+    arch.replace_data_exclusions(conn, {})
+    assert eligible() == [1, 3]
+    assert conn.execute("SELECT COUNT(*) FROM run_metrics").fetchone()[0] == 3, \
+        "an exclusion never deletes the run's metrics"
     conn.close()
 
 
@@ -1481,7 +1507,7 @@ def test_v11_migration_recovers_from_interrupted_alter():
     assert "laps_fetched_at" in cols, \
         "each v11 column must be guarded independently (like v5/v7), or a " \
         "mid-migration crash permanently loses laps_fetched_at"
-    assert arch.get_meta(reopened, "schema_version") == "15"
+    assert arch.get_meta(reopened, "schema_version") == "16"
     reopened.close()
 
 

@@ -155,7 +155,9 @@ def validate_insights(ins: dict, e: list[str]) -> None:
     if not isinstance(traj, dict):
         check(False, "insights.trajectory must be an object", e)
         return
-    check(_num(traj.get("goalSec")), "insights.trajectory.goalSec must be numeric", e)
+    # null when the plan sets no goal: an open season (season-cockpit D9)
+    check(traj.get("goalSec") is None or _num(traj.get("goalSec")),
+          "insights.trajectory.goalSec must be numeric or null", e)
     weekly = traj.get("weekly")
     check(isinstance(weekly, list), "insights.trajectory.weekly must be a list", e)
     for w in weekly if isinstance(weekly, list) else []:
@@ -221,6 +223,43 @@ def validate_compliance(comp: dict, e: list[str]) -> None:
             check(_num(w.get(k)), f"compliance.weeks {label} {k} must be numeric", e)
 
 
+ATHLETE_NOTE_MAX_CHARS = 320
+LOG_LINE_MAX_CHARS = 100
+
+
+def _positive_int(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and v > 0
+
+
+def validate_coach_fields(d: dict, e: list[str]) -> None:
+    """The optional fields the athlete reads (season-cockpit D5) and the
+    coach's data-trust list (D6). The same checks as plan-io.mjs, so a plan
+    the push endpoint accepts never fails here."""
+    coach = d.get("coach") if isinstance(d.get("coach"), dict) else {}
+    note = coach.get("athleteNote")
+    check(note is None or (isinstance(note, str) and len(note) <= ATHLETE_NOTE_MAX_CHARS),
+          f"coach.athleteNote must be a string of at most {ATHLETE_NOTE_MAX_CHARS} characters", e)
+    log = coach.get("log")
+    for i, entry in enumerate(log if isinstance(log, list) else []):
+        line = entry.get("line") if isinstance(entry, dict) else None
+        check(line is None or (isinstance(line, str) and len(line) <= LOG_LINE_MAX_CHARS),
+              f"coach.log[{i}].line must be a string of at most {LOG_LINE_MAX_CHARS} characters", e)
+
+    excl = d.get("dataExclusions")
+    if excl is None:
+        return
+    if not isinstance(excl, list):
+        check(False, "dataExclusions must be a list", e)
+        return
+    for i, entry in enumerate(excl):
+        entry = entry if isinstance(entry, dict) else {}
+        check(_positive_int(entry.get("activityId")),
+              f"dataExclusions[{i}].activityId must be a positive integer", e)
+        reason = entry.get("reason")
+        check(isinstance(reason, str) and reason.strip() != "",
+              f"dataExclusions[{i}].reason must be a non-empty string", e)
+
+
 def validate(d: dict) -> list[str]:
     e: list[str] = []
     h = d.get("history", {})
@@ -235,8 +274,9 @@ def validate(d: dict) -> list[str]:
         check(abs(d["profile"]["vo2maxCurrent"] - vo2[-1]) < 0.05,
               "profile.vo2maxCurrent must equal history.vo2max[-1]", e)
 
-    # goal pace ≈ goalTime ÷ distance
-    race = d.get("race", {})
+    # goal pace ≈ goalTime ÷ distance. No race is an open season (season-cockpit
+    # D9), a normal state with nothing to check.
+    race = d.get("race") or {}
     if race.get("goalTime") and race.get("distanceKm"):
         parts = [int(x) for x in race["goalTime"].split(":")]
         secs = parts[0] * 3600 + parts[1] * 60 + parts[2] if len(parts) == 3 else parts[0] * 60 + parts[1]
@@ -244,9 +284,12 @@ def validate(d: dict) -> list[str]:
         check(abs(expected - race["goalPaceSecPerKm"]) <= 3,
               f"race.goalPaceSecPerKm ({race['goalPaceSecPerKm']}) ≠ goalTime÷distance (~{expected:.0f})", e)
 
-    # plan block — one row per week, each optionally carrying a 7-day `days` plan
-    block = d.get("block", [])
-    check(isinstance(block, list) and len(block) > 0, "block must be a non-empty list of weeks", e)
+    # plan block — one row per week, each optionally carrying a 7-day `days` plan.
+    # Empty only in an open season: a race always has weeks leading to it.
+    block = d.get("block")
+    check(isinstance(block, list), "block must be a list of weeks", e)
+    if isinstance(block, list) and not block:
+        check(d.get("race") is None, "block must be non-empty while a race is set", e)
     for b in block if isinstance(block, list) else []:
         for key in ("wk", "label", "mon", "sun", "phase", "km", "long", "focus"):
             check(key in b, f"block week {b.get('wk', '?')} missing '{key}'", e)
@@ -264,6 +307,8 @@ def validate(d: dict) -> list[str]:
             segs = day.get("segments")
             check(segs is None or (isinstance(segs, list) and all("label" in s and "val" in s for s in segs)),
                   f"{b.get('wk', '?')} {day.get('day', '?')} segments must be a list of {{label, val}}", e)
+
+    validate_coach_fields(d, e)
 
     # flattened weekPlan alias (running-data.js) — coach-read resolves runs to plan days by date
     wp = d.get("weekPlan", [])

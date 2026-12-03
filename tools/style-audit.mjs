@@ -87,7 +87,10 @@ const LAYOUT = {
 const PROGRESS_LAYOUT = {
   "#sec-charts": { 1920: [2, 5], 1600: [2, 5], 1200: [2, 4], 768: [1, 2], 390: 1, 360: 1 },
 };
-const PROGRESS_REQUIRED = ["#sec-records", "#sec-yoy"];
+// season-cockpit D4: the long-range charts the cockpit gave up live here now —
+// the streak heatmap, load + HR zones, and the recovery group (the fixture
+// carries heatmapKm, hrZones and history.sleep, so absence is a regression).
+const PROGRESS_REQUIRED = ["#sec-records", "#sec-yoy", "#sec-heat", "#sec-load", "#card-zones", "#sec-body"];
 
 // Topbar parity (design D8): markup is duplicated per page, so these computed
 // styles must stay identical between the cockpit and every other page.
@@ -478,7 +481,7 @@ try {
         const p = document.querySelector("#drill-panel");
         return p && (p.querySelectorAll("a.drill-run").length > 0
           || p.innerText.includes("Archive offline")
-          || p.innerText.includes("No run put time"));
+          || p.innerText.includes("No run in the band"));
       }, null, { timeout: 15000 }).catch(() => null);
       if (!check(settled != null, `${width} /progress drill panel opened on keyboard drill`)) continue;
       const m = await page.evaluate(() => {

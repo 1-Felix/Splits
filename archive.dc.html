@@ -21,7 +21,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./vendor/icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="./vendor/icons/apple-touch-180.png">
-<meta name="theme-color" content="#0E0F12">
+<meta name="theme-color" content="#F5F6F2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="./dashboard.css">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--bg,#0E0F12)}
+  body{background:var(--bg,#F5F6F2)}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
   ::-webkit-scrollbar{height:9px;width:9px}
   ::-webkit-scrollbar-thumb{background:var(--line);border-radius:var(--r-md)}
@@ -48,14 +48,8 @@
   <!-- ===== TOP BAR ===== -->
   <header class="topbar">
     <div style="display:flex;align-items:center;gap:var(--sp-3)">
-      <div style="width:34px;height:34px;border-radius:var(--r-md);background:var(--accent);display:flex;align-items:center;justify-content:center;overflow:hidden">
-        <div style="width:14px;height:3px;background:#0E0F12;transform:skewX(-22deg);box-shadow:0 6px 0 #0E0F12,0 -6px 0 #0E0F12"></div>
-      </div>
-      <div style="line-height:1">
-        <div style="font-weight:900;font-size:var(--fs-xl);letter-spacing:-.04em">SPLITS</div>
-        <div style="font-size:var(--fs-2xs);letter-spacing:.22em;color:var(--sub);font-weight:600;margin-top:var(--sp-0)">TRAINING OS</div>
-      </div>
-      <div style="width:1px;height:26px;background:var(--line);margin:0 var(--sp-1)"></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">SPLITS</span></div>
+      <div class="brand-rule"></div>
       <h1 class="topbar-title">Archive</h1>
     </div>
     <div class="topbar-actions">
@@ -100,7 +94,7 @@
 
     <!-- not-ready states: loading / archive offline -->
     <sc-for list="{{ notReady }}" as="nr" hint-placeholder-count="0">
-      <div style="padding:var(--sp-4);border:1px dashed {{ nr.color }};border-radius:var(--r-md);margin-top:var(--sp-2)">
+      <div style="padding:var(--sp-4);border:1px dashed var(--faint);border-radius:var(--r-md);margin-top:var(--sp-2)">
         <div style="font-size:var(--fs-base);font-weight:700;color:{{ nr.color }}">{{ nr.title }}</div>
         <div style="font-size:var(--fs-sm);color:var(--sub);font-weight:500;margin-top:var(--sp-1);line-height:1.5">{{ nr.body }}</div>
         <sc-for list="{{ nr.retry }}" as="rt" hint-placeholder-count="0">
@@ -111,7 +105,7 @@
 
     <!-- explicit empty state: the filters matched nothing, and stay usable -->
     <sc-for list="{{ empty }}" as="em" hint-placeholder-count="0">
-      <div style="padding:var(--sp-4);border:1px dashed var(--line);border-radius:var(--r-md);color:var(--sub);font-size:var(--fs-sm);font-weight:600;margin-top:var(--sp-2)">
+      <div style="padding:var(--sp-4);border:1px dashed var(--faint);border-radius:var(--r-md);color:var(--sub);font-size:var(--fs-sm);font-weight:600;margin-top:var(--sp-2)">
         No archived activity matches these filters — adjust the search, type, or year above.
       </div>
     </sc-for>
@@ -120,8 +114,8 @@
     <sc-for list="{{ listWrap }}" as="lw" hint-placeholder-count="0">
       <div>
         <div class="arch-head" style="margin-top:var(--sp-2)">
-          <span></span><span>DATE</span><span>ACTIVITY</span><span>TYPE</span>
-          <span class="arch-measures"><span>KM</span><span>TIME</span><span>PACE</span><span>HR</span></span>
+          <span></span><span>Date</span><span>Activity</span><span>Type</span>
+          <span class="arch-measures"><span>km</span><span>Time</span><span>Pace</span><span>HR</span></span>
         </div>
         <sc-for list="{{ lw.rows }}" as="r" hint-placeholder-count="8">
           <!-- data-target-host: the ROW is this link's activation area (the
@@ -163,7 +157,7 @@
           </div>
         </sc-for>
         <sc-for list="{{ lw.moreFail }}" as="mf" hint-placeholder-count="0">
-          <div style="display:flex;align-items:center;gap:var(--sp-3);justify-content:center;margin-top:var(--sp-4);font-size:var(--fs-sm);color:var(--warn);font-weight:600">
+          <div style="display:flex;align-items:center;gap:var(--sp-3);justify-content:center;margin-top:var(--sp-4);font-size:var(--fs-sm);color:var(--sub);font-weight:600">
             Archive unavailable — the rows above are still what they were.
             <button class="wk-back" onClick="{{ mf.go }}">Try again</button>
           </div>
@@ -227,7 +221,7 @@ class Component extends DCLogic {
     const q = p.get('q') || '';
     const place = Component.readPlace();
     return {
-      theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'volt',
+      theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper',
       type: p.get('type') || '', year: p.get('year') || '', q, qInput: q,
       rows: [], total: null, nextOffset: null,
       status: 'loading', moreStatus: null,
@@ -404,7 +398,7 @@ class Component extends DCLogic {
     if (this.state.status === 'loading') {
       notReady = [{ title: 'Loading the archive…', body: 'Fetching activities from the archive.', color: 'var(--sub)', retry: [] }];
     } else if (this.state.status === 'offline') {
-      notReady = [{ title: 'Archive offline', body: 'The activity archive isn’t reachable right now. The rest of SPLITS keeps working — try again once the archive volume is back.', color: 'var(--warn)', retry: [{ go: this.retry }] }];
+      notReady = [{ title: 'Archive offline', body: 'The activity archive isn’t reachable right now. The rest of SPLITS keeps working — try again once the archive volume is back.', color: 'var(--ink)', retry: [{ go: this.retry }] }];
     } else if (this.state.status === 'absent') {
       notReady = [{ title: 'No archive on this instance', body: 'This SPLITS instance runs on ingested watch data and keeps no activity archive — run details live on the cockpit’s run cards instead.', color: 'var(--sub)', retry: [] }];
     } else if (!this.state.rows.length) {
@@ -427,7 +421,7 @@ class Component extends DCLogic {
         const measure = (k, v) => (v == null ? { k: '', v: '' } : { k, v });
         return {
           date,
-          typeLabel: run ? 'RUN' : String(a.type || '—').replace(/_/g, ' ').replace(' training', '').toUpperCase(),
+          typeLabel: run ? 'Run' : String(a.type || '—').replace(/_/g, ' ').replace(' training', '').replace(/^./, (c) => c.toUpperCase()),
           measures: [
             measure('km', km != null ? km.toFixed(1) : null),
             measure('time', a.durationS != null ? this.fmtHMS(a.durationS) : null),
@@ -441,7 +435,7 @@ class Component extends DCLogic {
           plain: run ? [] : [{ name }],
           // add-interval-lens: the label is the friendlier read when present
           // (e.g. "5×1 km"); otherwise the bare shape word is still worth a
-          // chip, but "steady" carries no news — the type badge already says RUN
+          // chip, but "steady" carries no news — the type badge already says Run
           shape: a.intervalLabel ? [{ t: a.intervalLabel }]
                : (a.intervalShape && a.intervalShape !== 'steady'
                   ? [{ t: a.intervalShape }] : []),

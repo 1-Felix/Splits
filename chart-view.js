@@ -20,6 +20,7 @@
  */
 
 export function renderChart(spec, React) {
+  if (spec.collecting) return renderCollecting(spec, React);
   const h = React.createElement;
   const { frame, plot, hover } = spec;
   const W = frame.w, H = frame.h;
@@ -58,7 +59,7 @@ export function renderChart(spec, React) {
     svgKids.push(h("rect", {
       key: "repband-" + i, className: "rep-band",
       x: b.x, y: plot.y, width: b.width, height: plot.h,
-      fill: "var(--accentFade)", "aria-hidden": "true",
+      fill: "var(--panel2)", "aria-hidden": "true",
     }));
   });
 
@@ -77,15 +78,12 @@ export function renderChart(spec, React) {
     }, t.label));
   });
   if (spec.y.label) {
-    // INSIDE the reserved headroom, not above it. `top: py(plot.y) - 9px` with
-    // translateY(-100%) put the label its own height ABOVE that band, which on
-    // a stack landed it on top of the track caption of the track above — the
-    // "bpm" over "HEART RATE" collision, visible at every width, not only on a
-    // phone. buildSpec reserves 10 frame units of headroom for exactly this,
-    // so sit in them.
+    // Inside the headroom buildSpec reserves (18 frame units), anchored by its
+    // bottom edge 7 CSS px above the plot top: the top tick label is centred on
+    // the plot top and reaches 5.5 px above it, so the unit never sits on it.
     html.push(h("span", {
       key: "ydir", className: "chart-ytick",
-      style: { position: "absolute", left: 0, width: "calc(" + px(plot.x) + " - 5px)", top: py(plot.y - 10), textAlign: "right", opacity: 0.85 },
+      style: { position: "absolute", left: 0, width: "calc(" + px(plot.x) + " - 5px)", top: py(plot.y), transform: "translateY(calc(-100% - 7px))", textAlign: "right", opacity: 0.85 },
     }, spec.y.label));
   }
 
@@ -94,7 +92,7 @@ export function renderChart(spec, React) {
     if (l.kind === "band") {
       svgKids.push(h("path", {
         key: "L" + li, d: l.d,
-        style: { fill: l.fill || (l.role === "ribbon" ? "var(--accentFade)" : "var(--grid)") },
+        style: { fill: l.fill || (l.role === "ribbon" ? "color-mix(in srgb, var(--ink) 9%, transparent)" : "var(--grid)") },
         opacity: l.opacity != null ? l.opacity : (l.role === "ribbon" ? 1 : 0.9),
       }));
     } else if (l.kind === "rule") {
@@ -118,7 +116,11 @@ export function renderChart(spec, React) {
       });
     } else if (l.kind === "bars") {
       l.bars.forEach((b, bi) => {
-        svgKids.push(h("rect", { key: "L" + li + "b" + bi, x: b.x, y: b.y, width: b.w, height: b.h, rx: 1.5, style: { fill: b.color } }));
+        // a suspect reading is drawn, not hidden: a dotted outline, no fill
+        svgKids.push(h("rect", { key: "L" + li + "b" + bi, x: b.x, y: b.y, width: b.w, height: b.h, rx: 1.5,
+          style: b.suspect
+            ? { fill: "none", stroke: b.color, strokeWidth: 1.5, strokeDasharray: "2 2", vectorEffect: "non-scaling-stroke" }
+            : { fill: b.color } }));
       });
     } else if (l.kind === "dots") {
       l.dots.forEach((d, di) => {
@@ -369,7 +371,7 @@ export function renderChart(spec, React) {
         }, r.t)
       : h("div", {
           key: "r" + ri,
-          style: { color: r.em ? "var(--ink)" : "var(--sub)", fontWeight: r.em ? "800" : "600", fontFamily: "'JetBrains Mono',monospace" },
+          style: { color: r.em ? "var(--ink)" : "var(--sub)", fontWeight: r.em ? "800" : "600", fontFamily: "inherit" },
         }, r.t))));
   }
 
@@ -381,6 +383,35 @@ export function renderChart(spec, React) {
 
   return h("div", { className: "chart-frame" },
     ...(legend ? [legend] : []), plotBox);
+}
+
+// ── collecting state (season-cockpit D7): the chart a thin series gets
+// instead of a line. One mark per point the policy needs, filled for the
+// points that exist and dotted for the ones still to come (outline = what is
+// owed, fill = what is there), beside the same count in words. Inline styles,
+// so it reads the same on every page that hosts a chart.
+function renderCollecting(spec, React) {
+  const h = React.createElement;
+  const { have, need, unit } = spec.collecting;
+  const marks = Array.from({ length: need }, (_, i) => h("span", {
+    key: "m" + i, "data-collected": i < have ? "1" : "0",
+    style: {
+      display: "inline-block", width: "10px", height: "10px", borderRadius: "2px",
+      background: i < have ? "var(--sub)" : "transparent",
+      border: i < have ? "1px solid var(--sub)" : "1px dotted var(--faint, var(--sub))",
+    },
+  }));
+  const count = have + " of " + need + " " + unit;
+  return h("div", {
+    className: "chart-frame chart-collecting", role: "img",
+    "aria-label": spec.a11y.label,
+    style: { display: "flex", alignItems: "center", gap: "var(--sp-3)", flexWrap: "wrap", padding: "var(--sp-3) 0" },
+  },
+    h("span", { key: "l", style: { fontSize: "var(--fs-sm)", fontWeight: 700, color: "var(--ink)",
+      padding: "2px 8px", border: "1px dotted var(--sub)", borderRadius: "var(--r-sm)" } }, "Collecting data"),
+    h("span", { key: "m", "aria-hidden": "true", style: { display: "inline-flex", gap: "3px" } }, ...marks),
+    h("span", { key: "c", style: { fontSize: "var(--fs-sm)", color: "var(--sub)", fontWeight: 600,
+      fontVariantNumeric: "tabular-nums" } }, count));
 }
 
 // ── the GPS trace (run-detail D2 + route-basemap): a projected polyline, with

@@ -106,7 +106,7 @@ try {
   assert.ok(!q0.headers["content-encoding"], "gzip;q=0 → no Content-Encoding");
 
   // ── woff2 is never double-compressed, and is served immutable ────────────────
-  const woff = await raw("/vendor/fonts/archivo-latin.woff2", { "Accept-Encoding": "gzip" });
+  const woff = await raw("/vendor/fonts/archivo-wdth-latin.woff2", { "Accept-Encoding": "gzip" });
   assert.strictEqual(woff.status, 200);
   assert.ok(!woff.headers["content-encoding"], "woff2 is never gzipped");
   assert.strictEqual(woff.headers["content-type"], "font/woff2", "woff2 keeps its MIME type");

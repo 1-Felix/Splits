@@ -592,6 +592,7 @@
  "readiness": {
   "score": 71,
   "status": "Ready",
+  "level": "Ready",
   "hrv": 0,
   "restingHR": 48,
   "sleepHours": 7.5,

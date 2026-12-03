@@ -6,7 +6,7 @@
 // sections in columns (LAYOUT). Every mark comes from cockpit-marks.js, so
 // the grammar (outline = plan, fill = done, accent = now) holds everywhere.
 
-import { ribbon, dayBar, dayHBar, zScale, splitBars, planBar, nights, usualBar, paceAxis } from "./cockpit-marks.js";
+import { ribbon, weekTrack, dayBar, dayHBar, zScale, splitBars, planBar, nights, usualBar, paceAxis } from "./cockpit-marks.js";
 
 // Which section sits where. `phone` is the one reading order; `desk` is three
 // columns (two on a tablet, the third spanning both), then `wide` rows across
@@ -102,6 +102,22 @@ export function renderCockpit(R, m, o) {
   const fact = (k, v, unit, key) => h("div", { key: key || k, className: "ck-fact" }, h("dt", null, k),
     h("dd", null, h("b", { className: "ck-num" }, v), unit ? h("span", { className: "ck-unit" }, " " + unit) : null));
 
+  // ── picking a week: press or drag across the ribbon's weeks ───────────────
+  // `n` slots share the element's width (the ribbon's open future takes slots
+  // that pick nothing); `cur` is the week on show.
+  const weeks = m.strip.ribbon.weeks;
+  const cur = Math.max(0, weeks.findIndex((w) => w.sel) >= 0 ? weeks.findIndex((w) => w.sel) : weeks.findIndex((w) => w.now));
+  const pickTo = (j) => { if (j >= 0 && j < weeks.length && j !== cur) o.onWeek(weeks[j].mon, Math.sign(j - cur)); };
+  const picker = (n) => {
+    const at = (e) => { const el = e.currentTarget, r = (el.querySelector("svg") || el).getBoundingClientRect();
+      return Math.floor(((e.clientX - r.left) / r.width) * n); };
+    return {
+      onPointerDown: (e) => { if (e.button > 0) return; if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId); pickTo(at(e)); },
+      onPointerMove: (e) => { if (e.currentTarget.hasPointerCapture && e.currentTarget.hasPointerCapture(e.pointerId)) pickTo(at(e)); },
+    };
+  };
+  const canPick = !!o.onWeek && !!m.week && weeks.length > 1;
+
   // ── state strip ───────────────────────────────────────────────────────────
   const strip = () => {
     const s = m.strip;
@@ -114,7 +130,9 @@ export function renderCockpit(R, m, o) {
       s.facts.length ? h("dl", { className: "ck-st-facts" }, s.facts.map(([k, v]) => h("div", { key: k }, h("dt", null, k), h("dd", null, v)))) : null);
     return h("section", { key: "strip", id: "ck-strip", "data-section": "strip", className: "ck-strip" + (s.count ? " has-count" : "") },
       desk ? left : h("div", { className: "ck-st-top" }, left, count),
-      h("div", { className: "ck-st-rb" }, ribbon(R, s.ribbon, Math.max(200, rbW), desk)),
+      h("div", { className: "ck-st-rb" }, desk && canPick
+        ? h("div", { className: "ck-rb-pick", ...picker(weeks.length + (s.ribbon.future || 0)) }, ribbon(R, s.ribbon, Math.max(200, rbW), desk))
+        : ribbon(R, s.ribbon, Math.max(200, rbW), desk)),
       desk ? count : null);
   };
 
@@ -313,13 +331,38 @@ export function renderCockpit(R, m, o) {
   // ── today, as a row (race week, race done) ───────────────────────────────
   const todaySmall = (W) => sec("today", null, ...today(false, W));
 
-  // ── the week ──────────────────────────────────────────────────────────────
+  // ── the week: this one, or any week of the ribbon ─────────────────────────
+  // Arrows step a week, "Today" comes back; a desk picks on the ribbon above,
+  // a phone on its own small ribbon here, a slider for touch and keys alike.
+  const stepIcon = (d) => h("svg", { viewBox: "0 0 16 16", width: 16, height: 16, "aria-hidden": "true" },
+    h("path", { d: d < 0 ? "M10 3 L5 8 L10 13" : "M6 3 L11 8 L6 13", fill: "none", stroke: "currentColor", strokeWidth: 1.8,
+      strokeLinecap: "round", strokeLinejoin: "round" }));
+  const weekHead = (nav) => h("div", { key: "hd", className: "ck-wk-head" },
+    h("div", { className: "ck-wk-title", "aria-live": "polite" }, lbl(nav.title, nav.when || null)),
+    h("div", { className: "ck-wk-nav" },
+      nav.home ? null : h("button", { type: "button", className: "ck-wk-home", onClick: () => o.onWeek(null, cur > weeks.findIndex((w) => w.now) ? -1 : 1) }, "Today"),
+      h("button", { type: "button", className: "ck-wk-step", "aria-label": "Previous week", disabled: !nav.prev, onClick: () => o.onWeek(nav.prev, -1) }, stepIcon(-1)),
+      h("button", { type: "button", className: "ck-wk-step", "aria-label": "Next week", disabled: !nav.next, onClick: () => o.onWeek(nav.next, 1) }, stepIcon(1))));
+  const KEY_STEP = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -4, PageUp: 4 };
+  const track = (nav, W) => h("div", { key: "tr", className: "ck-wk-track", role: "slider", tabIndex: 0, "aria-label": "Week",
+      "aria-valuemin": 1, "aria-valuemax": weeks.length, "aria-valuenow": cur + 1, "aria-valuetext": nav.title + (nav.when ? ", " + nav.when : ""),
+      ...picker(weeks.length),
+      onKeyDown: (e) => {
+        const j = e.key === "Home" ? 0 : e.key === "End" ? weeks.length - 1 : KEY_STEP[e.key] != null ? Math.max(0, Math.min(weeks.length - 1, cur + KEY_STEP[e.key])) : null;
+        if (j == null) return;
+        e.preventDefault();
+        pickTo(j);
+      } },
+    weekTrack(R, weeks, W));
   const week = (W) => {
     const w = m.week;
     if (!w) return null;
+    const nav = canPick ? w.nav : null;
+    const body = w.days.some((d) => d.day) ? [agenda(w.days, w.max, W)] : [dayStrip(w.days, w.max, W), ...stripRun(w.days, W, "week")];
     return sec("week", null,
-      w.mode === "plan" ? lbl("This week", w.wk) : lbl("Last 7 days"),
-      ...(w.days.some((d) => d.day) ? [agenda(w.days, w.max, W)] : [dayStrip(w.days, w.max, W), ...stripRun(w.days, W, "week")]),
+      nav ? weekHead(nav) : w.mode === "plan" ? lbl("This week", w.wk) : lbl("Last 7 days"),
+      nav && !desk ? track(nav, W) : null,
+      ...(nav ? [h("div", { key: "b:" + nav.mon, className: "ck-wk-body" + (o.weekDir ? " is-step " + (o.weekDir > 0 ? "from-next" : "from-prev") : "") }, ...body)] : body),
       drillIn("week"));
   };
 

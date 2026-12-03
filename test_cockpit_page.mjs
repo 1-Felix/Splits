@@ -492,6 +492,56 @@ try {
     await ctx.close();
   }
 
+  // ── any week of the ribbon: arrows, Today, the ribbon (desk), the slider (phone)
+  step = "pick a week";
+  {
+    const title = (page) => page.innerText("#ck-week .ck-wk-title").then((t) => t.replace(/\s+/g, " ").trim());
+    const { ctx, page } = await openAt(browser, "2026-07-29", WIDE, errs);
+    const today = page.getByRole("button", { name: "Today", exact: true });
+    const next = page.getByRole("button", { name: "Next week" });
+    assert.strictEqual(await title(page), "This week Wk 2 · 27 Jul – 2 Aug");
+    assert.strictEqual(await today.count(), 0, "on this week there is nothing to come back to");
+    await next.click();
+    assert.strictEqual(await title(page), "Next week Wk 3 · 3–9 Aug · 12 km planned");
+    assert.match(await page.innerText("#ck-week"), /Shakeout[\s\S]*Race day — Lakeside/, "the week shows its own sessions");
+    assert.strictEqual(await page.locator("#ck-strip .ck-rb-sel").count(), 1, "the ribbon marks the week on show");
+    assert.ok(await next.isDisabled(), "the ribbon's last week ends the way on");
+    await page.locator("#ck-week .ck-ag-row").last().click();
+    assert.strictEqual(await page.locator("#ck-week .ck-ag-row").last().getAttribute("aria-expanded"), "true");
+    assert.strictEqual(await page.locator("#ck-week .ck-detail").count(), 1, "a later day opens in place");
+    await today.click();
+    assert.strictEqual(await title(page), "This week Wk 2 · 27 Jul – 2 Aug", "Today comes back");
+    assert.strictEqual(await page.locator("#ck-strip .ck-rb-sel").count(), 0);
+    await page.locator("#ck-strip").scrollIntoViewIfNeeded();
+    const rb = await page.locator("#ck-strip .ck-rb-pick svg").boundingBox();
+    await page.mouse.click(rb.x + rb.width / 6, rb.y + rb.height / 2);
+    assert.match(await title(page), /^Last week Wk 1 · 20–26 Jul/, "a click on the ribbon picks its week");
+    assert.strictEqual(await page.locator("#ck-week .ck-wk-track").count(), 0, "a desk picks on the ribbon, no second one");
+    await ctx.close();
+  }
+  {
+    const title = (page) => page.innerText("#ck-week .ck-wk-title").then((t) => t.replace(/\s+/g, " ").trim());
+    const { ctx, page } = await openAt(browser, "2026-07-29", PHONE, errs, true);
+    const track = page.getByRole("slider", { name: "Week" });
+    assert.strictEqual(await track.getAttribute("aria-valuenow"), "2");
+    assert.strictEqual(await track.getAttribute("aria-valuemax"), "3");
+    const b = await track.boundingBox();
+    await track.tap({ position: { x: b.width - 4, y: b.height / 2 } });
+    assert.strictEqual(await title(page), "Next week Wk 3 · 3–9 Aug · 12 km planned", "a tap on the slider picks its week");
+    assert.strictEqual(await track.getAttribute("aria-valuetext"), "Next week, Wk 3 · 3–9 Aug · 12 km planned");
+    await track.focus();
+    await page.keyboard.press("Home");
+    assert.match(await title(page), /^Last week/, "the slider takes keys too");
+    for (const el of await page.locator("#ck-week .ck-wk-nav button").all()) {
+      const r = await el.boundingBox();
+      assert.ok(r.width >= 44 && r.height >= 44, "a phone's week buttons are thumb-sized: " + JSON.stringify(r));
+    }
+    const ribbon = await page.locator("#ck-strip svg.ck-ribbon").boundingBox();
+    await page.touchscreen.tap(ribbon.x + ribbon.width - 4, ribbon.y + ribbon.height / 2);
+    assert.match(await title(page), /^Last week/, "a phone's top ribbon only shows its card");
+    await ctx.close();
+  }
+
   // ── a click focuses the year (its keys work) but draws no ring ─────────────
   step = "year focus";
   {

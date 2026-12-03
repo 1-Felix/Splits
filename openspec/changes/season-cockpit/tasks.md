@@ -39,13 +39,17 @@
 - [x] 6.6 Run links: a run day's bar opens the run in place (the recent-run view); PB marks link by activity id; opened run days, the last run, opened recent runs and the race result look their date up (one run opens, several list in place); no archive, no link.
 - [x] 6.7 A mouse or touch focus on a chart draws no ring; the keyboard keeps it.
 
+## 6c. Any week on show (Felix, after go-live)
+- [x] 6.8 `cockpitModel(D, today, { weekMon })`: the week on show and its `nav` (title, dates, km, prev/next within the ribbon); the ribbon marks it.
+- [x] 6.9 Week heading with arrows and "Today"; a wide screen picks on the ribbon (press or drag), a phone on a slider of the ribbon's weeks in the week section.
+
 ## 7. Coach skill
 - [x] 7.1 `/coach` write contract: `athleteNote` (second person, ≤3 sentences, plain words) and a `line` on every new log entry.
 
-## 8. Data patch (not applied)
+## 8. Data patch (applied 2026-12-03)
 - [x] 8.1 A patch for both live plan files: athlete notes, log lines, Max's `dataExclusions`.
 
 ## 9. Verification
 - [x] 9.1 `pnpm test`, `pnpm run test:layout`, pytest all green.
 - [x] 9.2 Screenshots of every phase for both athletes at 390 and 1440, before and after.
-- [ ] 9.3 Real-phone check on both instances (carried from make-mobile-native 10.7) after deploy.
+- [x] 9.3 Real-phone check on both instances (carried from make-mobile-native 10.7) after deploy.

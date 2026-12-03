@@ -173,6 +173,24 @@
   .ck-d-bar{display:flex;align-items:flex-end;justify-content:center;margin-top:6px}
   .ck-d-word{max-width:100%;overflow:hidden;font-size:11px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
   .ck-d-word.is-missed{font-weight:500;color:var(--ck-faint)}
+  .ck-wk-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .ck-wk-head .ck-lbl{margin-bottom:0}
+  .ck-wk-title{min-width:0}
+  .ck-wk-nav{display:flex;align-items:center;gap:2px;flex:none;margin:-6px -8px -6px 0}
+  .ck-wk-step{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--ink);cursor:pointer}
+  .ck-wk-step:disabled{opacity:.3;cursor:default}
+  .ck-wk-home{min-height:32px;margin-right:6px;padding:0 4px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  @media (hover:hover){.ck-wk-step:hover:not(:disabled){background:var(--line)}.ck-wk-home:hover{color:var(--accent)}}
+  .ck--phone .ck-wk-step,.ck--phone .ck-wk-home{min-height:44px}
+  .ck--phone .ck-wk-step{width:44px}
+  .ck-rb-pick{cursor:pointer;touch-action:pan-y}
+  .ck-wk-track{margin:-2px 0 10px;padding:4px 0;border-radius:4px;cursor:pointer;touch-action:pan-y;outline-offset:4px}
+  .ck-wk-track:focus:not(:focus-visible){outline:none}
+  .ck-wk-body.is-step{animation:ck-wk-in .2s ease-out}
+  .ck-wk-body.from-next{--ck-wk-dx:14px}
+  .ck-wk-body.from-prev{--ck-wk-dx:-14px}
+  @keyframes ck-wk-in{from{opacity:.25;transform:translateX(var(--ck-wk-dx,0))}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.ck-wk-body.is-step{animation:none}}
   .ck-agenda{margin:0;padding:0;border-top:1px solid var(--line);list-style:none}
   .ck-ag-row{display:grid;grid-template-columns:50px 48px minmax(0,1fr) auto 12px;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font:inherit;text-align:left}
   .ck-ag-row.is-today{box-shadow:inset 3px 0 0 var(--accent)}
@@ -330,13 +348,20 @@
 class Component extends DCLogic {
   // theme, registry, sync machine, greeting and nav all live in topbar.js
   // (shared across pages, design D8); this component only holds the state.
-  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper', data: null, expandedRun: null, openDay: null, hover: null, dayDrill: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false };
+  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper', data: null, expandedRun: null, openDay: null, weekMon: null, weekDir: 0, hover: null, dayDrill: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false };
 
   tb() { return window.SplitsTopbar; }
 
   setTheme = (name) => { this.tb() && this.tb().persistTheme(name); this.setState({ theme: name }); };
   toggleRun = (i) => { this.setState({ expandedRun: this.state.expandedRun === i ? null : i }); };
   toggleDay = (k) => { this.setState({ openDay: this.state.openDay === k ? null : k }); };
+  // the week on show (null = this week); a day the old week had open closes
+  pickWeek = (mon, dir) => {
+    if (mon === this.state.weekMon) return;
+    this.setState((s) => ({ weekMon: mon, weekDir: dir || 0,
+      openDay: /^(wk|rd):/.test(s.openDay || '') ? null : s.openDay,
+      dayDrill: s.dayDrill && s.dayDrill.from === 'week' ? null : s.dayDrill }));
+  };
 
   // ---- the year grid's hover: the chart engine's pattern (progress twin) ----
   hoverPoint = (chart, i) => { const h = this.state.hover; if (h && h.pinned) return; this.setState({ hover: { chart, i, pinned: false } }); };
@@ -674,11 +699,12 @@ class Component extends DCLogic {
     this._heatSpec = null;
     if (R && this._model && this._view) {
       const lay = this.layout(), V = this._view;
-      const m = this._model.cockpitModel(D, displayToday);
+      const m = this._model.cockpitModel(D, displayToday, { weekMon: this.state.weekMon });
       const room = lay.mode === 'desk' ? lay.cw - V.YEAR_HEAD - V.YEAR_GAP : lay.cw;
       body = V.renderCockpit(R, m, {
         mode: lay.mode, cw: lay.cw, expandedRun: this.state.expandedRun, openDay: this.state.openDay,
         onRun: this.toggleRun, onDay: this.toggleDay, onNote: this.openNote, onLog: this.openLog,
+        onWeek: this.pickWeek, weekDir: this.state.weekDir,
         year: this.yearChart(m.year, room, lay.mode),
         archive: this.state.archiveAvail !== false,
         onRunDay: (from, iso, label) => this.lookupDay(from, iso, iso, label),

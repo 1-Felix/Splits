@@ -34,7 +34,9 @@
  * ========================================================================== */
 
 export const planData = {
-  /* ------------------------------------------------------------------- race */
+  /* ------------------------------------------------------------------- race
+   * Optional. With no goal race, set `race: null` (or leave it out): that is an
+   * open season, a normal state, and the `block` may then be empty (`[]`). */
   race: {
     name: "Half Marathon",
     location: "Lakeside Half",
@@ -218,15 +220,30 @@ export const planData = {
   ],
 
   /* -------------------------------------------------------------- the coach
-   * `note` = current focus. `log` = adjustment feed, most-recent first. */
+   * `athleteNote` = what the athlete reads on the cockpit: written to them
+   *   ("you"), at most three sentences and 320 characters, plain words.
+   * `note` = current focus, the coach's fuller view (one tap away).
+   * `log` = adjustment feed, most-recent first. Each entry's `text` is the
+   *   coach's full record; its optional `line` (≤100 characters) says what
+   *   changed in one line, and is what the athlete sees. */
   coach: {
+    athleteNote: "Build your weekly volume one easy run at a time. Keep the Friday reps controlled, not all-out.",
     headline: "Base is in — build volume, keep the speed.",
     note: "This is a sample plan to get you started. Point the sync at your Garmin account, then edit this plan — the race, the weekly sessions, the block arc, and these coach notes — to match your goal. Keep the whole block written out to race day and adjust it as training happens: the nightly sync scores every planned day against your actual runs and briefs the coach on what changed. The dashboard reads it live: change it, reload, done.",
     focus: ["Build weekly volume", "Add a 4th easy run", "Long run → 20 km", "Keep 2–3× strength"],
     log: [
-      { date: "2026-06-29", text: "Sample entry — replace with your own coaching notes. Each entry appears in the Plan adjustments timeline, most-recent first." },
+      { date: "2026-06-29", line: "Sample plan set up: six weeks to race day.",
+        text: "Sample entry — replace with your own coaching notes. Each entry appears in the Plan adjustments timeline, most-recent first." },
     ],
   },
+
+  /* -------------------------------------------------------- data exclusions
+   * Activities the coach has ruled out of records: `{ activityId, reason }`,
+   * the id being the archive's activity id (the number in /run/<id>). The
+   * nightly sync leaves them out of best efforts, the records feed and the
+   * race trajectory, so the next-best effort takes their place. They stay in
+   * the archive and on /archive. */
+  dataExclusions: [],
 };
 
 export default planData;

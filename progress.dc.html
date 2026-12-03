@@ -21,7 +21,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./vendor/icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="./vendor/icons/apple-touch-180.png">
-<meta name="theme-color" content="#0E0F12">
+<meta name="theme-color" content="#F5F6F2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
@@ -34,11 +34,69 @@
 <link rel="stylesheet" href="./dashboard.css">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--bg,#0E0F12)}
+  body{background:var(--bg,#F5F6F2)}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
   @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   ::-webkit-scrollbar{height:9px;width:9px}
   ::-webkit-scrollbar-thumb{background:var(--line);border-radius:var(--r-md)}
+
+  /* ---- progress grammar (season-cockpit D8). Page-scoped: this sheet loads
+     on /progress only. Numbers are Archivo with tabular figures; monospace
+     stays inside tables (records wall, drill rows, day rows). Labels are
+     sentence case with no letter-spacing. A missing token falls back. ---- */
+  .app-root { font-variant-numeric: tabular-nums; }
+  .section-head h2 { letter-spacing: -.01em; }
+  .metric { font-family: 'Archivo', system-ui, sans-serif; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .metric-note { font-size: var(--fs-xs); color: var(--sub); font-weight: 600; }
+
+  /* heart-rate zones: zone, name, bar on the z ramp, minutes */
+  .zone-rows { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
+  .zone-row  { display: grid; grid-template-columns: 26px minmax(0, 6.5em) 1fr 34px; align-items: center; gap: var(--sp-2); }
+  .zone-k    { font-size: var(--fs-xs); font-weight: 800; }
+  .zone-l    { font-size: var(--fs-xs); color: var(--sub); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .zone-track { height: 14px; background: var(--line); border-radius: var(--r-sm); overflow: hidden; }
+  .zone-m    { text-align: right; font-size: var(--fs-sm); font-weight: 700; }
+
+
+  /* the block: outline = the plan, fill = what was done (blkMark) */
+  .blk-ph, .blk-tag, .blk-phase-label, .rec-unit-head, .rec-cell-k { letter-spacing: 0; }
+  .blk-ph, .blk-phase-label { color: var(--sub); font-weight: 700; }
+  .blk-tag { font-weight: 700; }
+  .blk-mark { font-family: inherit; display: inline-flex; }
+  .blk-box { position: relative; display: inline-block; width: 12px; height: 14px; border-radius: 2px; box-sizing: border-box; overflow: hidden; }
+  .blk-box-fill { position: absolute; left: 0; right: 0; bottom: 0; }
+  .blk-box--rest { height: 3px; margin-top: 11px; background: var(--line); }
+  .blk-none, .block-insufficient { color: var(--sub); }
+  .blk-km { font-family: inherit; }
+  .bd-status { display: inline-flex; align-items: center; gap: var(--sp-2); }
+  .block-run-link, .drill-archive, .rec-years-btn { color: var(--ink); }
+  .block-run-link, .drill-archive { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+  .blk-stat-v { font-weight: 800; font-size: var(--fs-lg); color: var(--ink); }
+  .blk-stat-k { font-size: var(--fs-2xs); font-weight: 600; color: var(--sub); margin-top: 2px; }
+  .blk-sub-head { font-size: var(--fs-xs); font-weight: 700; color: var(--sub); }
+  .blk-more { margin-top: var(--sp-1); padding: var(--sp-2); width: 100%; border: 1px dashed var(--line); border-radius: var(--r-md); background: transparent; color: var(--ink); font-family: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+  /* a phase label spans exactly the weeks it names: n segments + their gaps */
+  .blk-strip .blk-phase-label { flex: var(--n, 1) 1 0%; text-overflow: ellipsis; padding-right: 4px; }
+  @media (max-width: 700px) {
+    .blk-strip .blk-phase-label { flex: var(--n, 1) 0 calc(var(--n, 1) * 44px + (var(--n, 1) - 1) * 2px); }
+  }
+  @media (min-width: 701px) {
+    .blk-seg { height: 14px; border-radius: 2px; }
+    /* a collecting chart keeps the chart's place in the grid row */
+    .chart-collecting { min-height: 130px; }
+  }
+  @media (max-width: 700px) {
+    .blk-more { min-height: 44px; }
+    /* a past block's summary wraps as phrases, never mid-date */
+    .block-past { flex-wrap: wrap; row-gap: 2px; }
+    .block-past > span { white-space: nowrap; }
+    .block-past > span:first-child { flex: 1 1 100%; white-space: normal; }
+  }
+
+  /* records wear the record token, and only records do */
+  .rec-col-head, .rec-row-head { font-size: var(--fs-xs); font-weight: 700; color: var(--sub); align-self: center; }
+  .rec-col-head { padding: 0 var(--sp-2); }
+  .rec-feed-dist, .rec-feed-row:hover .rec-feed-dist { background: transparent; color: var(--record, var(--ink)); border: 1px solid var(--record, var(--line)); letter-spacing: 0; }
 </style>
 </helmet>
 
@@ -49,14 +107,8 @@
   <!-- ===== TOP BAR ===== -->
   <header class="topbar">
     <div style="display:flex;align-items:center;gap:var(--sp-3)">
-      <div style="width:34px;height:34px;border-radius:var(--r-md);background:var(--accent);display:flex;align-items:center;justify-content:center;overflow:hidden">
-        <div style="width:14px;height:3px;background:#0E0F12;transform:skewX(-22deg);box-shadow:0 6px 0 #0E0F12,0 -6px 0 #0E0F12"></div>
-      </div>
-      <div style="line-height:1">
-        <div style="font-weight:900;font-size:var(--fs-xl);letter-spacing:-.04em">SPLITS</div>
-        <div style="font-size:var(--fs-2xs);letter-spacing:.22em;color:var(--sub);font-weight:600;margin-top:var(--sp-0)">TRAINING OS</div>
-      </div>
-      <div style="width:1px;height:26px;background:var(--line);margin:0 var(--sp-1)"></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">SPLITS</span></div>
+      <div class="brand-rule"></div>
       <h1 class="topbar-title">{{ greeting }}</h1>
     </div>
     <div class="topbar-actions">
@@ -89,12 +141,38 @@
     </div>
   </sc-for>
 
+  <!-- ===== RACE (season-cockpit D4) — the goal race's half-marathon
+       trajectory: demonstrated (Riegel) vs the watch's model, the goal rule
+       and the gap between them. Present only while season.js says a race is
+       set AND the sync has a trajectory for it; otherwise absent, never an
+       empty card. -->
+  <sc-for list="{{ trajCard }}" as="tc" hint-placeholder-count="0">
+    <div class="section-head">
+      <h2>Race</h2>
+      <div class="rule"></div>
+      <span class="meta">{{ tc.meta }}</span>
+    </div>
+    <div id="sec-traj" class="card" style="margin-bottom:var(--sp-5)">
+      <div class="card-head" style="margin-bottom:var(--sp-2)">
+        <div>
+          <div class="card-title">Half-marathon projection</div>
+          <div class="card-sub">{{ tc.sub }}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="metric" style="font-size:var(--fs-2xl)">{{ tc.last }}</div>
+          <div class="metric-note">{{ tc.trend }}</div>
+        </div>
+      </div>
+      {{ tc.chart }}
+    </div>
+  </sc-for>
+
   <!-- ===== THE BLOCK (add-block-lens D6) — live report card + retrospectives;
        absent entirely when the data file carries no blockLens ===== -->
   <sc-for list="{{ blockSec }}" as="bs" hint-placeholder-count="0">
     <div>
       <div class="section-head">
-        <h2>THE BLOCK</h2>
+        <h2>The block</h2>
         <div class="rule"></div>
         <span class="meta">{{ bs.meta }}</span>
       </div>
@@ -102,11 +180,12 @@
     </div>
   </sc-for>
 
-  <!-- ===== VOLUME (relocated from the cockpit — THE LONG GAME) ===== -->
+  <!-- ===== TRAINING LOAD — volume, the year of run days, load and this
+       week's intensity mix ===== -->
   <div class="section-head">
-    <h2>THE LONG GAME</h2>
+    <h2>Training load</h2>
     <div class="rule"></div>
-    <span class="meta">{{ historyWindow }}</span>
+    <span class="meta">{{ loadMeta }}</span>
   </div>
 
   <div class="card" style="margin-bottom:var(--sp-4)">
@@ -115,65 +194,94 @@
         <div class="card-title">Weekly volume</div>
         <div class="card-sub">{{ vol.sub }}</div>
       </div>
-      <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl);letter-spacing:-.02em">{{ vol.lastKm }}<span style="font-size:var(--fs-sm);color:var(--sub)"> km</span></div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">this week</div></div>
+      <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl);letter-spacing:-.02em">{{ vol.lastKm }}<span style="font-size:var(--fs-sm);color:var(--sub)"> km</span></div><div class="metric-note">this week</div></div>
     </div>
     <div class="scope-row"><sc-for list="{{ vol.scopes }}" as="s" hint-placeholder-count="0"><button class="scope-chip" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}">{{ s.label }}</button></sc-for></div>
     {{ vol.chart }}
   </div>
 
-  <!-- ===== CHART GRID (relocated from the cockpit) ===== -->
+  <section id="sec-load" class="chart-grid">
+    <!-- FITNESS / FATIGUE -->
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">Fitness &amp; fatigue</div><div class="card-sub">Form {{ form.value }} · {{ fit.sub }}</div></div>
+      </div>
+      <div class="scope-row"><sc-for list="{{ fit.scopes }}" as="s" hint-placeholder-count="0"><button class="scope-chip" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}">{{ s.label }}</button></sc-for></div>
+      {{ fit.chart }}
+    </div>
+
+    <!-- HR ZONES this week (moved from the cockpit) — darker is harder: the
+         bars wear the z1..z5 intensity ramp. Hidden without hrZones. -->
+    <sc-if value="{{ hasZones }}">
+    <div id="card-zones" class="card">
+      <div class="card-head">
+        <div><div class="card-title">Heart-rate zones</div><div class="card-sub">{{ zones.sub }}</div></div>
+        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ zones.totalMin }}<span style="font-size:var(--fs-sm);color:var(--sub)"> min</span></div><div class="metric-note">this week</div></div>
+      </div>
+      <div class="zone-rows">
+        <sc-for list="{{ zones.rows }}" as="z" hint-placeholder-count="5">
+          <div class="zone-row" role="img" aria-label="{{ z.aria }}">
+            <span class="zone-k">Z{{ z.z }}</span>
+            <span class="zone-l">{{ z.label }}</span>
+            <div class="zone-track"><div style="height:100%;width:{{ z.pct }}%;background:{{ z.color }};border-radius:var(--r-sm)"></div></div>
+            <span class="zone-m">{{ z.min }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+    </sc-if>
+  </section>
+
+  <!-- ===== FITNESS — what the running itself says about the engine. A series
+       too thin to read shows a collecting state (chart-core minPoints). ===== -->
+  <div class="section-head">
+    <h2>Fitness</h2>
+    <div class="rule"></div>
+  </div>
+
   <section id="sec-charts" class="chart-grid">
 
     <!-- VO2 — hidden entirely when the telemetry has no vo2max (design D7) -->
     <sc-if value="{{ hasVo2 }}">
     <div class="card">
       <div class="card-head">
-        <div><div class="card-title">VO₂ max</div><div class="card-sub">Aerobic engine · {{ vo2.sub }}</div></div>
-        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl);color:var(--accent)">{{ vo2.last }}</div><div style="font-size:var(--fs-xs);color:{{ vo2.deltaColor }};font-weight:700">{{ vo2.delta }}</div></div>
+        <div><div class="card-title">VO₂ max</div><div class="card-sub">{{ vo2.sub }}</div></div>
+        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ vo2.last }}</div><div class="metric-note">{{ vo2.delta }}</div></div>
       </div>
       <div class="scope-row"><sc-for list="{{ vo2.scopes }}" as="s" hint-placeholder-count="0"><button class="scope-chip" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}">{{ s.label }}</button></sc-for></div>
       {{ vo2.chart }}
     </div>
     </sc-if>
 
-    <!-- PACE -->
+    <!-- PACE — the goal rule only while a race is set (season.js) -->
     <div class="card">
       <div class="card-head">
-        <div><div class="card-title">Avg run pace</div><div class="card-sub">Goal {{ race.goalPace }}/km dashed · {{ pace.sub }}</div></div>
-        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ pace.last }}</div><div style="font-size:var(--fs-xs);color:{{ pace.deltaColor }};font-weight:700">{{ pace.delta }}</div></div>
+        <div><div class="card-title">Avg run pace</div><div class="card-sub">{{ pace.sub }}</div></div>
+        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ pace.last }}</div><div class="metric-note">{{ pace.delta }}</div></div>
       </div>
       <div class="scope-row"><sc-for list="{{ pace.scopes }}" as="s" hint-placeholder-count="0"><button class="scope-chip" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}">{{ s.label }}</button></sc-for></div>
       {{ pace.chart }}
     </div>
 
-    <!-- FITNESS / FATIGUE -->
-    <div class="card">
-      <div class="card-head">
-        <div><div class="card-title">Fitness &amp; fatigue</div><div class="card-sub">Form (freshness) <span style="color:var(--accent)">{{ form.value }}</span> · {{ fit.sub }}</div></div>
-      </div>
-      <div class="scope-row"><sc-for list="{{ fit.scopes }}" as="s" hint-placeholder-count="0"><button class="scope-chip" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}">{{ s.label }}</button></sc-for></div>
-      {{ fit.chart }}
-    </div>
-
     <!-- CADENCE -->
     <div class="card">
       <div class="card-head">
-        <div><div class="card-title">Cadence</div><div class="card-sub">Steps / min · {{ cad.sub }}</div></div>
-        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ cad.last }}</div><div style="font-size:var(--fs-xs);color:{{ cad.deltaColor }};font-weight:700">{{ cad.delta }}</div></div>
+        <div><div class="card-title">Cadence</div><div class="card-sub">{{ cad.sub }}</div></div>
+        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ cad.last }}<span style="font-size:var(--fs-sm);color:var(--sub)"> spm</span></div><div class="metric-note">{{ cad.delta }}</div></div>
       </div>
       <div class="scope-row"><sc-for list="{{ cad.scopes }}" as="s" hint-placeholder-count="0"><button class="scope-chip" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}">{{ s.label }}</button></sc-for></div>
       {{ cad.chart }}
     </div>
 
-    <!-- ===== INSIGHTS (relocated) — hidden until the sync emits the
-         archive-computed `insights` block ===== -->
+    <!-- ===== INSIGHTS — hidden until the sync emits the archive-computed
+         `insights` block ===== -->
     <sc-if value="{{ hasInsights }}">
 
     <!-- PACE @ REFERENCE HR -->
     <div class="card">
       <div class="card-head">
-        <div><div class="card-title">Pace @ {{ eff.bandLabel }}</div><div class="card-sub">Aerobic efficiency · dot size = in-band minutes · gaps &amp; hollow dots = thin evidence · {{ eff.sub }}</div></div>
-        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl);color:var(--accent2)">{{ eff.last }}</div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:700">{{ eff.delta }}</div></div>
+        <div><div class="card-title">Pace @ {{ eff.bandLabel }}</div><div class="card-sub">{{ eff.sub }}</div></div>
+        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ eff.last }}</div><div class="metric-note">{{ eff.delta }}</div></div>
       </div>
       <div class="scope-row"><sc-for list="{{ eff.scopes }}" as="s" hint-placeholder-count="0"><button class="scope-chip" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}">{{ s.label }}</button></sc-for></div>
       {{ eff.chart }}
@@ -189,8 +297,8 @@
     <!-- CADENCE @ REFERENCE PACE -->
     <div class="card">
       <div class="card-head">
-        <div><div class="card-title">Cadence @ {{ cadRef.bandLabel }}</div><div class="card-sub">Form at easy pace · dot size = in-band minutes · gaps &amp; hollow dots = thin evidence · {{ cadRef.sub }}</div></div>
-        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ cadRef.last }}</div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:700">{{ cadRef.delta }}</div></div>
+        <div><div class="card-title">Cadence @ {{ cadRef.bandLabel }}</div><div class="card-sub">{{ cadRef.sub }}</div></div>
+        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ cadRef.last }}</div><div class="metric-note">{{ cadRef.delta }}</div></div>
       </div>
       <div class="scope-row"><sc-for list="{{ cadRef.scopes }}" as="s" hint-placeholder-count="0"><button class="scope-chip" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}">{{ s.label }}</button></sc-for></div>
       {{ cadRef.chart }}
@@ -200,44 +308,63 @@
       <div style="grid-column:1/-1">{{ pp.el }}</div>
     </sc-for>
 
-    <!-- RECORDS FEED -->
-    <div class="card">
-      <div class="card-head">
-        <div><div class="card-title">Records</div><div class="card-sub">Fastest efforts inside any outdoor run · from the archive</div></div>
-        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl);color:var(--accent)">{{ recs.count }}</div><div style="font-size:var(--fs-xs);color:var(--sub);font-weight:600">recent</div></div>
-      </div>
-      <div style="display:flex;flex-direction:column;margin-top:var(--sp-2)">
-        <sc-for list="{{ recs.rows }}" as="rec" hint-placeholder-count="0">
-          <a class="rec-feed-row" href="{{ rec.href }}" aria-label="{{ rec.aria }}">
-            <span class="rec-feed-dist">{{ rec.dist }}</span>
-            <span style="font-family:'JetBrains Mono';font-weight:700">{{ rec.newTime }}</span>
-            <span style="color:var(--sub);font-weight:500">was {{ rec.oldTime }}</span>
-            <span style="margin-left:auto;color:var(--sub);font-size:var(--fs-xs);font-weight:600">{{ rec.date }}</span>
-          </a>
-        </sc-for>
-        <sc-for list="{{ recs.empty }}" as="emp" hint-placeholder-count="0">
-          <div style="padding:var(--sp-4) 0;color:var(--sub);font-size:var(--fs-sm);font-weight:500;line-height:1.5">{{ emp.t }}</div>
-        </sc-for>
-      </div>
-    </div>
-
     </sc-if>
   </section>
 
+  <!-- ===== RECOVERY (moved from the cockpit) — the body signals together:
+       sleep, overnight HRV, resting HR. Two measures never share a frame
+       (chart-engine D5); each card hides when its series is absent. ===== -->
+  <sc-if value="{{ hasBody }}">
+  <div class="section-head">
+    <h2>Recovery</h2>
+    <div class="rule"></div>
+  </div>
+  <section id="sec-body" class="chart-grid">
+    <sc-if value="{{ hasSleep }}">
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">Sleep</div><div class="card-sub">{{ sleep.sub }}</div></div>
+        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ sleep.avgH }}<span style="font-size:var(--fs-sm);color:var(--sub)"> h</span></div><div class="metric-note">average</div></div>
+      </div>
+      {{ sleep.chart }}
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">HRV overnight</div><div class="card-sub">{{ hrv.sub }}</div></div>
+        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ hrv.last }}<span style="font-size:var(--fs-sm);color:var(--sub)"> ms</span></div><div class="metric-note">last night</div></div>
+      </div>
+      {{ hrv.chart }}
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ hasRhr }}">
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">Resting HR</div><div class="card-sub">{{ rhr.sub }}</div></div>
+        <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl)">{{ rhr.last }}<span style="font-size:var(--fs-sm);color:var(--sub)"> bpm</span></div><div class="metric-note">latest</div></div>
+      </div>
+      {{ rhr.chart }}
+    </div>
+    </sc-if>
+  </section>
+  </sc-if>
+
   <sc-if value="{{ hasInsights }}">
 
-  <!-- ===== RECORDS WALL ===== -->
+  <!-- ===== RECORDS — one source: insights.bestEfforts and recordsFeed (the
+       sync drops dataExclusions from both). A record wears the record token. -->
   <div class="section-head">
-    <h2>RECORDS</h2>
+    <h2>Records</h2>
     <div class="rule"></div>
-    <span class="meta">outdoor bests · from the archive</span>
+    <span class="meta">outdoor bests</span>
   </div>
 
   <div id="sec-records" class="card" style="margin-bottom:var(--sp-4)">
     <div class="card-head" style="margin-bottom:var(--sp-3)">
       <div>
         <div class="card-title">Records wall</div>
-        <div class="card-sub">All-time · last 90 days · by year — select a time to open that run's page</div>
+        <div class="card-sub">All-time · last 90 days · by year</div>
       </div>
     </div>
     <!-- wide: the whole wall as one grid -->
@@ -247,15 +374,15 @@
         <div style="{{ wall.gridStyle }}">
           <div></div>
           <sc-for list="{{ wall.head }}" as="hcol" hint-placeholder-count="5">
-            <div style="font-size:var(--fs-2xs);font-weight:800;letter-spacing:.08em;color:var(--sub);padding:0 var(--sp-2)">{{ hcol.t }}</div>
+            <div class="rec-col-head">{{ hcol.t }}</div>
           </sc-for>
         </div>
         <sc-for list="{{ wall.rows }}" as="wr" hint-placeholder-count="5">
           <div style="{{ wall.gridStyle }}">
-            <div style="font-size:var(--fs-2xs);font-weight:800;letter-spacing:.06em;color:var(--sub);align-self:center">{{ wr.dist }}</div>
+            <div class="rec-row-head">{{ wr.dist }}</div>
             <sc-for list="{{ wr.cells }}" as="c" hint-placeholder-count="5">
               <button class="rec-cell" onClick="{{ c.onClick }}" aria-label="{{ c.aria }}" style="{{ c.style }}">
-                <span style="font-family:'JetBrains Mono';font-weight:700;font-size:var(--fs-sm)">{{ c.time }}</span>
+                <span style="font-family:'JetBrains Mono';font-weight:700;font-size:var(--fs-sm);color:{{ c.timeColor }}">{{ c.time }}</span>
                 <span style="display:block;font-size:var(--fs-2xs);color:var(--sub);font-weight:600;margin-top:2px">{{ c.date }}</span>
               </button>
             </sc-for>
@@ -276,7 +403,7 @@
           <sc-for list="{{ u.primary }}" as="c" hint-placeholder-count="2">
             <button class="rec-cell" onClick="{{ c.onClick }}" aria-label="{{ c.aria }}" style="{{ c.style }}">
               <span class="rec-cell-k">{{ c.col }}</span>
-              <span class="rec-cell-t">{{ c.time }}</span>
+              <span class="rec-cell-t" style="color:{{ c.timeColor }}">{{ c.time }}</span>
               <span class="rec-cell-d">{{ c.date }}</span>
             </button>
           </sc-for>
@@ -293,8 +420,27 @@
         </sc-for>
       </div>
     </sc-for>
-    </div>
+  </div>
 
+  <!-- RECORDS FEED — the records as they fell, newest first -->
+  <div id="sec-recfeed" class="card" style="margin-bottom:var(--sp-4)">
+    <div class="card-head">
+      <div><div class="card-title">Records as they fell</div><div class="card-sub">Fastest efforts inside any outdoor run</div></div>
+      <div style="text-align:right"><div class="metric" style="font-size:var(--fs-2xl);color:{{ recs.countColor }}">{{ recs.count }}</div><div class="metric-note">recent</div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;margin-top:var(--sp-2)">
+      <sc-for list="{{ recs.rows }}" as="rec" hint-placeholder-count="0">
+        <a class="rec-feed-row" href="{{ rec.href }}" aria-label="{{ rec.aria }}">
+          <span class="rec-feed-dist">{{ rec.dist }}</span>
+          <span style="font-family:'JetBrains Mono';font-weight:700">{{ rec.newTime }}</span>
+          <span style="color:var(--sub);font-weight:500">was {{ rec.oldTime }}</span>
+          <span style="margin-left:auto;color:var(--sub);font-size:var(--fs-xs);font-weight:600">{{ rec.date }}</span>
+        </a>
+      </sc-for>
+      <sc-for list="{{ recs.empty }}" as="emp" hint-placeholder-count="0">
+        <div style="padding:var(--sp-4) 0;color:var(--sub);font-size:var(--fs-sm);font-weight:500">{{ emp.t }}</div>
+      </sc-for>
+    </div>
   </div>
 
   </sc-if>
@@ -303,16 +449,16 @@
 
   <!-- ===== YEAR OVER YEAR ===== -->
   <div class="section-head">
-    <h2>YEAR OVER YEAR</h2>
+    <h2>Year over year</h2>
     <div class="rule"></div>
-    <span class="meta">monthly volume · from the archive</span>
+    <span class="meta">monthly volume</span>
   </div>
 
   <div id="sec-yoy" class="card" style="margin-bottom:var(--sp-4)">
     <div class="card-head" style="margin-bottom:var(--sp-2)">
       <div>
         <div class="card-title">Monthly distance by year</div>
-        <div class="card-sub">One zero-anchored scale across every year · select a month for distance, runs and pace</div>
+        <div class="card-sub">One scale across every year</div>
       </div>
     </div>
     {{ yoy.chart }}
@@ -330,7 +476,7 @@
 class Component extends DCLogic {
   // theme, registry, sync machine, greeting and nav all live in topbar.js
   // (shared across pages, design D8); this component only holds the state.
-  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'volt', data: null, hover: null, panel: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false, scope: {}, blockWeek: null, blockPast: {}, blockPastOpen: null, blockCompare: [], wallOpen: null };
+  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper', data: null, hover: null, panel: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false, scope: {}, blockWeek: null, blockPast: {}, blockPastOpen: null, blockCompare: [], wallOpen: null };
 
   tb() { return window.SplitsTopbar; }
 
@@ -473,11 +619,11 @@ class Component extends DCLogic {
     if (!days.length) {
       const p = d.createElement('p');
       p.className = 'sheet-p';
-      p.textContent = 'This week has no days planned yet — the plan must stay detailed to race day.';
+      p.textContent = 'No days planned yet.';
       wrap.appendChild(p);
     }
     for (const day of days) {
-      const g = this.BLOCK_GLYPH[day.status] || this.BLOCK_GLYPH.pending;
+      const g = this.blkMarkOf(day).m;
       const row = d.createElement('div');
       row.className = 'block-day';
       const cell = (cls, text, color) => {
@@ -493,7 +639,8 @@ class Component extends DCLogic {
       cell('bd-plan', day.plannedKind
         ? (day.plannedKm ? day.plannedKm + ' km' : day.plannedKind) + (day.plannedLoad ? ' · ' + day.plannedLoad : '')
         : 'not planned');
-      cell('bd-status', g.t + ' ' + g.word + (day.reason ? ' — ' + (this.BLOCK_DAY_REASON[day.reason] || day.reason) : ''), g.fg);
+      cell('bd-status', g.word + (day.reason ? ' — ' + (this.BLOCK_DAY_REASON[day.reason] || day.reason) : ''))
+        .prepend(this.blkMarkNode(day));
       cell('bd-actual', day.actualKm != null
         ? day.actualKm + ' km' + (day.actualPaceS ? ' @ ' + this.fmtPace(day.actualPaceS) + '/km' : '') + (day.actualHr ? ' · HR ' + day.actualHr : '')
         : '');
@@ -599,15 +746,15 @@ class Component extends DCLogic {
       const contributed = runs.filter((r) => r[tKey] != null && r[tKey] > 0);
       const excluded = runs.filter((r) => !(r[tKey] != null && r[tKey] > 0));
       const pool = contributed.reduce((a, r) => a + r[tKey], 0) || 1;
-      body.push(h('div', { key: 'chead', style: { fontSize: 'var(--fs-2xs)', fontWeight: 800, letterSpacing: '.08em', color: 'var(--sub)', marginTop: 'var(--sp-3)' } },
-        'CONTRIBUTED · ' + contributed.length + (contributed.length === 1 ? ' RUN' : ' RUNS')));
+      body.push(h('div', { key: 'chead', className: 'blk-sub-head', style: { marginTop: 'var(--sp-3)' } },
+        'Contributed · ' + contributed.length + (contributed.length === 1 ? ' run' : ' runs')));
       body.push(...contributed.map((r) => h('a', { key: r.activityId, className: 'drill-run', href: runHref(r.activityId), style: rowStyle },
         dateSpan(r), nameSpan(r),
         h('span', { key: 'min', style: { fontFamily: mono, color: 'var(--sub)' } }, (r[tKey] < 60 ? '<1' : Math.round(r[tKey] / 60)) + ' min in band'),
         h('span', { key: 'val', style: { fontFamily: mono, fontWeight: 700 } }, valOf(r)),
-        h('span', { key: 'share', style: { fontFamily: mono, color: 'var(--accent)', fontWeight: 700, minWidth: '38px', textAlign: 'right' } }, Math.round(r[tKey] / pool * 100) + '%'))));
+        h('span', { key: 'share', style: { fontFamily: mono, color: 'var(--sub)', fontWeight: 700, minWidth: '38px', textAlign: 'right' } }, Math.round(r[tKey] / pool * 100) + '%'))));
       if (!contributed.length) body.push(h('div', { key: 'none', style: { color: 'var(--sub)', fontSize: 'var(--fs-sm)', fontWeight: 500, padding: 'var(--sp-2) 0' } },
-        'No run put time inside the band this month — that is exactly why the chart shows thin or no evidence here.'));
+        'No run in the band this month'));
       if (excluded.length) {
         body.push(h('button', { key: 'disc', className: 'drill-disclosure',
           'aria-expanded': String(!!p.showExcluded),
@@ -618,7 +765,7 @@ class Component extends DCLogic {
           body.push(...excluded.map((r) => h('a', { key: 'x' + r.activityId, className: 'drill-run drill-excluded', href: runHref(r.activityId), style: { ...rowStyle, opacity: .75 } },
             dateSpan(r), nameSpan(r),
             h('span', { key: 'km', style: { fontFamily: mono, color: 'var(--sub)' } }, ((r.distanceM || 0) / 1000).toFixed(1) + ' km'),
-            h('span', { key: 'why', style: { color: 'var(--warn)', fontSize: 'var(--fs-xs)', fontWeight: 700 } }, r[tKey] == null ? 'not yet analysed' : 'no time in band'))));
+            h('span', { key: 'why', style: { color: 'var(--sub)', fontSize: 'var(--fs-xs)', fontWeight: 700 } }, r[tKey] == null ? 'not yet analysed' : 'no time in band'))));
         }
       }
     }
@@ -640,27 +787,72 @@ class Component extends DCLogic {
           style: { border: '1px solid var(--line)', borderRadius: 'var(--r-pill)', background: 'transparent', color: 'var(--sub)', width: '28px', height: '28px', cursor: 'pointer', fontFamily: 'inherit', flex: 'none' } }, '✕')),
       h('div', { key: 'body' }, ...body),
       p.state === 'ready' ? h('div', { key: 'foot', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 'var(--sp-3)', marginTop: 'var(--sp-3)' } },
-        h('span', { key: 'n', style: { color: 'var(--sub)', fontSize: 'var(--fs-2xs)', fontWeight: 600 } }, 'Evidence from the archive as of now — a newer sync may hold runs this chart hasn’t seen.'),
-        h('a', { key: 'a', className: 'drill-archive', href: './archive?type=running&year=' + p.year, style: { color: 'var(--accent)', fontSize: 'var(--fs-sm)', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' } }, 'open ' + p.year + ' in archive →')) : null);
+        h('span', { key: 'n', style: { color: 'var(--sub)', fontSize: 'var(--fs-2xs)', fontWeight: 600 } }, 'From the archive'),
+        h('a', { key: 'a', className: 'drill-archive', href: './archive?type=running&year=' + p.year, style: { fontSize: 'var(--fs-sm)', fontWeight: 700, whiteSpace: 'nowrap' } }, 'open ' + p.year + ' in archive →')) : null);
   }
 
   // ---- The Block section (add-block-lens D6): built in JS like the drill
   // panel and interpolated into the template. One card renderer serves the
   // live block AND every past-tense retrospective — identical layout, minus
   // forward tilt and the live-clock highlight when live=false.
-  BLOCK_GLYPH = {
-    done:      { t: '✓', fg: 'var(--good)',    word: 'done' },
-    swapped:   { t: '⇄', fg: 'var(--good)',    word: 'swapped' },
-    partial:   { t: '◐', fg: 'var(--warn)',    word: 'partial' },
-    missed:    { t: '✕', fg: 'var(--warn)',    word: 'missed' },
-    unplanned: { t: '+', fg: 'var(--accent2)', word: 'unplanned' },
-    // honest-compliance: a rest day is satisfied by resting, and work this
-    // instance cannot record is neither done nor missed. Calm, never amber.
-    rest:      { t: '✓', fg: 'var(--sub)',     word: 'rest' },
-    untracked: { t: '—', fg: 'var(--sub)',     word: 'not tracked' },
-    pending:   { t: '·', fg: 'var(--sub)',     word: 'planned' },
+  // One table for what each compliance status draws (season-cockpit grammar):
+  // the outline is the plan, the fill is what was done, a missed day is a
+  // dashed faint outline (never red), work this instance cannot record is
+  // dotted (doubt is drawn), and an unplanned run is fill with no outline.
+  // honest-compliance: a rest day is satisfied by resting — a flat rest mark.
+  BLOCK_MARK = {
+    done:      { word: 'done',        line: 'solid',  fill: 1 },
+    swapped:   { word: 'swapped',     line: 'solid',  fill: 1 },
+    partial:   { word: 'partial',     line: 'solid',  fill: 0.5 },
+    missed:    { word: 'missed',      line: 'dashed', fill: 0 },
+    unplanned: { word: 'unplanned',   line: 'none',   fill: 1 },
+    rest:      { word: 'rest',        line: 'none',   fill: 0 },
+    untracked: { word: 'not tracked', line: 'dotted', fill: 0 },
+    pending:   { word: 'planned',     line: 'solid',  fill: 0 },
   };
-  BLOCK_PHASE_COLOR = { Rebuild: 'var(--accent2)', Base: 'var(--accent2)', Build: 'var(--accent)', Peak: 'var(--accent)', Taper: 'var(--warn)', Race: 'var(--accent)' };
+  // darker is harder: the planned load picks the step on the z1..z5 ramp
+  LOAD_Z = { recovery: 1, easy: 2, moderate: 3, hard: 4, race: 5 };
+
+  // A day's mark as plain style data, so the React rows and the DOM-built
+  // sheet draw the same thing from one place.
+  blkMarkOf(d) {
+    const m = this.BLOCK_MARK[d.status] || this.BLOCK_MARK.pending;
+    if ((d.status === 'rest' || d.plannedKind === 'rest') && d.status !== 'unplanned') return { m, rest: true };
+    const z = this.LOAD_Z[String(d.plannedLoad || '').toLowerCase()] || 2;
+    const frac = d.status === 'partial' && d.plannedKm > 0 && d.actualKm != null
+      ? Math.max(0.2, Math.min(0.85, d.actualKm / d.plannedKm)) : m.fill;
+    const ink = m.line === 'solid' ? 'var(--sub)' : 'var(--faint, var(--sub))';
+    return { m, rest: false,
+      box: { border: m.line === 'none' ? '1.5px solid transparent' : '1.5px ' + m.line + ' ' + ink },
+      fill: frac > 0 ? { height: Math.round(frac * 100) + '%', background: d.status === 'unplanned' ? 'var(--sub)' : 'var(--z' + z + ')' } : null };
+  }
+  // One strip segment: the week's plan as an outline, filled bottom-up to the
+  // share of it that was run. The current week wears the accent outline.
+  stripSegStyle(w, isNow) {
+    const plan = w.plannedKm || 0;
+    const frac = w.scored && plan > 0 ? Math.max(0, Math.min(1, (w.actualKm || 0) / plan)) : 0;
+    const pct = Math.round(frac * 100);
+    return {
+      background: pct > 0 ? 'linear-gradient(to top, var(--z2) ' + pct + '%, transparent ' + pct + '%)' : 'transparent',
+      boxShadow: 'inset 0 0 0 1.5px ' + (isNow ? 'var(--accent)' : 'var(--sub)'),
+      opacity: plan > 0 || w.scored ? 1 : 0.5,
+    };
+  }
+  blkMark(h, d) {
+    const k = this.blkMarkOf(d);
+    if (k.rest) return h('span', { className: 'blk-box blk-box--rest' });
+    return h('span', { className: 'blk-box', style: k.box }, k.fill ? h('span', { className: 'blk-box-fill', style: k.fill }) : null);
+  }
+  blkMarkNode(d) {
+    const k = this.blkMarkOf(d);
+    const s = document.createElement('span');
+    s.className = 'blk-box' + (k.rest ? ' blk-box--rest' : '');
+    if (!k.rest) {
+      Object.assign(s.style, k.box);
+      if (k.fill) { const f = document.createElement('span'); f.className = 'blk-box-fill'; Object.assign(f.style, k.fill); s.appendChild(f); }
+    }
+    return s;
+  }
   BLOCK_REASON = {
     'insufficient-baseline': 'fewer than 3 qualifying runs in the block’s first 14 days',
     'insufficient-current': 'fewer than 3 qualifying runs in the last 14 days',
@@ -689,22 +881,21 @@ class Component extends DCLogic {
   blockStat(h, label, value, color, reason, note) {
     return h('div', { key: label, style: { minWidth: '84px' } },
       value != null
-        ? h('div', { style: { fontFamily: "'JetBrains Mono',monospace", fontWeight: 800, fontSize: 'var(--fs-lg)', color: color || 'var(--ink)' } }, value)
+        ? h('div', { className: 'blk-stat-v', style: color ? { color } : null }, value)
         : h('button', { type: 'button', className: 'block-insufficient',
             'aria-label': 'insufficient data for ' + label + '. Why?',
             onClick: () => this.openReason(label, this.BLOCK_REASON[reason] || reason || 'not enough evidence in this block'),
           }, 'insufficient data'),
-      h('div', { style: { fontSize: 'var(--fs-2xs)', fontWeight: 700, letterSpacing: '.08em', color: 'var(--sub)', marginTop: '2px' } }, label),
+      h('div', { className: 'blk-stat-k' }, label),
       note ? h('div', { style: { fontSize: 'var(--fs-2xs)', color: 'var(--sub)', marginTop: '2px' } }, note) : null);
   }
 
   renderBlockWeekDrill(w) {
     const R = window.React, h = R.createElement;
-    const mono = "'JetBrains Mono',monospace";
     const days = w.days || [];
     return h('div', { className: 'block-drill', style: { margin: '0 0 var(--sp-2)', padding: 'var(--sp-1) var(--sp-3) var(--sp-2)', borderLeft: '2px solid var(--line)' } },
       days.length ? days.map((d) => {
-        const g = this.BLOCK_GLYPH[d.status] || this.BLOCK_GLYPH.pending;
+        const g = this.blkMarkOf(d).m;
         // a day the coach wrote in minutes is READ in minutes — its km is only
         // a byproduct of an assumed pace the athlete never agreed to hold
         const planned = d.plannedS
@@ -719,19 +910,18 @@ class Component extends DCLogic {
           h('span', { key: 'd', className: 'bd-date' }, this.mDate(d.date)),
           h('span', { key: 't', className: 'bd-title' }, d.title || (d.plannedKind || 'Unplanned run')),
           h('span', { key: 'p', className: 'bd-plan' }, planned),
-          h('span', { key: 's', className: 'bd-status', style: { color: g.fg } },
-            g.t + ' ' + g.word + (d.reason ? ' — ' + (this.BLOCK_DAY_REASON[d.reason] || d.reason) : '')),
+          h('span', { key: 's', className: 'bd-status' }, this.blkMark(h, d),
+            g.word + (d.reason ? ' — ' + (this.BLOCK_DAY_REASON[d.reason] || d.reason) : '')),
           h('span', { key: 'a', className: 'bd-actual' }, actual),
           d.activityId != null
             ? h('a', { key: 'l', className: 'block-run-link', href: './run/' + d.activityId }, 'run →')
             : null);
-      }) : h('div', { style: { color: 'var(--warn)', fontSize: 'var(--fs-sm)', fontWeight: 600, padding: 'var(--sp-2) 0' } },
-        '⚠ this week has no days planned yet — the plan must stay detailed to race day'));
+      }) : h('div', { style: { color: 'var(--sub)', fontSize: 'var(--fs-sm)', fontWeight: 600, padding: 'var(--sp-2) 0' } },
+        'No days planned yet'));
   }
 
   renderBlockCard(doc, live, displayToday) {
     const R = window.React, h = R.createElement;
-    const mono = "'JetBrains Mono',monospace";
     const weeks = doc.weeks || [];
     const ex = doc.execution || {};
     const ad = doc.adaptation || {};
@@ -752,17 +942,17 @@ class Component extends DCLogic {
     // through the forward tilt. A retrospective compares against the full plan.
     const kmDenom = live ? ex.kmPlannedToDate : ex.kmPlanned;
     const stats = [
-      this.blockStat(h, live ? 'WEEK' : 'WEEKS', live ? (wkNow + 1) + ' of ' + weeks.length : String(weeks.length)),
-      this.blockStat(h, 'EXECUTED', ex.percentExecuted != null ? ex.percentExecuted + '%' : null, 'var(--accent)', ex.percentExecuted == null ? 'no scored days yet' : null),
-      this.blockStat(h, live ? 'KM VS PLAN' : 'KM RUN', (ex.kmActual != null ? ex.kmActual : '—') + ' / ' + (kmDenom != null ? kmDenom : '—')),
-      this.blockStat(h, 'PACE @ REF HR', ef.deltaSPerKm != null ? (ef.deltaSPerKm > 0 ? '+' : ef.deltaSPerKm < 0 ? '−' : '±') + Math.abs(ef.deltaSPerKm) + ' s/km' : null,
-        ef.deltaSPerKm < 0 ? 'var(--good)' : ef.deltaSPerKm > 0 ? 'var(--warn)' : 'var(--sub)', ef.reason),
-      this.blockStat(h, 'GOAL GAP', gap.deltaS != null ? this.fmtGap(gap.deltaS) : null,
-        gap.deltaS < 0 ? 'var(--good)' : gap.deltaS > 0 ? 'var(--warn)' : 'var(--sub)', gap.reason,
-        gap.baseline === 'source-change' && gap.deltaS != null ? 'since ' + gap.startDate + ' · Garmin predictor' : null),
-      this.blockStat(h, 'RECORDS', String(records.length), records.length ? 'var(--accent)' : 'var(--sub)'),
+      this.blockStat(h, live ? 'Week' : 'Weeks', live ? (wkNow + 1) + ' of ' + weeks.length : String(weeks.length)),
+      this.blockStat(h, 'Executed', ex.percentExecuted != null ? ex.percentExecuted + '%' : null, null, ex.percentExecuted == null ? 'no scored days yet' : null),
+      this.blockStat(h, live ? 'Km vs plan' : 'Km run', (ex.kmActual != null ? ex.kmActual : 0) + ' / ' + (kmDenom != null ? kmDenom : 0)),
+      this.blockStat(h, 'Pace @ ref HR', ef.deltaSPerKm != null ? (ef.deltaSPerKm > 0 ? '+' : ef.deltaSPerKm < 0 ? '−' : '±') + Math.abs(ef.deltaSPerKm) + ' s/km' : null,
+        null, ef.reason),
+      this.blockStat(h, 'Goal gap', gap.deltaS != null ? this.fmtGap(gap.deltaS) : null,
+        null, gap.reason,
+        gap.baseline === 'source-change' && gap.deltaS != null ? 'since ' + this.mDate(gap.startDate) + ' · Garmin predictor' : null),
+      this.blockStat(h, 'Records', String(records.length), records.length ? 'var(--record, var(--ink))' : 'var(--sub)'),
     ];
-    if (q.of) stats.splice(3, 0, this.blockStat(h, 'QUALITY', q.hit + '/' + q.of, q.hit === q.of ? 'var(--good)' : 'var(--warn)'));
+    if (q.of) stats.splice(3, 0, this.blockStat(h, 'Quality', q.hit + '/' + q.of));
 
     // ---- phase strip: one segment per week, coloured by phase ----
     // The segments were divs whose only carrier was a `title` — hover-only, so
@@ -775,10 +965,7 @@ class Component extends DCLogic {
           'aria-label': (w.wk || '') + ', ' + (w.phase || 'no phase') + ', week of ' + w.mon
             + (live && i === wkNow ? ', this week' : '') + '. Show its days.',
           onClick: () => this.activateBlockWeek(doc.raceDate + ':' + w.mon, w),
-          style: {
-            background: this.BLOCK_PHASE_COLOR[w.phase] || 'var(--accent)',
-            opacity: !live ? 1 : i === wkNow ? 1 : (displayToday > w.sun ? .4 : .75),
-            outline: live && i === wkNow ? '2px solid var(--ink)' : 'none', outlineOffset: '1px' } }))),
+          style: this.stripSegStyle(w, live && i === wkNow) }))),
       h('div', { className: 'blk-strip-row blk-strip-labels' },
         (() => {
           const groups = [];
@@ -788,43 +975,53 @@ class Component extends DCLogic {
             else groups.push({ phase: w.phase, n: 1 });
           });
           return groups.map((g, i) => h('div', { key: i, className: 'blk-phase-label',
-            style: { flex: g.n, color: this.BLOCK_PHASE_COLOR[g.phase] || 'var(--sub)' } }, (g.phase || '').toUpperCase()));
+            style: { '--n': g.n } }, g.phase || ''));
         })()));
 
     // ---- per-week execution rows (compliance visual language) ----
+    // A live block opens on the weeks around now (three back, two ahead); the
+    // phase strip above already holds the whole season, and every week stays
+    // one tap away. A week opened from the strip always shows.
+    const WIN_BACK = 3, WIN_AHEAD = 2;
+    const windowed = live && wkNow >= 0 && weeks.length > WIN_BACK + WIN_AHEAD + 3 && !this.state.blockAll;
+    const inWindow = (i, key) => !windowed || (i >= wkNow - WIN_BACK && i <= wkNow + WIN_AHEAD) || this.state.blockWeek === key;
     const weekRows = weeks.map((w, i) => {
       const key = doc.raceDate + ':' + w.mon;
+      if (!inWindow(i, key)) return null;
       const open = this.state.blockWeek === key;
       const cur = live && i === wkNow;
       // Each mark carries its weekday initial (visible on phones, where there is
       // no hover to reveal a title) and the same day-by-day reading is folded
       // into the row's accessible name below — so the marks are decoration for
       // both a pointer-less viewer and a screen reader, never the only carrier.
-      const glyphs = (w.days || []).map((d, j) => {
-        const g = this.BLOCK_GLYPH[d.status] || this.BLOCK_GLYPH.pending;
-        return h('span', { key: j, className: 'blk-day', 'aria-hidden': 'true' },
+      const glyphs = (w.days || []).map((d, j) =>
+        h('span', { key: j, className: 'blk-day', 'aria-hidden': 'true' },
           h('span', { key: 'dow', className: 'blk-dow' }, this.dowInitial(d.date)),
-          h('span', { key: 'm', className: 'blk-mark', style: { color: g.fg } }, g.t));
-      });
+          h('span', { key: 'm', className: 'blk-mark', 'data-status': d.status || 'pending' }, this.blkMark(h, d))));
       const dayNarration = (w.days || []).length
-        ? (w.days || []).map((d) => this.dowName(d.date) + ' ' + (this.BLOCK_GLYPH[d.status] || this.BLOCK_GLYPH.pending).word).join(', ') + '.'
+        ? (w.days || []).map((d) => this.dowName(d.date) + ' ' + this.blkMarkOf(d).m.word).join(', ') + '.'
         : 'No days detailed yet.';
       const km = w.scored
-        ? (w.actualKm != null ? w.actualKm : 0) + ' / ' + (w.plannedKm != null ? w.plannedKm : '—') + ' km'
+        ? (w.actualKm != null ? w.actualKm : 0) + ' / ' + (w.plannedKm != null ? w.plannedKm : 0) + ' km'
         : (w.plannedKm != null ? w.plannedKm + ' km planned' : 'no km planned');
       return h('div', { key: w.mon },
         h('button', { className: 'block-week' + (cur ? ' block-week--cur' : ''), 'aria-expanded': String(open),
           'aria-label': (w.wk || w.mon) + (cur ? ', this week' : '') + ', ' + km + '. ' + dayNarration + ' Show its days.',
           onClick: () => this.activateBlockWeek(key, w) },
           h('span', { key: 'wk', className: 'blk-wk' }, w.wk || this.mDate(w.mon)),
-          h('span', { key: 'ph', className: 'blk-ph', style: { color: this.BLOCK_PHASE_COLOR[w.phase] || 'var(--sub)' } }, (w.retired ? 'retired' : w.phase || '').toUpperCase()),
-          cur ? h('span', { key: 'tag', className: 'blk-tag' }, 'THIS WK') : null,
+          h('span', { key: 'ph', className: 'blk-ph' }, w.retired ? 'retired' : w.phase || ''),
+          cur ? h('span', { key: 'tag', className: 'blk-tag' }, 'this week') : null,
           h('span', { key: 'g', className: 'blk-glyphs' + (glyphs.length ? '' : ' blk-glyphs--none') },
             glyphs.length ? glyphs : h('span', { className: 'blk-none' }, 'undetailed')),
           h('span', { key: 'km', className: 'blk-km' }, km),
           h('span', { key: 'c', 'aria-hidden': 'true', className: 'blk-chev' }, open ? '▾' : '▸')),
         open ? this.renderBlockWeekDrill(w) : null);
-    });
+    }).filter(Boolean);
+    const moreBtn = live && wkNow >= 0 && weeks.length > WIN_BACK + WIN_AHEAD + 3
+      ? h('button', { key: 'more', type: 'button', className: 'blk-more', 'aria-expanded': String(!windowed),
+          onClick: () => this.setState({ blockAll: windowed }) },
+          windowed ? 'All ' + weeks.length + ' weeks' : 'Weeks around now')
+      : null;
 
     // ---- adaptation detail line: records + cadence, stated not judged ----
     const adBits = [];
@@ -847,12 +1044,12 @@ class Component extends DCLogic {
       const maxKm = Math.max.apply(null, (fw.silhouette || []).map((s) => s.km || 0).concat([1]));
       forward = h('div', { key: 'fw', className: 'block-forward', style: { display: 'flex', alignItems: 'flex-end', gap: 'var(--sp-4)', marginTop: 'var(--sp-3)', paddingTop: 'var(--sp-3)', borderTop: '1px solid var(--line)' } },
         h('div', { key: 'n' },
-          h('div', { style: { fontSize: 'var(--fs-2xs)', fontWeight: 800, letterSpacing: '.08em', color: 'var(--sub)' } }, 'TO RACE DAY'),
-          h('div', { style: { fontFamily: mono, fontWeight: 800, fontSize: 'var(--fs-lg)', marginTop: '2px' } },
+          h('div', { className: 'blk-sub-head' }, 'To race day'),
+          h('div', { className: 'blk-stat-v', style: { marginTop: '2px' } },
             fw.weeksRemaining + (fw.weeksRemaining === 1 ? ' wk' : ' wks') + ' · ' + fw.kmRemaining + ' km'),
           (fw.undetailedWeeks || []).length
-            ? h('div', { style: { color: 'var(--warn)', fontSize: 'var(--fs-xs)', fontWeight: 700, marginTop: 'var(--sp-1)' } },
-              '⚠ undetailed: ' + fw.undetailedWeeks.join(', '))
+            ? h('div', { style: { color: 'var(--sub)', fontSize: 'var(--fs-xs)', fontWeight: 600, marginTop: 'var(--sp-1)' } },
+              'undetailed: ' + fw.undetailedWeeks.join(', '))
             : null),
         // The silhouette is one 18px bar per remaining week. A 40-week block —
         // which is what a real base-building plan looks like — made that
@@ -863,8 +1060,8 @@ class Component extends DCLogic {
           h('div', { className: 'blk-sil-row' },
             (fw.silhouette || []).map((s) => h('div', { key: s.mon, className: 'blk-sil-wk',
               'aria-label': (s.wk || s.mon) + ' · ' + (s.km != null ? s.km + ' km' : 'no km') },
-              h('div', { className: 'blk-sil-bar', style: { height: Math.max(4, Math.round(38 * ((s.km || 0) / maxKm))) + 'px', background: this.BLOCK_PHASE_COLOR[s.phase] || 'var(--accent)' } }),
-              h('div', { className: 'blk-sil-km' }, s.km != null ? s.km : '—'))))));
+              h('div', { className: 'blk-sil-bar', style: { height: Math.max(4, Math.round(30 * ((s.km || 0) / maxKm))) + 'px', border: '1.5px solid var(--sub)', borderBottom: 'none', opacity: 1 } }),
+              h('div', { className: 'blk-sil-km' }, s.km != null ? s.km : ''))))));
     }
 
     return h('div', { className: live ? 'card block-card-live' : 'block-card-past', style: live ? {} : { marginTop: 'var(--sp-2)', padding: 'var(--sp-3)', border: '1px solid var(--line)', borderRadius: 'var(--r-md)' } },
@@ -873,10 +1070,10 @@ class Component extends DCLogic {
           h('div', { className: 'card-title' }, doc.raceName || 'Training block'),
           h('div', { className: 'card-sub' },
             this.mDate(doc.window.start) + ' → ' + this.mDate(doc.window.end) + ' ’' + doc.raceDate.slice(2, 4)
-            + (live ? ' · live report card — numbers as of the last sync' : ' · retrospective'))),
+            + (live ? '' : ' · retrospective'))),
         h('div', { key: 'stats', style: { display: 'flex', gap: 'var(--sp-4)', flexWrap: 'wrap' } }, stats)),
       strip,
-      h('div', { key: 'weeks' }, weekRows),
+      h('div', { key: 'weeks' }, weekRows, moreBtn),
       adBits.length ? h('div', { key: 'ad', style: { color: 'var(--sub)', fontSize: 'var(--fs-xs)', fontWeight: 600, marginTop: 'var(--sp-2)', lineHeight: 1.6 } }, adBits.join('  ·  ')) : null,
       forward);
   }
@@ -887,16 +1084,16 @@ class Component extends DCLogic {
     const pair = sel.map((d) => sums.find((s) => s.raceDate === d)).filter(Boolean);
     if (pair.length !== 2) {
       return h('div', { key: 'hint', style: { color: 'var(--sub)', fontSize: 'var(--fs-xs)', fontWeight: 600, marginTop: 'var(--sp-2)' } },
-        'pick two blocks to set them side by side — the comparison lives in the URL, so it’s a link');
+        'Pick two blocks');
     }
     // best-per-row marks: the run-comparison grammar (accent + weight 800)
     const ROWS = [
-      { label: 'EXECUTED', get: (s) => s.percentExecuted, fmt: (v) => v + '%', best: 'max' },
-      { label: 'VOLUME', get: (s) => s.kmActual, fmt: (v) => v + ' km', best: 'max' },
-      { label: 'PACE @ REF HR Δ', get: (s) => s.efDeltaSPerKm, fmt: (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v) + ' s/km', best: 'min' },
-      { label: 'CADENCE Δ', get: (s) => s.cadenceDeltaSpm, fmt: (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v) + ' spm', best: 'max' },
-      { label: 'GOAL GAP Δ', get: (s) => s.goalGapDeltaS, fmt: (v) => this.fmtGap(v), best: 'min' },
-      { label: 'RECORDS', get: (s) => s.recordsCount, fmt: (v) => String(v), best: 'max' },
+      { label: 'Executed', get: (s) => s.percentExecuted, fmt: (v) => v + '%', best: 'max' },
+      { label: 'Volume', get: (s) => s.kmActual, fmt: (v) => v + ' km', best: 'max' },
+      { label: 'Pace @ ref HR Δ', get: (s) => s.efDeltaSPerKm, fmt: (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v) + ' s/km', best: 'min' },
+      { label: 'Cadence Δ', get: (s) => s.cadenceDeltaSpm, fmt: (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v) + ' spm', best: 'max' },
+      { label: 'Goal gap Δ', get: (s) => s.goalGapDeltaS, fmt: (v) => this.fmtGap(v), best: 'min' },
+      { label: 'Records', get: (s) => s.recordsCount, fmt: (v) => String(v), best: 'max' },
     ];
     const grid = { display: 'grid', gridTemplateColumns: 'minmax(96px,140px) repeat(2,minmax(0,1fr))', gap: 'var(--sp-2) var(--sp-3)' };
     const cells = [h('div', { key: 'h0' })].concat(pair.map((s, i) =>
@@ -906,10 +1103,10 @@ class Component extends DCLogic {
       const vals = pair.map(row.get);
       const present = vals.filter((v) => v != null && Number.isFinite(v));
       const best = present.length >= 2 ? (row.best === 'min' ? Math.min(...present) : Math.max(...present)) : null;
-      cells.push(h('div', { key: row.label, style: { fontSize: 'var(--fs-2xs)', fontWeight: 800, letterSpacing: '.06em', color: 'var(--sub)', alignSelf: 'center' } }, row.label));
+      cells.push(h('div', { key: row.label, style: { fontSize: 'var(--fs-xs)', fontWeight: 700, color: 'var(--sub)', alignSelf: 'center' } }, row.label));
       vals.forEach((v, i) => cells.push(h('div', { key: row.label + i, style: {
         fontFamily: mono, fontSize: 'var(--fs-sm)',
-        color: best != null && v === best ? 'var(--accent)' : v != null ? 'var(--ink)' : 'var(--sub)',
+        color: v != null ? 'var(--ink)' : 'var(--sub)',
         fontWeight: best != null && v === best ? '800' : '600',
       }, title: v == null ? 'insufficient data in this block' : undefined }, v != null ? row.fmt(v) : '—')));
     });
@@ -953,8 +1150,8 @@ class Component extends DCLogic {
           h('span', { key: 'n', style: { fontWeight: 800 } }, s.raceName || 'Block'),
           h('span', { key: 'd', style: { color: 'var(--sub)', fontWeight: 600 } }, this.mDate(s.raceDate) + ' ’' + s.raceDate.slice(2, 4)),
           h('span', { key: 'w', style: { color: 'var(--sub)', flex: 1 } }, (s.weeksTotal != null ? s.weeksTotal + ' wks' : '')),
-          h('span', { key: 'x', style: { fontFamily: "'JetBrains Mono',monospace", fontWeight: 700 } }, s.percentExecuted != null ? s.percentExecuted + '% executed' : '—'),
-          h('span', { key: 'k', style: { fontFamily: "'JetBrains Mono',monospace", color: 'var(--sub)' } }, s.kmActual != null ? s.kmActual + ' km' : ''),
+          h('span', { key: 'x', style: { fontWeight: 700 } }, s.percentExecuted != null ? s.percentExecuted + '% executed' : ''),
+          h('span', { key: 'k', style: { color: 'var(--sub)' } }, s.kmActual != null ? s.kmActual + ' km' : ''),
           h('span', { key: 'r', style: { color: 'var(--sub)', fontSize: 'var(--fs-xs)', fontWeight: 600 } }, (s.recordsCount || 0) + (s.recordsCount === 1 ? ' record' : ' records')),
           h('span', { key: 'c', 'aria-hidden': 'true', style: { color: 'var(--sub)' } }, open ? '▾' : '▸')),
         body);
@@ -969,10 +1166,10 @@ class Component extends DCLogic {
     if (sums.length >= 2) {
       compare = h('div', { key: 'cmp', style: { marginTop: 'var(--sp-3)', paddingTop: 'var(--sp-3)', borderTop: '1px solid var(--line)' } },
         h('div', { key: 'chips', style: { display: 'flex', alignItems: 'center', gap: 'var(--sp-2)', flexWrap: 'wrap' } },
-          h('span', { key: 'l', style: { fontSize: 'var(--fs-2xs)', fontWeight: 800, letterSpacing: '.08em', color: 'var(--sub)' } }, 'COMPARE'),
+          h('span', { key: 'l', className: 'blk-sub-head' }, 'Compare'),
           sums.map((s) => h('button', { key: s.raceDate, className: 'block-cmp-chip', 'aria-pressed': String(this.state.blockCompare.includes(s.raceDate)),
             onClick: () => this.toggleCompareBlock(s.raceDate),
-            style: { padding: 'var(--sp-1) var(--sp-3)', border: '1px solid ' + (this.state.blockCompare.includes(s.raceDate) ? 'var(--accent)' : 'var(--line)'), borderRadius: 'var(--r-pill)', background: this.state.blockCompare.includes(s.raceDate) ? 'var(--accentFade)' : 'transparent', color: this.state.blockCompare.includes(s.raceDate) ? 'var(--accent)' : 'var(--sub)', fontFamily: 'inherit', fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: 'pointer' } },
+            style: { padding: 'var(--sp-1) var(--sp-3)', border: '1px solid ' + (this.state.blockCompare.includes(s.raceDate) ? 'var(--ink)' : 'var(--line)'), borderRadius: 'var(--r-pill)', background: this.state.blockCompare.includes(s.raceDate) ? 'var(--panel2)' : 'transparent', color: this.state.blockCompare.includes(s.raceDate) ? 'var(--ink)' : 'var(--sub)', fontFamily: 'inherit', fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: 'pointer' } },
             (s.raceName || s.raceDate) + ' · ' + s.raceDate.slice(0, 4)))),
         this.renderBlockCompare(h, sums));
     }
@@ -980,7 +1177,7 @@ class Component extends DCLogic {
     return h('div', { id: 'block-section' },
       BL.current ? this.renderBlockCard(BL.current, true, displayToday) : null,
       pastRows.length ? h('div', { key: 'past' },
-        h('div', { key: 'ph', style: { fontSize: 'var(--fs-2xs)', fontWeight: 800, letterSpacing: '.08em', color: 'var(--sub)', margin: 'var(--sp-3) 0 0' } }, 'PAST BLOCKS'),
+        h('div', { key: 'ph', className: 'blk-sub-head', style: { margin: 'var(--sp-3) 0 0' } }, 'Past blocks'),
         pastRows) : null,
       compare);
   }
@@ -1046,6 +1243,8 @@ class Component extends DCLogic {
     // renderer (chart-view) — neutral placeholders render until they resolve
     import('./chart-core.js').then((m) => { this._cc = m; this.setState({}); }).catch(() => {});
     import('./chart-view.js').then((m) => { this._cv = m; this.setState({}); }).catch(() => {});
+    // the phase model (season-cockpit D2): one source for "is a race in play"
+    import('./season.js').then((m) => { this._season = m; this.setState({}); }).catch(() => {});
     // a failed data import must NOT silently leave the built-in placeholder
     // dataset on screen (an expired SSO session redirects this import into
     // HTML) — dataError raises an explicit banner over it instead.
@@ -1127,6 +1326,7 @@ class Component extends DCLogic {
 
     const now = this.state.now || new Date();
     const displayToday = this.localISO(now);
+    const cc = this._cc;
     // An ingest-fed instance omits history.vo2max entirely (design D7) — the
     // VO₂ card hides and nothing below may touch the array.
     // A young account's monthly series starts with nulls (no history before its
@@ -1147,13 +1347,23 @@ class Component extends DCLogic {
     const vo2Now = hasVo2 ? vo2S.vals[vo2S.vals.length-1] : null;
     // delta over 3 months when there is that much history, else since the first value; none from a single value
     const vo2Prev = vo2S.vals.length >= 4 ? vo2S.vals[vo2S.vals.length-4] : (vo2S.vals.length >= 2 ? vo2S.vals[0] : null);
-    const kmNow = H.weeklyKm[H.weeklyKm.length-1];
-    const form = +(H.ctl[H.ctl.length-1]-H.atl[H.atl.length-1]).toFixed(0);
-    const goalP = D.race.goalPaceSecPerKm;
-    const race = { goalPace: this.fmtPace(goalP) };
+    const lastOf = (a) => (Array.isArray(a) && a.length ? a[a.length - 1] : null);
+    const kmNow = lastOf(H.weeklyKm) || 0;
+    const form = lastOf(H.ctl) != null && lastOf(H.atl) != null ? +(lastOf(H.ctl) - lastOf(H.atl)).toFixed(0) : 0;
+    // The season (season.js) decides whether a goal race is in play. With none
+    // (open season) there is no goal rule, no "vs goal" reading and no
+    // trajectory card: no goal is a normal state, never an empty slot.
+    const season = this._season ? this._season.seasonOf(D, displayToday) : null;
+    const sRace = season ? season.race : null;
+    const goalP = sRace && Number.isFinite(sRace.goalPaceSecPerKm) ? sRace.goalPaceSecPerKm : null;
+    const raceFlag = sRace || (season && season.lastRace) || null;
+    const thinOf = (e) => !!(e && e.spec && e.spec.collecting);
+    // a scope chip is offered while the FULL series can draw — a chip that led
+    // into a collecting state must still lead back out of it
+    const fullThin = (values, weights, policy) => !!(cc && cc.collectingState
+      && cc.collectingState([{ values, weights }], policy));
 
     // ---- date helpers for the engine charts (labels come from real dates) ---
-    const cc = this._cc;
     const M3 = (d) => M[d.getUTCMonth()] + ' ' + d.getUTCFullYear();
     const spanOf = (dates, unit) => {
       if (!dates.length) return '';
@@ -1166,7 +1376,7 @@ class Component extends DCLogic {
 
     // annotations: record dates (grouped per day) + race day — placeAnnotations
     // drops anything outside the plotted range, so a future race simply waits
-    const DL = { '1k': '1K', 'mile': 'MILE', '5k': '5K', '10k': '10K', 'half': 'HALF' };
+    const DL = { '1k': '1K', 'mile': 'Mile', '5k': '5K', '10k': '10K', 'half': 'Half' };
     const INSpre = D.insights || null;
     const recAnns = [];
     if (INSpre && INSpre.recordsFeed) {
@@ -1177,7 +1387,7 @@ class Component extends DCLogic {
         recAnns.push({ at: new Date(dt + 'T00:00:00Z'), label: ds.length > 1 ? ds.length + ' PBs' : ds[0] + ' PB' });
       }
     }
-    if (D.race && D.race.date) recAnns.push({ at: new Date(D.race.date + 'T00:00:00Z'), label: 'race' });
+    if (raceFlag) recAnns.push({ at: new Date(raceFlag.date + 'T00:00:00Z'), label: 'race' });
 
     // ---- weekly volume: zero-anchored bars + 4-wk rolling mean (engine) -----
     const volCut = this.scopeCut('vol', H.weeklyKm.length, this.WEEK_SCOPES);
@@ -1186,7 +1396,7 @@ class Component extends DCLogic {
     const volN = volVals.length;
     const vol = {
       lastKm: Math.round(kmNow),
-      sub: spanOf(volDates, 'wk') + ' · 4-wk mean dashed',
+      sub: spanOf(volDates, 'wk'),
       scopes: volCut.scopes,
       chart: this.engineChart('vol', {
         ariaLabel: 'Weekly volume, ' + volN + ' weeks, zero-anchored with a four-week rolling mean. Arrow keys to inspect.',
@@ -1210,15 +1420,9 @@ class Component extends DCLogic {
     const vo2Cut = this.scopeCut('vo2', vo2S.vals.length, this.MONTH_SCOPES);
     const vo2Vals = vo2S.vals.slice(-vo2Cut.keep);
     const vo2Dates = monthDates(vo2S.start, vo2S.vals.length).slice(-vo2Cut.keep);
-    vo2 = {
-      last: vo2Now.toFixed(1),
-      delta: vo2Prev == null ? '' : (vo2Now - vo2Prev >= 0 ? '+' : '−') + Math.abs(vo2Now - vo2Prev).toFixed(1) + (vo2S.vals.length >= 4 ? ' / 3mo' : ' since start'),
-      deltaColor: vo2Prev != null && vo2Now < vo2Prev ? 'var(--warn)' : 'var(--good)',
-      sub: spanOf(vo2Dates, 'mo') + ' · 12-mo median band',
-      scopes: vo2Cut.scopes,
-      chart: this.engineChart('vo2', {
+    const vo2E = this.engineChart('vo2', {
         ariaLabel: 'VO2 max, ' + vo2Vals.length + ' months, against a 12-month rolling median band. Arrow keys to inspect.',
-        height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() },
+        height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() }, pointUnit: 'months',
         x: { kind: 'time', dates: vo2Dates },
         y: { policy: cc ? cc.POLICIES.vo2 : {} },
         series: [{ key: 'vo2', name: 'VO₂ max', color: 'var(--series1)', values: vo2Vals }],
@@ -1229,7 +1433,14 @@ class Component extends DCLogic {
             { t: 'VO₂ ' + v.toFixed(1), em: true },
             { t: i > 0 ? ((v - vo2Vals[i - 1] >= 0 ? '+' : '−') + Math.abs(v - vo2Vals[i - 1]).toFixed(1) + ' vs prev') : 'first month', em: false }
           ] }))
-      }).chart
+      });
+    const vo2Thin = thinOf(vo2E);
+    vo2 = {
+      last: vo2Now.toFixed(1),
+      delta: vo2Thin || vo2Prev == null ? '' : (vo2Now - vo2Prev >= 0 ? '+' : '−') + Math.abs(vo2Now - vo2Prev).toFixed(1) + (vo2S.vals.length >= 4 ? ' in 3 mo' : ' since start'),
+      sub: spanOf(vo2Dates, 'mo') + (vo2Thin ? '' : ' · 12-mo median band'),
+      scopes: fullThin(vo2S.vals, null, cc && cc.POLICIES.vo2) ? [] : vo2Cut.scopes,
+      chart: vo2E.chart
     };
     }
 
@@ -1245,24 +1456,24 @@ class Component extends DCLogic {
         ? (paceS.vals[paceS.vals.length - 1] > paceS.vals[0] ? '+' : paceS.vals[paceS.vals.length - 1] < paceS.vals[0] ? '−' : '±')
           + this.fmtPace(Math.abs(paceS.vals[0] - paceS.vals[paceS.vals.length - 1])) + ' /km all-time'
         : '',
-      // slower (a larger s/km) is the warning direction
-      deltaColor: paceS.vals.length > 1 && paceS.vals[paceS.vals.length - 1] > paceS.vals[0] ? 'var(--warn)' : 'var(--good)',
       sub: spanOf(paceDates, 'mo'),
       scopes: paceCut.scopes,
       chart: this.engineChart('pace', {
-        ariaLabel: 'Average run pace, ' + paceVals.length + ' months, against the goal pace rule. Arrow keys to inspect.',
+        ariaLabel: 'Average run pace, ' + paceVals.length + ' months' + (goalP != null ? ', against the goal pace rule' : '') + '. Arrow keys to inspect.',
         height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() },
         x: { kind: 'time', dates: paceDates },
         y: { policy: cc ? cc.POLICIES.pace : {} },
         series: [{ key: 'pace', name: 'Avg pace', color: 'var(--series2)', values: paceVals }],
-        rules: [{ v: goalP, label: 'goal ' + this.fmtPace(goalP) }],
+        rules: goalP != null ? [{ v: goalP, label: 'goal ' + this.fmtPace(goalP), color: 'var(--ink)' }] : [],
         annotations: recAnns,
         hoverPoints: paceVals.map((v, i) => ({ i,
           aria: 'Pace ' + this.fmtPace(v) + ' per km, ' + M3(paceDates[i]),
           lines: [
             { t: M3(paceDates[i]), em: false },
             { t: this.fmtPace(v) + ' /km', em: true },
-            { t: (() => { const g = v - goalP; return g === 0 ? 'on goal' : (g > 0 ? '+' : '−') + this.fmtPace(Math.abs(g)) + ' vs goal'; })(), em: false }
+            goalP != null
+              ? { t: (() => { const g = v - goalP; return g === 0 ? 'on goal' : (g > 0 ? '+' : '−') + this.fmtPace(Math.abs(g)) + ' vs goal'; })(), em: false }
+              : { t: i > 0 ? ((v - paceVals[i - 1] > 0 ? '+' : '−') + this.fmtPace(Math.abs(v - paceVals[i - 1])) + ' vs prev') : 'first month', em: false }
           ] }))
       }).chart
     };
@@ -1300,18 +1511,9 @@ class Component extends DCLogic {
     const cadCut = this.scopeCut('cad', cadS.vals.length, this.MONTH_SCOPES);
     const cadVals = cadS.vals.slice(-cadCut.keep);
     const cadDates = monthDates(cadS.start, cadS.vals.length).slice(-cadCut.keep);
-    const cad = {
-      last: cadS.vals.length ? cadS.vals[cadS.vals.length - 1] : '—',
-      delta: cadS.vals.length > 1
-        ? (cadS.vals[cadS.vals.length - 1] >= cadS.vals[0] ? '+' : '−')
-          + Math.abs(cadS.vals[cadS.vals.length - 1] - cadS.vals[0]) + ' spm all-time'
-        : '',
-      deltaColor: cadS.vals.length > 1 && cadS.vals[cadS.vals.length - 1] < cadS.vals[0] ? 'var(--warn)' : 'var(--good)',
-      sub: spanOf(cadDates, 'mo') + ' · 12-mo median band',
-      scopes: cadCut.scopes,
-      chart: this.engineChart('cad', {
+    const cadE = this.engineChart('cad', {
         ariaLabel: 'Cadence, ' + cadVals.length + ' months, against a 12-month rolling median band. Arrow keys to inspect.',
-        height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() },
+        height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() }, pointUnit: 'months',
         x: { kind: 'time', dates: cadDates },
         y: { policy: cc ? cc.POLICIES.cadence : {}, label: 'spm' },
         series: [{ key: 'cad', name: 'Cadence', color: 'var(--series1)', values: cadVals }],
@@ -1322,7 +1524,17 @@ class Component extends DCLogic {
             { t: v + ' spm', em: true },
             { t: i > 0 ? ((v - cadVals[i - 1] >= 0 ? '+' : '−') + Math.abs(v - cadVals[i - 1]) + ' vs prev') : 'first month', em: false }
           ] }))
-      }).chart
+      });
+    const cadThin = thinOf(cadE);
+    const cad = {
+      last: cadS.vals.length ? cadS.vals[cadS.vals.length - 1] : '—',
+      delta: !cadThin && cadS.vals.length > 1
+        ? (cadS.vals[cadS.vals.length - 1] >= cadS.vals[0] ? '+' : '−')
+          + Math.abs(cadS.vals[cadS.vals.length - 1] - cadS.vals[0]) + ' spm all-time'
+        : '',
+      sub: spanOf(cadDates, 'mo') + (cadThin ? '' : ' · 12-mo median band'),
+      scopes: fullThin(cadS.vals, null, cc && cc.POLICIES.cadence) ? [] : cadCut.scopes,
+      chart: cadE.chart
     };
 
     // ---- insight-metrics surfaces — render only when the sync has emitted the
@@ -1355,37 +1567,40 @@ class Component extends DCLogic {
             action: () => this.openInsightPanel(chartId, drillKind, m, M3(dates[i])) });
         });
         const valid = monthly.map(m => m[valKey]).filter(v => v != null);
-        return {
-          sub: spanOf(dates, 'mo'),
-          scopes: cut.scopes,
-          firstV: valid.length ? valid[0] : null,
-          lastV: valid.length ? valid[valid.length - 1] : null,
-          last: valid.length ? fmtVal(valid[valid.length - 1]) : '—',
-          chart: this.engineChart(chartId, {
+        const e = this.engineChart(chartId, {
             ariaLabel: name + ', monthly, dot size showing minutes of in-band evidence; gaps are months without enough. Arrow keys to inspect, Enter on a pinned month to view its evidence.',
-            height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() },
+            height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() }, pointUnit: 'months',
             x: { kind: 'time', dates },
             y: { policy },
             series: [{ key: 'v', name, color, values: vals, marks: ['line', 'dots'], weights }],
             hoverPoints: hp,
             drill
-          }).chart
+          });
+        return {
+          sub: spanOf(dates, 'mo'),
+          scopes: fullThin(monthly.map(m => m[valKey]), monthly.map(m => m.inBandMin), policy) ? [] : cut.scopes,
+          thin: thinOf(e),
+          firstV: valid.length ? valid[0] : null,
+          lastV: valid.length ? valid[valid.length - 1] : null,
+          last: valid.length ? fmtVal(valid[valid.length - 1]) : '—',
+          chart: e.chart
         };
       };
       eff = insightMonthly('insEff', 'eff', INS.efficiency.monthly, 'paceSecPerKm',
         (v) => this.fmtPace(v) + ' /km', 'var(--series2)', cc ? cc.POLICIES.efficiency : {}, 'Pace at reference HR');
       eff.bandLabel = INS.efficiency.refHrBand[0] + '–' + INS.efficiency.refHrBand[1] + ' bpm';
-      eff.delta = (eff.firstV != null && eff.lastV != null && eff.firstV !== eff.lastV)
+      eff.delta = (!eff.thin && eff.firstV != null && eff.lastV != null && eff.firstV !== eff.lastV)
         ? ((eff.lastV < eff.firstV ? '−' : '+') + this.fmtPace(Math.abs(eff.firstV - eff.lastV)) + ' /km all-time') : '';
       cadRef = insightMonthly('insCad', 'cad', INS.cadence.monthly, 'spm',
         (v) => v + ' spm', 'var(--series1)', cc ? cc.POLICIES.cadenceAtRefPace : {}, 'Cadence at reference pace');
       cadRef.bandLabel = this.fmtPace(INS.cadence.refPaceBand[0]) + '–' + this.fmtPace(INS.cadence.refPaceBand[1]) + ' /km';
-      cadRef.delta = (cadRef.firstV != null && cadRef.lastV != null && cadRef.firstV !== cadRef.lastV)
+      cadRef.delta = (!cadRef.thin && cadRef.firstV != null && cadRef.lastV != null && cadRef.firstV !== cadRef.lastV)
         ? ((cadRef.lastV >= cadRef.firstV ? '+' : '−') + Math.abs(cadRef.lastV - cadRef.firstV) + ' spm all-time') : '';
 
       const feed = INS.recordsFeed || [];
       recs = {
         count: feed.length,
+        countColor: feed.length ? 'var(--record, var(--ink))' : 'var(--sub)',
         // The feed's rows are navigable now, like the wall's cells — but to
         // that YEAR IN THE ARCHIVE, not to a run: recordsFeed carries
         // {date, distance, oldSec, newSec} and no activityId, so a link to
@@ -1395,7 +1610,7 @@ class Component extends DCLogic {
           href: './archive?type=running&year=' + String(ev.date).slice(0, 4),
           aria: (DL[ev.distance] || ev.distance) + ' record, ' + this.fmtHMS(ev.newSec) + ' on ' + ev.date
             + '. Open ' + String(ev.date).slice(0, 4) + ' in the archive.' })),
-        empty: feed.length ? [] : [{ t: 'No records have fallen recently — steady weeks are building the base the next one comes from.' }]
+        empty: feed.length ? [] : [{ t: 'No recent records' }]
       };
     }
 
@@ -1407,12 +1622,12 @@ class Component extends DCLogic {
       const BE = INS.bestEfforts;
       const years = BE.byYear ? Object.keys(BE.byYear).sort() : [];
       const cols = [
-        { label: 'ALL-TIME', src: BE.allTime, withYear: true },
-        { label: '90 DAYS', src: BE.last90d, withYear: true }
+        { label: 'All-time', src: BE.allTime, withYear: true, record: true },
+        { label: '90 days', src: BE.last90d, withYear: true }
       ].concat(years.map(y => ({ label: y, src: BE.byYear[y], withYear: false })));
       wall.gridStyle = 'display:grid;grid-template-columns:52px repeat(' + cols.length + ',minmax(96px,1fr));gap:var(--sp-2)';
       wall.head = cols.map(c => ({ t: c.label }));
-      const DIST = [['oneK','1K'],['mile','MILE'],['fiveK','5K'],['tenK','10K'],['half','HALF']];
+      const DIST = [['oneK','1K'],['mile','Mile'],['fiveK','5K'],['tenK','10K'],['half','Half']];
       wall.rows = DIST.map((dk) => {
         const key = dk[0], label = dk[1];
         return {
@@ -1420,7 +1635,7 @@ class Component extends DCLogic {
           cells: cols.map((c) => {
             const e = c.src ? c.src[key] : null;
             if (!e) return {
-              time: '—', date: '', onClick: () => {},
+              time: '—', date: '', timeColor: 'var(--sub)', onClick: () => {},
               title: 'No qualifying outdoor effort',
               aria: label + ' ' + c.label + ': no qualifying effort',
               style: 'display:block;width:100%;text-align:left;padding:var(--sp-2);border:1px dashed var(--line);border-radius:var(--r-md);background:transparent;color:var(--sub);font-family:inherit;cursor:default'
@@ -1428,6 +1643,7 @@ class Component extends DCLogic {
             const clickable = e.activityId != null;
             return {
               time: this.fmtHMS(e.sec),
+              timeColor: c.record ? 'var(--record, var(--ink))' : 'var(--ink)',
               date: c.withYear ? (this.mDate(e.date) + ' ’' + e.date.slice(2, 4)) : this.mDate(e.date),
               onClick: clickable ? (() => this.openRecord(e.activityId)) : (() => {}),
               title: clickable ? (label + ' · ' + this.fmtHMS(e.sec) + ' on ' + e.date + ' — open the run page') : (label + ' · ' + this.fmtHMS(e.sec) + ' on ' + e.date),
@@ -1451,7 +1667,7 @@ class Component extends DCLogic {
           dist: r.dist,
           primary: r.cells.slice(0, 2).map((c, i) => ({ ...c, col: cols[i].label })),
           disclose: yearCells.length
-            ? [{ open: String(open), label: open ? 'Hide the by-year bests' : yearCells.length + ' years of bests',
+            ? [{ open: String(open), label: open ? 'Hide the by-year bests' : yearCells.length + (yearCells.length === 1 ? ' year of bests' : ' years of bests'),
                  toggle: () => this.setState({ wallOpen: open ? null : r.dist }) }]
             : [],
           years: open ? yearCells : [],
@@ -1531,6 +1747,151 @@ class Component extends DCLogic {
       blockSec.push({ meta: bits.join(' · '), el: this.renderBlockSection(BLNS, displayToday) });
     }
 
+    // ===== moved from the cockpit (season-cockpit D4): the long-range charts
+    // the cockpit gives up live here now. Each hides when its data is absent.
+
+    // ---- race trajectory: only while a race is set AND the sync has a
+    // trajectory for it (two lines, the goal rule, the gap between them) -------
+    const trajCard = [];
+    const T = sRace && INS && INS.trajectory ? INS.trajectory : null;
+    const tWeekly = T && Array.isArray(T.weekly) ? T.weekly : [];
+    let lastR = null, lastG = null;
+    for (let i = tWeekly.length - 1; i >= 0; i--) {
+      if (lastR == null && tWeekly[i].riegelSec != null) lastR = tWeekly[i].riegelSec;
+      if (lastG == null && tWeekly[i].garminSec != null) lastG = tWeekly[i].garminSec;
+      if (lastR != null && lastG != null) break;
+    }
+    const tGoal = T && Number.isFinite(T.goalSec) ? T.goalSec : null;
+    if (T && tWeekly.length > 1 && lastR != null) {
+      const predTrend = (D.predictions && D.predictions.trend) || '';
+      const arrow = predTrend.indexOf('closing') === 0 ? '↘ ' : predTrend.indexOf('opening') === 0 ? '↗ ' : predTrend ? '→ ' : '';
+      const tDates = cc ? tWeekly.map((wk) => cc.isoWeekToDate(wk.week)) : [];
+      const hp = [], drill = [];
+      tWeekly.forEach((wk, i) => {
+        if (wk.riegelSec == null && wk.garminSec == null) return;
+        const lines = [{ t: wk.week, em: false }];
+        const ariaBits = [wk.week];
+        if (wk.riegelSec != null) {
+          lines.push({ t: 'Riegel ' + this.fmtHMS(wk.riegelSec), em: true });
+          if (tGoal != null) {
+            const g = wk.riegelSec - tGoal;
+            lines.push({ t: (g >= 0 ? '+' : '−') + this.fmtHMS(Math.abs(g)) + ' vs goal', em: false });
+          }
+          ariaBits.push('demonstrated ' + this.fmtHMS(wk.riegelSec));
+        }
+        if (wk.garminSec != null) {
+          lines.push({ t: 'Model ' + this.fmtHMS(wk.garminSec), em: false });
+          ariaBits.push('model ' + this.fmtHMS(wk.garminSec));
+        }
+        hp.push({ i, aria: ariaBits.join(', '), lines });
+        // a week whose Riegel point carries its anchor run links straight to it
+        drill.push(wk.riegelSec != null && wk.anchorId != null
+          ? { label: 'view anchor run →', action: () => { window.location.href = './run/' + wk.anchorId; } }
+          : null);
+      });
+      trajCard.push({
+        meta: sRace.name ? sRace.name + ' · ' + this.mDate(sRace.date) : this.mDate(sRace.date),
+        sub: 'Recent runs vs the watch’s model',
+        last: this.fmtHMS(lastR),
+        trend: predTrend ? arrow + predTrend : '',
+        chart: this.engineChart('traj', {
+          ariaLabel: 'Race trajectory: demonstrated and model-predicted half-marathon time by week' + (tGoal != null ? ' against the ' + this.fmtHMS(tGoal) + ' goal' : '') + '. Arrow keys to inspect, Enter on a pinned week to open its anchoring run.',
+          height: '170px', frame: { w: 600, h: 170, cssW: this.chartW() },
+          x: { kind: 'time', dates: tDates },
+          y: { policy: cc ? cc.POLICIES.trajectory : {}, include: tGoal != null ? [tGoal] : [] },
+          series: [
+            { key: 'riegel', name: 'Demonstrated', color: 'var(--series1)', values: tWeekly.map((wk) => wk.riegelSec != null ? wk.riegelSec : null) },
+            { key: 'garmin', name: 'Watch model', color: 'var(--series2)', values: tWeekly.map((wk) => wk.garminSec != null ? wk.garminSec : null), width: 1.6, dash: '4 4' }
+          ],
+          ribbon: ['riegel', 'garmin'], ribbonFill: 'var(--line)',
+          rules: tGoal != null ? [{ v: tGoal, label: 'goal ' + this.fmtHMS(tGoal), color: 'var(--ink)' }] : [],
+          hoverPoints: hp,
+          drill
+        }).chart
+      });
+    }
+
+    // ---- heart-rate zones this week: darker is harder (the z1..z5 ramp) ----
+    const zr = Array.isArray(D.hrZones) ? D.hrZones.filter((z) => z && Number.isFinite(z.min)) : [];
+    const hasZones = zr.length > 0;
+    const ztot = zr.reduce((a, b) => a + b.min, 0);
+    const zmax = Math.max(0, ...zr.map((z) => z.min));
+    const zEasy = zr.filter((z) => z.z <= 2).reduce((a, b) => a + b.min, 0);
+    const zones = {
+      totalMin: ztot,
+      sub: ztot ? Math.round(zEasy / ztot * 100) + '% easy' : 'Mon – Sun',
+      rows: zr.map((z) => ({ z: z.z, label: z.label, min: z.min,
+        pct: zmax ? Math.round(z.min / zmax * 100) : 0, color: 'var(--z' + z.z + ')',
+        aria: 'Zone ' + z.z + ', ' + z.label + (z.lo != null && z.hi != null ? ', ' + z.lo + '–' + z.hi + ' bpm' : '') + ': ' + z.min + ' minutes' })),
+    };
+
+    // ---- recovery: sleep, overnight HRV, resting HR — two measures never share
+    // a frame (chart-engine D5). A night under 3 h is a suspect reading (an
+    // unworn watch, not a sleep): tagged and kept out of the average.
+    const SUSPECT_SLEEP_H = 3;
+    const sl = Array.isArray(H.sleep) ? H.sleep.filter((n) => n && Number.isFinite(n.hours)) : [];
+    const sN = sl.length;
+    const hasSleep = sN > 0;
+    const nightDates = Array.from({ length: sN }, (_, i) => new Date(new Date(D.today + 'T00:00:00Z').getTime() - (sN - 1 - i) * 86400000));
+    const suspect = sl.map((n) => n.hours < SUSPECT_SLEEP_H);
+    const trusted = sl.filter((_, i) => !suspect[i]);
+    const nSuspect = sN - trusted.length;
+    const sleep = !hasSleep ? {} : {
+      avgH: trusted.length ? (trusted.reduce((a, b) => a + b.hours, 0) / trusted.length).toFixed(1) : '—',
+      sub: sN + ' nights · 7–9 h band' + (nSuspect ? ' · ' + nSuspect + ' suspect' : ''),
+      chart: this.engineChart('sleep', {
+        ariaLabel: 'Sleep hours, ' + sN + ' nights, against the 7 to 9 hour target band' + (nSuspect ? ', ' + nSuspect + ' suspect' : '') + '. Arrow keys to inspect.',
+        height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() },
+        x: { kind: 'band', dates: nightDates },
+        y: { policy: cc ? cc.POLICIES.sleepHours : {}, label: 'h' },
+        series: [{ key: 'h', name: 'Sleep', color: 'var(--series2)', marks: ['bars'], values: sl.map((n) => n.hours), suspect }],
+        hoverPoints: sl.map((n, i) => ({ i,
+          aria: 'Night ' + this.relLabel(i, sN, 'night') + ', ' + n.hours.toFixed(1) + ' hours' + (suspect[i] ? ', suspect' : ''),
+          lines: [
+            { t: this.relLabel(i, sN, 'night'), em: false },
+            { t: n.hours.toFixed(1) + ' h' + (suspect[i] ? ' · suspect' : ''), em: true }
+          ].concat(n.deepPct != null && !suspect[i] ? [{ t: n.deepPct + '% deep', em: false }] : []) }))
+      }).chart
+    };
+    const hrvN = sl.filter((n) => Number.isFinite(n.hrv));
+    const hrv = !hasSleep ? {} : {
+      last: hrvN.length ? hrvN[hrvN.length - 1].hrv : '—',
+      sub: sN + ' nights · your baseline band',
+      chart: this.engineChart('hrv', {
+        ariaLabel: 'Overnight HRV, ' + sN + ' nights, against your personal baseline band. Arrow keys to inspect.',
+        height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() },
+        x: { kind: 'time', dates: nightDates },
+        y: { policy: cc ? cc.POLICIES.hrv : {}, label: 'ms' },
+        series: [{ key: 'hrv', name: 'HRV', color: 'var(--series1)', values: sl.map((n) => Number.isFinite(n.hrv) ? n.hrv : null) }],
+        hoverPoints: sl.map((n, i) => (Number.isFinite(n.hrv) ? { i,
+          aria: 'Night ' + this.relLabel(i, sN, 'night') + ', HRV ' + n.hrv + ' milliseconds',
+          lines: [
+            { t: this.relLabel(i, sN, 'night'), em: false },
+            { t: 'HRV ' + n.hrv + ' ms', em: true }
+          ] } : null)).filter(Boolean)
+      }).chart
+    };
+    const rh = Array.isArray(H.restingHr) ? H.restingHr.filter((d) => d && Number.isFinite(d.bpm)) : [];
+    const hasRhr = rh.length > 0;
+    const rhr = !hasRhr ? {} : {
+      last: rh[rh.length - 1].bpm,
+      sub: rh.length + ' days · lower is fitter',
+      chart: this.engineChart('rhr', {
+        ariaLabel: 'Resting heart rate, ' + rh.length + ' days, against your personal baseline band. Arrow keys to inspect.',
+        height: '130px', frame: { w: 600, h: 150, cssW: this.chartW() },
+        x: { kind: 'time', dates: rh.map((d) => new Date(d.date + 'T00:00:00Z')) },
+        y: { policy: cc ? cc.POLICIES.restingHr : {}, label: 'bpm' },
+        series: [{ key: 'rhr', name: 'Resting HR', color: 'var(--series1)', values: rh.map((d) => d.bpm) }],
+        hoverPoints: rh.map((d, i) => ({ i,
+          aria: d.date + ', resting heart rate ' + d.bpm + ' beats per minute',
+          lines: [
+            { t: this.mDate(d.date), em: false },
+            { t: d.bpm + ' bpm', em: true }
+          ] }))
+      }).chart
+    };
+    const hasBody = hasSleep || hasRhr;
+
     let liveText = '';
     { const h = this.state.hover; const sp = h && this._specs && this._specs[h.chart];
       if (sp && sp.hover.card) liveText = sp.hover.card.rows.map(r => r.t).join(', '); }
@@ -1561,8 +1922,10 @@ class Component extends DCLogic {
       rootStyle, themes, nav, initial: D.profile.name[0],
       greeting: this.greetingText(now) + ', ' + D.profile.name, syncWrap, loadFail,
       onDismiss: () => this.dismissHover(),
-      historyWindow: '30-month history · synced ' + pill.dateLabel,
-      race, vol, hasVo2, vo2, pace, fit, form: formObj, cad,
+      loadMeta: 'synced ' + pill.dateLabel,
+      trajCard, vol, hasZones, zones,
+      hasVo2, vo2, pace, fit, form: formObj, cad,
+      hasBody, hasSleep, sleep, hrv, hasRhr, rhr,
       hasInsights, eff, cadRef, recs, wall,
       hasYoy, yoy,
       effPanel, cadPanel, yoyPanel,

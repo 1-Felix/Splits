@@ -19,7 +19,7 @@ import { chromium } from "playwright";
 import { paceTable } from "./course-plan.js";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 8191;
+const PORT = 8191 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 
 const LENS = JSON.parse(await readFile(join(ROOT, "fixtures/course/sonthofen-lens.json"), "utf8"));
@@ -128,10 +128,10 @@ try {
     const m = new RegExp("([+−]\\d+) s\\s*\\n" + label).exec(text);
     return m ? Number(m[1].replace("−", "-")) : null;
   };
-  const climb = stat("ON THE CLIMBS");
-  const desc = stat("ON THE DESCENTS");
-  const flat = stat("ON THE FLAT");
-  const overall = stat("OVERALL");
+  const climb = stat("On the climbs");
+  const desc = stat("On the descents");
+  const flat = stat("On the flat");
+  const overall = stat("Overall");
   assert.ok(climb != null && desc != null && flat != null && overall != null,
     "all four attribution stats render: " + text.slice(0, 600));
   assert.ok(Math.abs(climb - CLIMB_PENALTY_S) <= 6,

@@ -66,7 +66,6 @@ BEST_EFFORT_TARGETS = {
 
 RIEGEL_EXPONENT = 1.06         # half = t10k × (21.0975/10)^1.06 (design D6)
 RIEGEL_WINDOW_DAYS = 84        # trailing ~12 weeks for the anchoring 10k effort
-GOAL_HALF_S = 7199             # sub-2:00 — Sonthofen goal
 TREND_WEEKS = 4                # recent Riegel points feeding predictions.trend
 TREND_FLAT_S_PER_WK = 2.0      # |slope| below this reads as "flat"
 
@@ -334,16 +333,17 @@ def monthly_series(conn, today: dt.date) -> tuple[list[dict], list[dict]]:
 
 def best_effort_table(conn, since: str | None = None,
                       until: str | None = None) -> dict:
-    """{oneK: {sec, date, activityId} | None, …} — outdoor only (records
-    territory, design D5); `since`/`until` bound it to a window (last90d, a
-    calendar year). activityId lets the records wall click through to the run
-    the record fell in (progress-views design D4)."""
+    """{oneK: {sec, date, activityId} | None, …} over `record_efforts` — the
+    archive's one records policy: outdoor only (design D5) and not excluded by
+    the coach (season-cockpit D6). `since`/`until` bound it to a window
+    (last90d, a calendar year). activityId lets the records wall click through
+    to the run the record fell in (progress-views design D4)."""
     out = {}
     for col, key in EFFORT_KEYS.items():
         row = conn.execute(
             f"""SELECT {col}, substr(start_time_local, 1, 10), activity_id
-                FROM run_metrics
-                WHERE metrics_version = ? AND is_treadmill = 0
+                FROM record_efforts
+                WHERE metrics_version = ?
                   AND {col} IS NOT NULL
                   AND start_time_local >= ? AND start_time_local < ?
                 ORDER BY {col} ASC, start_time_local ASC LIMIT 1""",
@@ -354,13 +354,13 @@ def best_effort_table(conn, since: str | None = None,
 
 
 def best_efforts_by_year(conn) -> dict:
-    """{year: effort table} for every calendar year holding an outdoor run
-    with metrics — the same outdoor-only records policy through the same
-    table function, so the policy lives in exactly one place (progress-views
-    design D4). Distances a year never covered are null, never extrapolated."""
+    """{year: effort table} for every calendar year holding a record-eligible
+    run with metrics — the same records policy through the same table
+    function, so the policy lives in exactly one place (progress-views design
+    D4). Distances a year never covered are null, never extrapolated."""
     years = [r[0] for r in conn.execute(
-        """SELECT DISTINCT substr(start_time_local, 1, 4) FROM run_metrics
-           WHERE metrics_version = ? AND is_treadmill = 0
+        """SELECT DISTINCT substr(start_time_local, 1, 4) FROM record_efforts
+           WHERE metrics_version = ?
            ORDER BY 1""", (METRICS_VERSION,))]
     return {y: best_effort_table(conn, since=f"{y}-01-01",
                                  until=f"{int(y) + 1:04d}-01-01")
@@ -401,9 +401,10 @@ def yoy_series(conn, today: dt.date) -> dict:
 
 
 def records_feed(conn, limit: int = RECORDS_FEED_LIMIT) -> list[dict]:
-    """Newest-first record events (design D5): an outdoor run whose best effort
-    at a distance beats every EARLIER outdoor run's best at that distance. The
-    first-ever effort at a distance is a baseline, not a fallen record."""
+    """Newest-first record events (design D5): a record-eligible run whose best
+    effort at a distance beats every EARLIER record-eligible run's best at that
+    distance. The first-ever effort at a distance is a baseline, not a fallen
+    record."""
     events = []
     for col, label in FEED_LABELS.items():
         rows = conn.execute(
@@ -411,8 +412,8 @@ def records_feed(conn, limit: int = RECORDS_FEED_LIMIT) -> list[dict]:
                        MIN({col}) OVER (ORDER BY start_time_local, activity_id
                                         ROWS BETWEEN UNBOUNDED PRECEDING
                                         AND 1 PRECEDING)
-                FROM run_metrics
-                WHERE metrics_version = ? AND is_treadmill = 0
+                FROM record_efforts
+                WHERE metrics_version = ?
                   AND {col} IS NOT NULL
                 ORDER BY start_time_local""",
             (METRICS_VERSION,)).fetchall()
@@ -434,11 +435,12 @@ def weekly_trajectory(conn, today: dt.date) -> list[dict]:
     — never substituted from a shorter distance. Each Riegel week carries the
     anchoring effort's `anchorId` so the dashboard can link the prediction to
     the run that demonstrated it (chart-drill D8); null weeks omit the key
-    entirely, so pre-anchor consumers and data files stay untouched."""
+    entirely, so pre-anchor consumers and data files stay untouched. Anchors
+    come from `record_efforts`: a run the coach excluded never anchors."""
     efforts = [(dt.date.fromisoformat(d), s, aid) for d, s, aid in conn.execute(
         """SELECT substr(start_time_local, 1, 10), best_10k_s, activity_id
-           FROM run_metrics
-           WHERE metrics_version = ? AND is_treadmill = 0
+           FROM record_efforts
+           WHERE metrics_version = ?
              AND best_10k_s IS NOT NULL
            ORDER BY start_time_local""", (METRICS_VERSION,))]
     if not efforts:
@@ -495,8 +497,9 @@ def assemble_insights(conn, today: dt.date | None = None,
     """The complete `insights` block per design D9, or an exception — the
     caller omits the block entirely rather than emitting a partial one.
 
-    `goal_sec` is this instance's goal, parsed from the plan's race.goalTime;
-    GOAL_HALF_S is only the fallback for a caller that has no plan."""
+    `goal_sec` is this instance's goal, parsed from the plan's race.goalTime.
+    None (no race, an open season, or a goal that does not parse) emits a null
+    goal: the trajectory then draws no goal line, never another athlete's."""
     today = today or dt.date.today()
     efficiency, cadence = monthly_series(conn, today)
     if not efficiency:
@@ -512,7 +515,7 @@ def assemble_insights(conn, today: dt.date | None = None,
             "byYear": best_efforts_by_year(conn),
         },
         "recordsFeed": records_feed(conn),
-        "trajectory": {"goalSec": goal_sec or GOAL_HALF_S,
+        "trajectory": {"goalSec": goal_sec,
                        "weekly": weekly_trajectory(conn, today)},
         "yoy": yoy_series(conn, today),
     }

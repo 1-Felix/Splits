@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 8158;
+const PORT = 8158 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const ORIGIN = "http://localhost:" + PORT;
 
 function makeArchive(dir) {
@@ -106,7 +106,7 @@ try {
   assert.ok(!q0.headers["content-encoding"], "gzip;q=0 → no Content-Encoding");
 
   // ── woff2 is never double-compressed, and is served immutable ────────────────
-  const woff = await raw("/vendor/fonts/archivo-latin.woff2", { "Accept-Encoding": "gzip" });
+  const woff = await raw("/vendor/fonts/archivo-wdth-latin.woff2", { "Accept-Encoding": "gzip" });
   assert.strictEqual(woff.status, 200);
   assert.ok(!woff.headers["content-encoding"], "woff2 is never gzipped");
   assert.strictEqual(woff.headers["content-type"], "font/woff2", "woff2 keeps its MIME type");

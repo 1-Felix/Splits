@@ -255,6 +255,16 @@ def test_render_sections_fixed_order_and_content():
         "deterministic: same inputs → byte-identical briefing"
 
 
+def test_open_season_keeps_the_riegel_line_without_a_gap():
+    conn, plan = _seeded_conn(_tmp())
+    data = {**DATA, "insights": {**DATA["insights"],
+            "trajectory": {**DATA["insights"]["trajectory"], "goalSec": None}}}
+    text = cb.render_briefing(conn, plan, data, TODAY)
+    conn.close()
+    assert "honest (Riegel from best efforts): **2:14:28**" in text
+    assert "gap to goal" not in text
+
+
 def test_block_report_numbers_match_the_lens_document():
     """Every Block-report number is lifted from blockLens.current — the same
     document the dashboard shows — never recomputed from the archive."""

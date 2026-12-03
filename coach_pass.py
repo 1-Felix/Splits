@@ -33,14 +33,32 @@ def _safe(fn, label: str, log):
         return None
 
 
+def data_exclusions(plan) -> dict[int, str]:
+    """The plan's `dataExclusions` as {activity id: reason} (season-cockpit
+    D6). An entry without a positive integer id is skipped: the validators
+    name it, and a plan authoring slip must never fail the sync."""
+    out = {}
+    for entry in (plan or {}).get("dataExclusions") or []:
+        aid = entry.get("activityId") if isinstance(entry, dict) else None
+        if isinstance(aid, int) and not isinstance(aid, bool) and aid > 0:
+            out[aid] = str(entry.get("reason") or "")
+    return out
+
+
 def derive(conn, plan_raw, plan, today, max_hr, log=_noop) -> dict:
-    """Bank today's plan snapshot, rescore compliance, refresh the block-lens
-    rows. Writes the archive; assembles nothing.
+    """Mirror the coach's data exclusions, bank today's plan snapshot, rescore
+    compliance, refresh the block-lens rows. Writes the archive; assembles
+    nothing.
 
     Runs AFTER the archive is current (it matches against archived activities)
     and BEFORE the telemetry is assembled (attach_blocks reads what this
     wrote). The caller wraps it fail-soft: a plan problem is a warning, never a
     failed build."""
+    excluded = data_exclusions(plan)
+    activity_archive.replace_data_exclusions(conn, excluded)
+    if excluded:
+        log(f"✓ data exclusions: {len(excluded)} activities kept out of records")
+
     stats = plan_compliance.run_compliance(conn, plan_raw, plan, today, max_hr)
 
     # Ratchet the coverage expectation --verify-archive checks against: scored

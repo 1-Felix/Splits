@@ -38,21 +38,26 @@ export const fmt = {
 //   pace        60 s/km, cadence 20 spm, hrv 20 ms, cadence@ref 10 spm
 // `steps` are candidate tick intervals for time-valued y axes (seconds);
 // `weights` is the confidence encoding for the pooled inBandMin series;
-// `ref` names the reference layer buildSpec derives (presentation only).
+// `ref` names the reference layer buildSpec derives (presentation only);
+// `minPoints` is how many readable points a line needs before it means
+// anything. Below it the chart is "collecting data" (see collectingState).
+// Four monthly VO₂/cadence values are the same span the pages already need for
+// a three-month delta; a weighted month already carries its own evidence
+// floor, so three confident months make a reading.
 export const POLICIES = {
   trajectory: { minSpan: 15 * 60, steps: [300, 600, 900, 1800, 3600], fmt: fmt.hm },
-  vo2: { minSpan: 5, tickCount: 4, fmt: fmt.int, ref: { type: "medianBand", window: 12 } },
+  vo2: { minSpan: 5, tickCount: 4, fmt: fmt.int, ref: { type: "medianBand", window: 12 }, minPoints: 4 },
   pace: { minSpan: 60, steps: [15, 30, 60, 120], fmt: fmt.pace, dirLabel: "faster ↓" },
-  cadence: { minSpan: 20, tickCount: 4, fmt: fmt.int, ref: { type: "medianBand", window: 12 } },
+  cadence: { minSpan: 20, tickCount: 4, fmt: fmt.int, ref: { type: "medianBand", window: 12 }, minPoints: 4 },
   weeklyVolume: { zero: true, tickCount: 4, fmt: fmt.int, ref: { type: "meanLine", window: 4 } },
   fitnessFatigue: { zero: true, tickCount: 4, fmt: fmt.int },
   sleepHours: { zero: true, max: 10, tickCount: 5, fmt: fmt.int, ref: { type: "span", lo: 7, hi: 9 } },
   hrv: { minSpan: 20, tickCount: 4, fmt: fmt.int, ref: { type: "medianBand", window: 7 } },
   restingHr: { minSpan: 10, tickCount: 4, fmt: fmt.int, ref: { type: "medianBand", window: 14 }, dirLabel: "fitter ↓" },
   efficiency: { minSpan: 60, steps: [15, 30, 60, 120], fmt: fmt.pace, dirLabel: "faster ↓",
-    ref: { type: "medianBand", window: 7 }, weights: { floor: 20, max: 300 } },
+    ref: { type: "medianBand", window: 7 }, weights: { floor: 20, max: 300 }, minPoints: 3 },
   cadenceAtRefPace: { minSpan: 10, tickCount: 4, fmt: fmt.int,
-    ref: { type: "medianBand", window: 7 }, weights: { floor: 20, max: 300 } },
+    ref: { type: "medianBand", window: 7 }, weights: { floor: 20, max: 300 }, minPoints: 3 },
   yoy: { zero: true, tickCount: 4, fmt: fmt.int },
   heatmap: { ramp: ["hm0", "hm1", "hm2", "hm3", "hm4"] }, // sequential single hue via theme tokens
 };
@@ -216,6 +221,22 @@ export function isConfident(weight, policy = {}) {
   return weight != null && Number.isFinite(weight) && weight >= wFloor;
 }
 
+// ── thin series (season-cockpit D7) ──────────────────────────────────────────
+// A policy with `minPoints` refuses to draw a line through fewer readable
+// points than that: three equal months drawn as a flat line read as a
+// measurement of "no change" when they are only the first three months. A
+// readable point is a finite value that, for a weighted series, also clears
+// the confidence floor (a hollow dot is not evidence for a line). Returns
+// null when the series may be drawn, else { have, need }.
+export function collectingState(series, policy = {}) {
+  if (!policy || !policy.minPoints) return null;
+  const wpol = policy.weights || {};
+  const readable = (s) => (s.values || []).filter((v, i) => v != null && Number.isFinite(v)
+    && (!s.weights || isConfident(s.weights[i], wpol))).length;
+  const have = Math.max(0, ...(series || []).map(readable));
+  return have < policy.minPoints ? { have, need: policy.minPoints } : null;
+}
+
 // ── annotations (design D4) ───────────────────────────────────────────────────
 // Deterministic lane assignment so flags near each other never collide: sort by
 // x then label, greedily take the lowest lane whose previous flag is at least
@@ -239,29 +260,55 @@ export function annotationExtent(label, fontPx = FLAG_FONT_PX) {
   return String(label == null ? "" : label).length * FLAG_CHAR_PX * (fontPx / FLAG_FONT_PX) + FLAG_PAD_PX;
 }
 
+// A flag's label runs right of its line, or left of it in the last 15 % of the
+// frame so it stays inside. Placement decides that anchor and the view obeys
+// it, so lanes are assigned on the label's real span.
+export const FLAG_END_AT = 0.85;
 export function placeAnnotations(anns, xScale, width, minGap = 0, maxLanes = 3, k = 1, fontPx = FLAG_FONT_PX) {
   const placed = (anns || [])
     .map((a) => ({ label: a.label, x: +(+xScale(a.at)).toFixed(1) }))
     .filter((a) => Number.isFinite(a.x) && a.x >= -1 && a.x <= width + 1)
     .sort((p, q) => p.x - q.x || (p.label < q.label ? -1 : p.label > q.label ? 1 : 0));
   // extent in FRAME units = extent in CSS px × k
-  const gapOf = (a) => Math.max(minGap, annotationExtent(a.label, fontPx)) * k;
-  const laneEnds = [];
+  const span = (x, label) => {
+    const ext = Math.max(minGap, annotationExtent(label, fontPx)) * k;
+    const anchor = x > width * FLAG_END_AT ? "end" : "start";
+    return anchor === "end" ? { anchor, l: x - ext, r: x } : { anchor, l: x, r: x + ext };
+  };
+  const hits = (p, q) => p.l < q.r && q.l < p.r;
   const out = [];
   const crowded = [];
   for (const a of placed) {
+    const s = span(a.x, a.label);
     let lane = 0;
-    while (lane < maxLanes && lane < laneEnds.length && a.x - laneEnds[lane] < gapOf(a)) lane++;
+    while (lane < maxLanes && out.some((f) => f.lane === lane && hits(f.span, s))) lane++;
     if (lane >= maxLanes) { crowded.push(a); continue; }
-    laneEnds[lane] = a.x;
-    out.push({ x: a.x, label: a.label, lane });
+    out.push({ x: a.x, label: a.label, lane, anchor: s.anchor, span: s });
   }
-  // whatever could not be separated becomes one honest mark rather than none
+  // whatever could not be separated becomes one honest mark rather than none.
+  // It takes the first lane with room; failing that, it absorbs the flags it
+  // would cover in the top lane, so no two labels ever overlap.
   if (crowded.length) {
+    const group = crowded.map((a) => a.label);
     const x = +(crowded.reduce((s, a) => s + a.x, 0) / crowded.length).toFixed(1);
-    out.push({ x, label: crowded.length + " more", lane: maxLanes - 1, grouped: crowded.map((a) => a.label) });
+    const make = () => span(x, group.length + " more");
+    let s = make();
+    let lane = 0;
+    while (lane < maxLanes && out.some((f) => f.lane === lane && hits(f.span, s))) lane++;
+    if (lane >= maxLanes) {
+      lane = maxLanes - 1;
+      for (let i = out.length - 1; i >= 0; i--) {
+        if (out[i].lane === lane && hits(out[i].span, s)) {
+          group.push(out[i].label);
+          out.splice(i, 1);
+          s = make();
+          i = out.length;
+        }
+      }
+    }
+    out.push({ x, label: group.length + " more", lane, anchor: s.anchor, span: s, grouped: group });
   }
-  return out;
+  return out.map(({ span: _s, ...f }) => f);
 }
 
 // ── x-axis helpers ────────────────────────────────────────────────────────────
@@ -300,9 +347,10 @@ function timeTickLabel(d, first) {
 //   x: { kind:'time'|'band'|'point', dates?: Date[], n?, label? },
 //   y: { policy, include?: number[], label? },
 //   series: [{ key, name, color, values, marks:['line'|'bars'|'dots'...],
-//              width?, dash?, weights? }],
+//              width?, dash?, weights?, suspect?: bool[] }],  // suspect bar = dotted outline
 //   ref?: policy.ref override | null to suppress,
 //   ribbon?: [keyA, keyB],                  // shaded gap between two series
+//   ribbonFill?: css colour,                // the gap's fill (view default otherwise)
 //   rules?: [{ v, label?, color?, dash? }], // horizontal reference rules
 //   annotations?: [{ at: Date, label }],
 //   hoverPoints?: [{ i, aria, lines:[{t,em}] }],   // hoverable indices, in order
@@ -315,6 +363,7 @@ function timeTickLabel(d, first) {
 //                                           // action fetches or navigates. Entries are
 //                                           // aligned with hoverPoints; null = inert.
 //   extraLayers?: [...]                     // pre-built layers (heatmap cells)
+//   pointUnit?: 'months'                    // what a collecting state counts
 // }
 export function buildSpec(desc) {
   const kindName = desc.kind || "trend";
@@ -331,7 +380,7 @@ export function buildSpec(desc) {
   // annotation lanes and the y unit/direction label live above the plot —
   // reserve headroom so neither collides with the top tick
   const laneCap = anns0.length ? Math.min(3, anns0.length) : 0;
-  const yLabelPad = !spark && ((desc.y && desc.y.label) || ((desc.y && desc.y.policy) || {}).dirLabel) ? 10 : 0;
+  const yLabelPad = !spark && ((desc.y && desc.y.label) || ((desc.y && desc.y.policy) || {}).dirLabel) ? 18 : 0;
   // The y gutter is a CONSTANT CSS-PIXEL column, not a share of the drawing
   // frame: it was 44 of 600 units, which renders as 78 CSS px at 1440 and
   // 22.5 CSS px at 360 — against a tick label that is 11px tall and reads
@@ -345,8 +394,28 @@ export function buildSpec(desc) {
     t: basePad.t + laneCap * 10 + yLabelPad };
   const plot = { x: pad.l, y: pad.t, w: w - pad.l - pad.r, h: h - pad.t - pad.b };
 
-  // ── y: one policy-resolved domain across every series ──
   const policy = (desc.y && desc.y.policy) || {};
+
+  // ── thin series: a collecting state instead of a line (season-cockpit D7).
+  //    No marks, no axes, no hover — nothing a reader could take for a
+  //    measurement. desc.pointUnit names what is being counted ("months").
+  const thin = collectingState(series, policy);
+  if (thin) {
+    const unit = desc.pointUnit || "points";
+    const name = series[0] && series[0].name ? series[0].name + ": " : "";
+    return {
+      id: desc.id, kind: kindName, frame: { w, h, pad }, height: desc.height || null,
+      clipPlot: false, plot, repBands: [],
+      x: { ticks: [], label: null }, y: { ticks: [], label: null, domain: null },
+      layers: [], legend: null,
+      hover: { id: desc.id, bands: [], points: [], index: null, pinned: false, card: null, cross: null,
+        activeDots: [], drillDeclared: false, drill: null, drilled: false },
+      a11y: { role: "img", label: name + "collecting data, " + thin.have + " of " + thin.need + " " + unit, keyboard: false },
+      collecting: { ...thin, unit },
+    };
+  }
+
+  // ── y: one policy-resolved domain across every series ──
   const include = [...((desc.y && desc.y.include) || []), ...(desc.rules || []).map((r) => r.v)];
   const allVals = series.flatMap((s) => s.values || []);
   const dom = resolveDomain(allVals, policy, include);
@@ -445,7 +514,7 @@ export function buildSpec(desc) {
         .y0((_, i) => ys(A.values[i]))
         .y1((_, i) => ys(B.values[i]))
         .defined((_, i) => A.values[i] != null && B.values[i] != null);
-      layers.push({ kind: "band", d: gen(A.values), role: "ribbon" });
+      layers.push({ kind: "band", d: gen(A.values), role: "ribbon", fill: desc.ribbonFill });
     }
   }
 
@@ -462,7 +531,7 @@ export function buildSpec(desc) {
 
   // ── horizontal rules (goals) ──
   for (const r of desc.rules || []) {
-    layers.push({ kind: "rule", y: +ys(r.v).toFixed(1), label: r.label, color: r.color || "var(--accent)", dash: r.dash || "5 5" });
+    layers.push({ kind: "rule", y: +ys(r.v).toFixed(1), label: r.label, color: r.color || "var(--ink)", dash: r.dash || "5 5" });
   }
 
   // ── series marks ──
@@ -490,6 +559,7 @@ export function buildSpec(desc) {
           w: +(bw - (nBarSeries > 1 ? gap : 0)).toFixed(1),
           h: +Math.max(1, Math.abs(y0 - y)).toFixed(1),
           color: s.color,
+          suspect: !!(s.suspect && s.suspect[i]),
         });
       });
       layers.push({ kind: "bars", bars, name: s.name });
@@ -610,6 +680,7 @@ export function buildSpec(desc) {
       onDrillExit: hstate.onDrillExit,
     },
     a11y: { role: "img", label: desc.ariaLabel || "", keyboard: true },
+    collecting: null,
   };
 }
 

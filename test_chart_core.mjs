@@ -6,7 +6,7 @@ import {
   confidenceRadius, isConfident, placeAnnotations, buildSpec,
   monthKeyToDate, isoWeekToDate, datesBackFrom, POLICIES, fmt,
   crosshairAt, projectTrack, projectTrackMercator, tileLayout, multiTrackSpec,
-  frameScale, annotationExtent, sharedXScale,
+  frameScale, annotationExtent, sharedXScale, collectingState, FLAG_END_AT,
 } from "./chart-core.js";
 import { scaleLinear } from "./vendor/d3-lite.js";
 
@@ -733,6 +733,103 @@ const baseDescriptor = {
     "the widened cast is stated once, not once per track that carries it");
   assert.strictEqual(grown[2].legend, null, "cadence repeats hr's cast silently");
   assert.strictEqual(grown[3].legend, null, "a subset of the roster stays silent");
+}
+
+// ── thin series: a collecting state instead of a line (season-cockpit D7) ────
+{
+  // three equal months of VO2 (a young Garmin account): below the policy's
+  // four readable points, the spec carries no line, no axes and no hover
+  const dates = ["2026-10", "2026-11", "2026-12"].map(monthKeyToDate);
+  const thin = buildSpec({
+    id: "vo2", ariaLabel: "VO2 max, 3 months. Arrow keys to inspect.", pointUnit: "months",
+    x: { kind: "time", dates },
+    y: { policy: POLICIES.vo2 },
+    series: [{ key: "vo2", name: "VO₂ max", color: "var(--series1)", values: [43, 43, 43] }],
+    hoverPoints: [0, 1, 2].map((i) => ({ i, aria: "m" + i, lines: [{ t: "43", em: true }] })),
+    hover: { index: 1, pinned: true },
+  });
+  assert.deepStrictEqual(thin.collecting, { have: 3, need: 4, unit: "months" });
+  assert.strictEqual(thin.layers.length, 0, "no marks: a flat line would read as a measurement");
+  assert.strictEqual(thin.y.ticks.length + thin.x.ticks.length, 0, "no axes to read a value off");
+  assert.strictEqual(thin.legend, null);
+  assert.strictEqual(thin.hover.card, null, "a pinned index on a collecting chart shows no reading");
+  assert.strictEqual(thin.hover.points.length, 0);
+  assert.strictEqual(thin.a11y.label, "VO₂ max: collecting data, 3 of 4 months");
+
+  // one more month and the same chart draws its line, with no collecting state
+  const enough = buildSpec({
+    id: "vo2", ariaLabel: "VO2", pointUnit: "months",
+    x: { kind: "time", dates: ["2026-09", ...["2026-10", "2026-11", "2026-12"]].map(monthKeyToDate) },
+    y: { policy: POLICIES.vo2 },
+    series: [{ key: "vo2", name: "VO₂ max", color: "var(--series1)", values: [42, 43, 43, 43] }],
+  });
+  assert.strictEqual(enough.collecting, null);
+  assert.ok(enough.layers.some((l) => l.kind === "line" && !l.role && l.paths.length === 1), "the line is drawn");
+
+  // nulls are not points: leading empty months do not count toward the line
+  assert.deepStrictEqual(collectingState(
+    [{ values: [null, null, null, null, 151, 151, 151] }], POLICIES.cadence), { have: 3, need: 4 });
+
+  // a weighted series counts only months that clear the confidence floor —
+  // four plotted months of which two carry ≥ 20 in-band minutes is two
+  assert.deepStrictEqual(collectingState(
+    [{ values: [532, 504, 461, 471], weights: [20, 15, 54, 14] }], POLICIES.efficiency), { have: 2, need: 3 });
+  assert.strictEqual(collectingState(
+    [{ values: [532, 504, 461], weights: [20, 25, 54] }], POLICIES.efficiency), null);
+
+  // the richest series decides; a policy without minPoints never collects
+  assert.strictEqual(collectingState([{ values: [1] }, { values: [1, 2, 3, 4] }], POLICIES.vo2), null);
+  assert.strictEqual(collectingState([{ values: [7] }], POLICIES.pace), null);
+  assert.strictEqual(buildSpec({ id: "p", x: { kind: "time", dates: [monthKeyToDate("2026-12")] },
+    y: { policy: POLICIES.pace }, series: [{ key: "p", name: "Pace", values: [447] }] }).collecting, null,
+    "a single pace month still renders as before");
+}
+
+// ── ribbonFill: the gap ribbon takes the page's fill, default unchanged ─────
+{
+  const dates = datesBackFrom("2026-07-10", 4, 7);
+  const base = { id: "t", x: { kind: "time", dates }, y: { policy: POLICIES.trajectory },
+    series: [{ key: "a", name: "A", values: [8000, 7990, 7980, 7970] }, { key: "b", name: "B", values: [7600, 7590, 7580, 7570] }],
+    ribbon: ["a", "b"] };
+  assert.strictEqual(buildSpec(base).layers.find((l) => l.role === "ribbon").fill, undefined);
+  assert.strictEqual(buildSpec({ ...base, ribbonFill: "var(--line)" }).layers.find((l) => l.role === "ribbon").fill, "var(--line)");
+}
+
+// ── suspect bars: a flagged reading keeps its bar and is marked suspect ─────
+{
+  const dates = datesBackFrom("2026-12-02", 3, 1);
+  const spec = buildSpec({ id: "s", x: { kind: "band", dates }, y: { policy: POLICIES.sleepHours },
+    series: [{ key: "h", name: "Sleep", marks: ["bars"], values: [7.5, 2.2, 8], suspect: [false, true, false] }] });
+  const bars = spec.layers.find((l) => l.kind === "bars").bars;
+  assert.deepStrictEqual(bars.map((b) => b.suspect), [false, true, false], "only the flagged night is suspect");
+  const plain = buildSpec({ id: "s", x: { kind: "band", dates }, y: { policy: POLICIES.sleepHours },
+    series: [{ key: "h", name: "Sleep", marks: ["bars"], values: [7.5, 2.2, 8] }] });
+  assert.ok(plain.layers.find((l) => l.kind === "bars").bars.every((b) => b.suspect === false), "no flags, no suspects");
+}
+
+// ── flags near the right edge read leftwards, and still never overlap ───────
+{
+  const xs = scaleLinear().domain([0, 30]).range([0, 600]);
+  // Felix's 30-month pace chart: records cluster in the last four months
+  const anns = [
+    { at: 24, label: "3 PBs" }, { at: 25.3, label: "2 PBs" }, { at: 26.6, label: "10K PB" },
+    { at: 27.6, label: "3 PBs" }, { at: 27.6, label: "race" }, { at: 27.8, label: "1K PB" },
+  ];
+  const placed = placeAnnotations(anns, xs, 600);
+  const spanOf = (f) => {
+    const ext = annotationExtent(f.label);
+    return f.anchor === "end" ? [f.x - ext, f.x] : [f.x, f.x + ext];
+  };
+  for (const f of placed) assert.strictEqual(f.anchor, f.x > 600 * FLAG_END_AT ? "end" : "start", "placement decides the anchor");
+  for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) {
+    const [p, q] = [placed[i], placed[j]];
+    if (p.lane !== q.lane) continue;
+    const [a, b] = [spanOf(p), spanOf(q)];
+    assert.ok(!(a[0] < b[1] && b[0] < a[1]), `"${p.label}" and "${q.label}" overlap in lane ${p.lane}`);
+  }
+  const accounted = placed.reduce((n, f) => n + (f.grouped ? f.grouped.length : 1), 0);
+  assert.strictEqual(accounted, anns.length, "every flag is drawn or named in a group");
+  assert.ok(placed.every((f) => f.lane < 3), "lanes stay capped at three");
 }
 
 console.log("ALL PASS");

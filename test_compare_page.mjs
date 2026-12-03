@@ -17,7 +17,7 @@ import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 8181;
+const PORT = 8181 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 const Bmissing = "http://localhost:" + (PORT + 1);
 
@@ -127,10 +127,21 @@ try {
   assert.strictEqual(byLabel["cadence"].legend, 0, "a one-series track carries no legend");
   assert.strictEqual(byLabel["elevation"].series, 2, "elevation overlays both runs");
 
-  // the summary marks best values (presentation only)
-  const bestMarks = await page.evaluate(() =>
-    [...document.querySelectorAll(".cmp-summary .metric")].filter((e) => e.style.color === "var(--accent)").length);
-  assert.ok(bestMarks >= 3, "best-per-row values are marked in the summary (got " + bestMarks + ")");
+  // the summary marks best values (presentation only) as the strongest ink on
+  // the row — never the accent, which means "now" and "you", not "good"
+  const marks = await page.evaluate(() => {
+    const cells = [...document.querySelectorAll(".cmp-summary .metric")];
+    const best = cells.filter((e) => e.dataset.mark === "best");
+    return {
+      best: best.length,
+      bestInk: best.every((e) => e.style.color === "var(--ink)" && e.style.fontWeight === "800"),
+      restSub: cells.filter((e) => e.dataset.mark !== "best").every((e) => e.style.color === "var(--sub)"),
+      accent: cells.filter((e) => e.style.color === "var(--accent)").length,
+    };
+  });
+  assert.ok(marks.best >= 3, "best-per-row values are marked in the summary (got " + marks.best + ")");
+  assert.ok(marks.bestInk && marks.restSub, "a best value is ink at 800, the rest of its row sub: " + JSON.stringify(marks));
+  assert.strictEqual(marks.accent, 0, "no summary value wears the accent");
 
   // splits align by km; the longer run's tail renders ALONE (km 7–8 of the
   // 8 km run beside an em-dash lane for the 6 km run)

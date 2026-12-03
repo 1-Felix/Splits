@@ -37,7 +37,7 @@ async function waitFor(fn, ms = 8000) {
 
 const dataDir = await mkdtemp(join(tmpdir(), "splits-e2e-"));
 await copyFile(join(ROOT, "plan-data.default.js"), join(dataDir, "plan-data.js"));
-const PORT = 8150;
+const PORT = 8150 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 const server = startServer(PORT, dataDir);
 

@@ -303,7 +303,7 @@ await writeFile(join(brokenDir, "activity-archive.db"), "this is not a database"
 const dbPath = join(dataDir, "activity-archive.db");
 const dbBytesBefore = await readFile(dbPath);
 
-const PORT = 8140;
+const PORT = 8140 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;          // archive in DATA_DIR (default flow)
 const Bmissing = "http://localhost:" + (PORT + 1); // no archive anywhere → 503
 const Boverride = "http://localhost:" + (PORT + 2); // SPLITS_ARCHIVE_DIR override

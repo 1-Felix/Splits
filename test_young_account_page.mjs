@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 18431;
+const PORT = 18431 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 const heatmapKm = Array.from({ length: 365 }, () => 0);
 
@@ -131,10 +131,14 @@ async function restart(data) {
 let browser;
 let failed = false;
 let step = "boot";
+// The cockpit is date-driven (season-cockpit): it is read on the fixture's own
+// day, ten weeks after its race — an open season with no plan.
+const COCKPIT_READY = () => !!document.querySelector("#ck-strip");
 async function render(path, ready) {
   const page = await browser.newPage({ viewport: { width: 1200, height: 1600 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
+  if (path === "/") await page.clock.setFixedTime(new Date("2026-10-21T08:00:00"));
   await page.goto(B + path, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(ready, null, { timeout: 15000 });
   await page.waitForFunction(() => {
@@ -144,8 +148,12 @@ async function render(path, ready) {
     return false;
   }, null, { timeout: 15000, polling: 300 });
   const text = await page.evaluate(() => document.body.innerText);
+  const ready_ = await page.evaluate(() => {
+    const el = document.querySelector("#ck-ready");
+    return el ? el.innerText : null;
+  });
   await page.close();
-  return { text, errors };
+  return { text, errors, ready: ready_ };
 }
 try {
   await waitReady(server);
@@ -163,21 +171,23 @@ try {
   assert.ok(!/\+44\.0/.test(prog.text), "VO2 delta must not read +44.0");
 
   step = "cockpit";
-  const cock = await render("/", () => document.querySelectorAll('rect[data-hb="heat"]').length > 300);
+  const cock = await render("/", COCKPIT_READY);
   assert.deepStrictEqual(cock.errors, [], "no pageerror on /");
-  assert.ok(!/NaN|null|undefined/.test(cock.text), "no NaN/null/undefined on /");
-  assert.ok(cock.text.includes("44.0"), "the VO2 tile shows 44.0");
+  assert.ok(!/NaN|null|undefined/.test(cock.text), "no NaN/null/undefined on /: " +
+    (cock.text.match(/.{0,30}(NaN|null|undefined).{0,30}/) || [""])[0]);
   assert.ok(!cock.text.includes("Top 5% for age"), "no Felix-specific claim");
-  assert.ok(cock.text.includes("Garmin estimate"), "neutral sub-label");
-  assert.ok(cock.text.includes("RESTING HR"), "the readiness card names a known resting HR");
+  assert.ok(/^Open/m.test(cock.text), "ten weeks after the race, with no plan, the season is open");
+  assert.ok(/collecting data/.test(cock.text), "a year of zero days is no usual week yet: collecting data");
+  assert.ok(cock.ready && /Rest HR\s+47/.test(cock.ready), "readiness names a known resting HR: " + cock.ready);
 
   step = "readiness-less variant";
   await restart(BARE_DATA);
   for (const [path, ready] of [
-    ["/", () => document.querySelectorAll('rect[data-hb="heat"]').length > 300],
+    ["/", COCKPIT_READY],
     ["/progress", () => document.body.innerText.includes("Avg run pace")],
   ]) {
     const r = await render(path, ready);
+    if (path === "/") assert.strictEqual(r.ready, null, "no readiness data: no readiness section");
     assert.deepStrictEqual(r.errors, [], "no pageerror on " + path + " without readiness");
     assert.ok(!/NaN|null|undefined/.test(r.text), "no NaN/null/undefined on " + path + ": " +
       (r.text.match(/.{0,30}(NaN|null|undefined).{0,30}/) || [""])[0]);
@@ -194,25 +204,13 @@ try {
 
   step = "slower variant: readiness without resting HR";
   {
-    const page = await browser.newPage({ viewport: { width: 1200, height: 1600 } });
-    const errors = [];
-    page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(B + "/", { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => document.querySelectorAll('rect[data-hb="heat"]').length > 300 &&
-      !!document.querySelector("#card-ready"), null, { timeout: 15000 });
-    const card = await page.locator("#card-ready").innerText();
-    assert.ok(card.includes("READINESS") && card.includes("80"), "the readiness card renders: " + card);
-    assert.ok(!/undefined|null|NaN/.test(card), "no undefined on the card: " + card);
-    assert.ok(!card.includes("bpm") && !card.includes("RESTING HR"),
-      "no resting-HR line or stray ' bpm' without a resting HR: " + card);
-    await page.evaluate(() => document.querySelector('circle[data-hb="ring"]').dispatchEvent(
-      new MouseEvent("click", { bubbles: true, cancelable: true })));
-    await page.waitForSelector('[data-card="ring"]', { timeout: 5000 });
-    const pop = await page.locator('[data-card="ring"]').innerText();
-    assert.ok(pop.includes("HRV 60"), "the ring card still reads HRV: " + pop);
-    assert.ok(!/RHR|undefined/.test(pop), "the ring card drops the RHR segment: " + pop);
-    assert.deepStrictEqual(errors, [], "no pageerror on / (slower)");
-    await page.close();
+    const r = await render("/", COCKPIT_READY);
+    assert.deepStrictEqual(r.errors, [], "no pageerror on / (slower)");
+    assert.ok(r.ready && /Readiness/.test(r.ready) && /\b80\b/.test(r.ready), "readiness renders: " + r.ready);
+    assert.ok(!/undefined|null|NaN/.test(r.ready), "no undefined in readiness: " + r.ready);
+    assert.ok(/HRV\s+60/.test(r.ready), "HRV still reads: " + r.ready);
+    assert.ok(!r.ready.includes("bpm") && !r.ready.includes("Rest HR"),
+      "no resting-HR measure or stray ' bpm' without a resting HR: " + r.ready);
   }
   console.log("PASS test_young_account_page");
 } catch (e) {

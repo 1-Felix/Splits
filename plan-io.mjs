@@ -16,15 +16,20 @@ export function hashPlan(text) {
 
 // Loaded in a child `node` so a throwing/looping/oversized plan can't crash the caller.
 // Asserts a NAMED `planData` export (the dashboard's `import { planData }` needs it) whose
-// `block` is a well-formed array of weeks (same fields validate_data.py checks), then prints
-// the week count. Exit 0 = valid; nonzero + stderr = the reason.
+// `block` is a well-formed array of weeks and whose optional coach and data-trust fields
+// hold shape (the same checks validate_data.py makes), then prints the week count.
+// Exit 0 = valid; nonzero + stderr = the reason.
 const CHECK_SCRIPT = `
 const { pathToFileURL } = await import('node:url');
+const chars = (s) => [...s].length;  // code points, as Python's len() counts them
 try {
   const m = await import(pathToFileURL(process.env.PLAN_CHECK_FILE).href);
   const pd = m.planData;
   if (pd === undefined) throw new Error("missing a named 'export const planData' (the dashboard imports it by name)");
-  if (!pd || !Array.isArray(pd.block) || pd.block.length === 0) throw new Error('planData.block must be a non-empty array');
+  if (!pd || !Array.isArray(pd.block)) throw new Error('planData.block must be an array');
+  // season-cockpit D9: no race is an open season, a normal state, and only then may the
+  // block be empty. A race always has weeks leading to it.
+  if (pd.race != null && pd.block.length === 0) throw new Error('planData.block must be non-empty while a race is set');
   // add-course-lens: the race may name its Garmin course. Optional — absent is
   // valid and leaves the course feature dark — but a malformed id is rejected
   // here so a coaching edit can never publish a plan the course engine cannot read.
@@ -40,6 +45,24 @@ try {
     for (const d of (days || []))
       for (const k of ['day','date','kind','title','load','km'])
         if (!(k in d)) throw new Error((w.wk || '?') + ' ' + (d.day || '?') + " day missing '" + k + "'");
+  }
+  // season-cockpit D5: the athlete reads athleteNote and each log line on a phone screen.
+  const coach = pd.coach || {};
+  if (coach.athleteNote != null && !(typeof coach.athleteNote === 'string' && chars(coach.athleteNote) <= 320))
+    throw new Error('coach.athleteNote must be a string of at most 320 characters');
+  for (const [i, e] of (Array.isArray(coach.log) ? coach.log : []).entries())
+    if (e && e.line != null && !(typeof e.line === 'string' && chars(e.line) <= 100))
+      throw new Error('coach.log[' + i + '].line must be a string of at most 100 characters');
+  // season-cockpit D6: the activities the coach has ruled out of records.
+  const ex = pd.dataExclusions;
+  if (ex != null) {
+    if (!Array.isArray(ex)) throw new Error('dataExclusions must be an array');
+    for (const [i, e] of ex.entries()) {
+      if (!(e && Number.isInteger(e.activityId) && e.activityId > 0))
+        throw new Error('dataExclusions[' + i + '].activityId must be a positive integer');
+      if (!(typeof e.reason === 'string' && e.reason.trim()))
+        throw new Error('dataExclusions[' + i + '].reason must be a non-empty string');
+    }
   }
   process.stdout.write(String(pd.block.length));
   process.exit(0);

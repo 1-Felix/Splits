@@ -1,106 +1,112 @@
-// test_cockpit_page.mjs — the cockpit's drill-downs end to end (chart-drill
-// 5.3). Boots serve.mjs over a fixture data dir and drives a real browser:
-// the trajectory's pinned week links to its anchoring run from STATIC data
-// (zero archive requests), an anchorless week stays inert, heatmap day cells
-// resolve lazily on activation (one run navigates, several offer a chooser,
-// 503 shows an inline offline note, zero-km cells stay inert), and the whole
+// test_cockpit_page.mjs — the season cockpit in a real browser, one season
+// phase at a time (season-cockpit). Boots serve.mjs over a fixture data dir
+// and pins the browser clock to dates that put one synthetic athlete in every
+// phase: building, race week, race done (with a result and with a relay leg),
+// open, and no race at all. For each it asserts the composition (what the
+// strip, the hero and the sections say), the phone contract (the first screen
+// answers state / today / readiness / last run; the whole is at most three
+// screens; no overflow) and the wide one (the strip across, three filled
+// columns), and Felix's rules: no goal means no countdown, no goal mark and no
+// red; no NaN / undefined / null in the text. Then the interactions: a plan
+// day opens in place, the plan changes open in the sheet, a run opens its
+// splits; the marks answer a mouse, a finger and the year grid's keys; and the
 // cockpit renders complete with every /api/* route failing.
 import assert from "node:assert";
 import { spawn } from "node:child_process";
-import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 8191;
+const PORT = 8191 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
+const PHONE = { width: 390, height: 844 };
+const WIDE = { width: 1440, height: 900 };
 
-// Heatmap indexing: cell i ↔ (today − 364 + i), so i 0 = 2025-07-12 and
-// i 364 = today (2026-07-11):
-//   i 354 = 2026-07-01 (one run), i 355 = 2026-07-02 (rest, inert),
-//   i 357 = 2026-07-04 (two runs → chooser).
-const I_SINGLE = 354, I_ZERO = 355, I_MULTI = 357;
-const heatmapKm = Array.from({ length: 365 }, () => 0);
-heatmapKm[I_SINGLE] = 8.2;
-heatmapKm[I_MULTI] = 12.0;
+// ── fixture: a three-week block to a half on 2026-08-09, synced 2026-08-12 ──
+const SYNC = "2026-08-12";
+const run = (date, km, extra = {}) => ({ date, type: "Run", km, time: "40:00", pace: 360, hr: 150, cad: 166,
+  detail: { splits: Array.from({ length: Math.round(km) }, (_, i) => ({ km: i + 1, pace: 350 + (i % 4) * 6, hr: 140 + i * 2 })),
+    hrSeries: [130, 140, 150], driftBpm: 4, zoneMin: [5, 20, 10, 2, 0], tempC: 18, te: 3.1 }, ...extra });
+const day = (date, dow, kind, title, km = 0, more = {}) => ({ day: dow, date, kind, title, load: "Easy", km,
+  detail: title + " — the coach's detail text.", ...more });
 
-const GARMIN_DATA = `export const garminData = ${JSON.stringify({
-  today: "2026-07-11",
-  profile: { name: "Testa", maxHR: 190, restingHR: 47, vo2maxCurrent: 45.6 },
-  race: { name: "Half Marathon", location: "Sonthofen", date: "2026-08-09",
-          distanceKm: 21.1, goalTime: "1:59:59", goalPaceSecPerKm: 341, pb: "2:17:30" },
-  readiness: { score: 80, status: "Primed", hrv: 60, restingHR: 47,
-               sleepHours: 7.5, trainingLoad: 400, loadStatus: "Optimal" },
-  block: [{ wk: "Wk 1", label: "Jul 6", mon: "2026-07-06", sun: "2026-07-12",
-            phase: "Build", km: 30, long: "18 km", focus: "Fixture week", days: null }],
-  hrZones: [
-    { z: 1, label: "Recovery", min: 90 }, { z: 2, label: "Endurance", min: 180 },
-    { z: 3, label: "Tempo", min: 60 }, { z: 4, label: "Threshold", min: 25 },
-    { z: 5, label: "VO2 max", min: 8 },
+const TELEMETRY = {
+  today: SYNC,
+  profile: { name: "Testa", maxHR: 195, restingHR: 50 },
+  readiness: { score: 70, status: "Moderate", hrv: 60, restingHR: 50, sleepHours: 7.1, trainingLoad: 300, loadStatus: "Productive" },
+  history: { sleep: Array.from({ length: 14 }, (_, i) => ({ hours: 7 + (i % 3) * 0.3, hrv: 55 + i })) },
+  // a run every other day and a long one weekly, the whole year to the sync day
+  heatmapKm: Array.from({ length: 365 }, (_, i) => (i % 7 === 0 ? 16 : i % 2 ? 7 : 0)),
+  hrZones: [{ z: 1, label: "Recovery", min: 30, lo: 110, hi: 130 }, { z: 2, label: "Endurance", min: 60, lo: 130, hi: 145 },
+    { z: 3, label: "Tempo", min: 20, lo: 145, hi: 160 }, { z: 4, label: "Threshold", min: 8, lo: 160, hi: 175 },
+    { z: 5, label: "VO2 max", min: 2, lo: 175, hi: 195 }],
+  predictions: { fiveK: "24:30", tenK: "51:00", halfNow: "1:55:00", halfGoal: "1:59:59", trend: "flat" },
+  insights: { bestEfforts: { allTime: {
+    fiveK: { sec: 1500, date: "2026-07-29", activityId: 11 }, tenK: { sec: 3200, date: "2026-06-01", activityId: 12 },
+    half: { sec: 7110, date: "2026-08-09", activityId: 99 } } },
+    trajectory: { goalSec: null, weekly: [] } },
+  recentRuns: [
+    run("2026-08-12", 6), run("2026-08-11", 5),
+    run("2026-08-09", 21.2, { time: "1:58:30", pace: 337, hr: 165 }),
+    run("2026-08-06", 4), run("2026-08-04", 6), run("2026-08-02", 16),
   ],
-  predictions: { halfNow: "2:03:40", halfGoal: "1:59:59", trend: "closing ≈8s/wk" },
-  recentRuns: [],
-  coach: { headline: "Fixture", note: "Fixture note.", focus: ["Focus"],
-           log: [{ date: "2026-07-01", text: "Fixture log." }] },
-  history: {
-    vo2maxStartMonth: "2026-02",
-    vo2max: [44, 44.5, 45, 45.2, 45.4, 45.6],
-    paceSecPerKm: [470, 465, 460, 458, 455, 452],
-    cadenceSpm: [165, 166, 166, 167, 168, 168],
-    weeklyKm: [20, 22, 25, 24, 26, 28],
-    ctl: [30, 32, 34, 36, 38, 40],
-    atl: [28, 33, 32, 37, 36, 41],
-    sleep: Array.from({ length: 14 }, (_, i) => ({ hours: 7 + (i % 3) * 0.4, hrv: 55 + (i % 5) })),
-  },
-  heatmapKm,
-  insights: {
-    metricsVersion: 2,
-    efficiency: { refHrBand: [125, 145], monthly: [{ month: "2026-06", paceSecPerKm: 450, inBandMin: 90 }] },
-    cadence: { refPaceBand: [420, 480], monthly: [{ month: "2026-06", spm: 168, inBandMin: 90 }] },
-    recordsFeed: [],
-    trajectory: {
-      goalSec: 7199,
-      weekly: [
-        { week: "2026-W20", riegelSec: 8200, garminSec: 7300, anchorId: 777 },
-        { week: "2026-W21", riegelSec: null, garminSec: 7280 },
-        { week: "2026-W22", riegelSec: 8100, garminSec: 7250, anchorId: 778 },
-        { week: "2026-W23", riegelSec: 8068, garminSec: 7230, anchorId: 778 },
-      ],
-    },
-    yoy: {},
-  },
-}, null, 1)};\n`;
+  compliance: { days: [
+    { date: "2026-07-29", wk: "Wk 2", plannedKind: "run", plannedKm: 8, title: "5K Time Trial", status: "done", actualKm: 8.4, actualPaceS: 330, actualHr: 170 },
+    { date: "2026-07-28", wk: "Wk 2", plannedKind: "run", plannedKm: 6, title: "Easy + Strides · pre-TT", status: "missed" },
+  ], weeks: [] },
+  blockLens: { past: [{ raceName: "Lakeside Half Marathon", raceDate: "2026-08-09", weeksTotal: 3, percentExecuted: 80, kmPlanned: 90, kmActual: 85 }] },
+};
+TELEMETRY.heatmapKm[364 - 15] = 0;      // 2026-07-28, the missed day
 
-const PLAN_DATA = "export const planData = {};\n";
+const PLAN = {
+  race: { name: "Lakeside Half Marathon", location: "Lakeside", date: "2026-08-09", distanceKm: 21.1,
+          goalTime: "1:59:59", goalPaceSecPerKm: 341 },
+  block: [
+    { wk: "Wk 1", label: "Jul 20", mon: "2026-07-20", sun: "2026-07-26", phase: "Build", km: 40, long: "16 km", focus: "", days: null },
+    { wk: "Wk 2", label: "Jul 27", mon: "2026-07-27", sun: "2026-08-02", phase: "Peak", km: 42, long: "18 km", focus: "", days: [
+      day("2026-07-27", "Mon", "rest", "Rest"),
+      day("2026-07-28", "Tue", "run", "Easy + Strides · pre-TT", 6, { zone: "Z2", pace: "6:10" }),
+      day("2026-07-29", "Wed", "run", "5K Time Trial", 8, { zone: "Z4–Z5", load: "Hard",
+        segments: [{ label: "Warm-up", val: "2 km easy" }, { label: "Time trial", val: "5 km all out" }] }),
+      day("2026-07-30", "Thu", "strength", "Strength · Legs"),
+      day("2026-07-31", "Fri", "run", "Easy Run", 6, { zone: "Z2" }),
+      day("2026-08-01", "Sat", "cross", "Easy Bike", 0),
+      day("2026-08-02", "Sun", "run", "Long Run", 18, { zone: "Z2" }),
+    ] },
+    { wk: "Wk 3", label: "Aug 3", mon: "2026-08-03", sun: "2026-08-09", phase: "Race", km: 12, long: "Race", focus: "", days: [
+      day("2026-08-03", "Mon", "rest", "Rest"),
+      day("2026-08-04", "Tue", "run", "Race-Pace Tune-up", 6, { zone: "Z3", pace: "5:41" }),
+      day("2026-08-05", "Wed", "rest", "Rest"),
+      day("2026-08-06", "Thu", "run", "Easy Opener", 4, { zone: "Z2" }),
+      day("2026-08-07", "Fri", "rest", "Rest"),
+      day("2026-08-08", "Sat", "run", "Shakeout", 2, { zone: "Z1" }),
+      day("2026-08-09", "Sun", "run", "Race day — Lakeside", 21.1, { zone: "Race", load: "Hard" }),
+    ] },
+  ],
+  coach: { headline: "Three weeks to the half. Hold the pace.", note: "First paragraph of the long note.\n\nSecond paragraph.",
+    athleteNote: "Keep the long run easy and sleep early this week.", focus: [],
+    log: [
+      { date: "2026-07-20", text: "Block written. Three weeks to Lakeside." },
+      { date: "2026-08-02", text: "Long run cut to 16 km. You were tired.", line: "Long run cut to 16 km" },
+      { date: "2026-07-27", text: "Time trial moved to Wednesday. Fresher legs." },
+      { date: "2026-07-25", text: "Strides added." },
+      { date: "2026-07-22", text: "Easy days capped at Z2." },
+    ] },
+};
 
-function makeArchive(dir) {
-  const db = new DatabaseSync(join(dir, "activity-archive.db"));
-  db.exec(`CREATE TABLE activities (
-    activity_id INTEGER PRIMARY KEY, start_time_local TEXT NOT NULL, type_key TEXT,
-    name TEXT, distance_m REAL, duration_s REAL, avg_hr INTEGER, max_hr INTEGER,
-    avg_cadence REAL, elevation_gain_m REAL, summary_json TEXT NOT NULL,
-    detail_json TEXT, detail_fetched_at TEXT, first_seen_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL, detail_distilled_json TEXT, detail_streams_json TEXT)`);
-  const act = db.prepare(`INSERT INTO activities (activity_id, start_time_local,
-      type_key, name, distance_m, duration_s, avg_hr, max_hr, avg_cadence,
-      elevation_gain_m, summary_json, first_seen_at, updated_at)
-    VALUES (?, ?, 'running', ?, ?, ?, ?, ?, ?, ?, '{}', 'x', 'x')`);
-  act.run(777, "2026-05-17 09:00:00", "Anchor Tenk", 10500, 3600, 165, 182, 172, 60);
-  act.run(778, "2026-05-31 09:00:00", "Faster Tenk", 10400, 3480, 166, 184, 173, 55);
-  act.run(810, "2026-07-01 07:30:00", "Solo Wednesday", 8200, 3000, 140, 152, 166, 30);
-  act.run(820, "2026-07-04 08:00:00", "Morning Shakeout", 4000, 1500, 132, 141, 164, 10);
-  act.run(830, "2026-07-04 18:30:00", "Evening Long", 8000, 3000, 148, 160, 168, 45);
-  db.close();
-}
+const write = (dir, telemetry, plan) => Promise.all([
+  writeFile(join(dir, "garmin-data.js"), "export const garminData = " + JSON.stringify(telemetry) + ";\n"),
+  writeFile(join(dir, "plan-data.js"), "export const planData = " + JSON.stringify(plan) + ";\n"),
+]);
 
 function startServer(dataDir) {
   const child = spawn(process.execPath, ["serve.mjs"], {
     cwd: ROOT,
     env: { ...process.env, PORT: String(PORT), SYNC_ON_BOOT: "off", SYNC_AT: "off",
-           SPLITS_DATA_DIR: dataDir },
+           SPLITS_DATA_DIR: dataDir, SPLITS_ARCHIVE_DIR: dataDir },
     stdio: ["ignore", "ignore", "pipe"],
   });
   let err = "";
@@ -116,154 +122,457 @@ async function waitReady(errRef) {
   throw new Error("server not ready\n" + (errRef ? errRef() : ""));
 }
 
-const dataDir = await mkdtemp(join(tmpdir(), "splits-cockpitpage-"));
-await writeFile(join(dataDir, "garmin-data.js"), GARMIN_DATA);
-await writeFile(join(dataDir, "plan-data.js"), PLAN_DATA);
-makeArchive(dataDir);
-const server = startServer(dataDir);
+// Open the cockpit with the browser clock fixed at `date` (08:00 local).
+async function openAt(browser, date, viewport, errs, touch, prep) {
+  const ctx = await browser.newContext({ viewport, hasTouch: !!touch, isMobile: !!touch });
+  const page = await ctx.newPage();
+  if (prep) await prep(page);
+  page.on("console", (m) => { if (m.type() === "error") errs.push(date + " " + viewport.width + ": " + m.text()); });
+  page.on("pageerror", (e) => errs.push(date + " " + viewport.width + ": " + String(e)));
+  await page.clock.setFixedTime(new Date(date + "T08:00:00"));
+  await page.goto(B + "/", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#ck-strip", { timeout: 20000 });
+  await page.waitForTimeout(150);
+  return { ctx, page };
+}
 
+// What every phase owes, at both widths.
+async function contract(page, label, wide) {
+  // CK_SHOT_DIR=<dir>: keep a picture of every phase checked, for review
+  if (process.env.CK_SHOT_DIR) await page.screenshot({ path: join(process.env.CK_SHOT_DIR, label.replace(/\W+/g, "-") + ".png"), fullPage: true });
+  const m = await page.evaluate(() => {
+    const main = document.querySelector("#cockpit");
+    const root = document.querySelector(".app-root");
+    const tab = document.querySelector("nav.tabbar");
+    const box = (sel) => { const el = document.querySelector(sel); return el ? el.getBoundingClientRect() : null; };
+    const r = (b) => b && { top: Math.round(b.top), bottom: Math.round(b.bottom), width: Math.round(b.width) };
+    return {
+      text: main ? main.innerText : "",
+      h1: document.querySelectorAll("h1").length,
+      sw: Math.max(document.documentElement.scrollWidth, root ? root.scrollWidth : 0),
+      sh: Math.max(document.documentElement.scrollHeight, root ? root.scrollHeight : 0),
+      tabTop: tab && getComputedStyle(tab).display !== "none" ? Math.round(tab.getBoundingClientRect().top) : innerHeight,
+      strip: r(box('[data-section="strip"]')), today: r(box('[data-section="today"]')),
+      ready: r(box('[data-section="ready"]')), last: r(box('[data-section="last"]')),
+      lastNums: r(box("#ck-last .ck-lr-nums")), readyScore: r(box("#ck-ready .ck-rd-score")),
+      shell: r(box(".page-shell")),
+      cols: [...document.querySelectorAll(".ck-col")].map((c) => ({ n: c.querySelectorAll(":scope > section").length })),
+    };
+  });
+  const vw = wide ? WIDE.width : PHONE.width, vh = wide ? WIDE.height : PHONE.height;
+  assert.ok(m.sw <= vw + 1, `${label}: no horizontal overflow (scrollWidth ${m.sw})`);
+  assert.strictEqual(m.h1, 1, `${label}: one h1 (the top bar's)`);
+  assert.ok(!/\b(NaN|undefined|null)\b/.test(m.text), `${label}: no NaN / undefined / null in the text`);
+  if (!wide) {
+    assert.ok(m.sh <= 3 * vh, `${label}: at most three phone screens (${(m.sh / vh).toFixed(2)})`);
+    for (const k of ["strip", "today", "ready", "last"]) {
+      if (k === "last" && !m.last) continue;              // after the race, race day is the hero
+      assert.ok(m[k] && m[k].top < m.tabTop, `${label}: ${k} starts on the first screen (top ${m[k] && m[k].top}, tab bar ${m.tabTop})`);
+    }
+    assert.ok(m.readyScore.bottom <= m.tabTop, `${label}: the readiness score is on the first screen`);
+    if (m.lastNums) assert.ok(m.lastNums.bottom <= m.tabTop, `${label}: the last run's numbers are on the first screen (${m.lastNums.bottom} vs ${m.tabTop})`);
+    assert.strictEqual(m.cols.length, 0, `${label}: one reading order on a phone`);
+  } else {
+    assert.strictEqual(m.cols.length, 3, `${label}: three columns`);
+    assert.ok(m.cols.every((c) => c.n >= 1), `${label}: every column carries a section ${JSON.stringify(m.cols)}`);
+    assert.ok(Math.abs(m.strip.width - m.shell.width) <= 1, `${label}: the strip runs across the page`);
+  }
+  return m;
+}
+
+// Felix's rule: red appears nowhere — not as the warning colour, not as a hue.
+async function reds(page) {
+  return page.evaluate(() => {
+    const probe = document.createElement("i");
+    probe.style.color = "var(--warn)";
+    document.querySelector("#cockpit").appendChild(probe);
+    const warn = getComputedStyle(probe).color;
+    probe.remove();
+    const isRed = (c) => {
+      const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(c);
+      if (!m || (m[4] != null && +m[4] === 0)) return false;
+      if (c === warn) return true;
+      const [r, g, b] = [+m[1] / 255, +m[2] / 255, +m[3] / 255];
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+      if (d === 0) return false;
+      const s = d / (1 - Math.abs(2 * l - 1));
+      let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h = (h * 60 + 360) % 360;
+      return (h < 12 || h > 345) && s > 0.5 && l > 0.25 && l < 0.75;
+    };
+    const out = [];
+    for (const el of document.querySelectorAll("#cockpit, #cockpit *")) {
+      const cs = getComputedStyle(el);
+      const svgShape = el instanceof SVGElement && el.tagName !== "svg" && el.tagName !== "text";
+      for (const p of ["color", "background-color", "fill", "stroke", "border-top-color", "border-bottom-color"]) {
+        if ((p === "fill" || p === "stroke") && !svgShape && el.tagName !== "text") continue;
+        if (p.startsWith("border") && parseFloat(cs.getPropertyValue(p.replace("color", "width"))) === 0) continue;
+        if (p === "color" && !(el.textContent || "").trim()) continue;
+        const v = cs.getPropertyValue(p);
+        if (isRed(v)) out.push(el.tagName.toLowerCase() + "." + (el.getAttribute("class") || "") + " " + p + "=" + v);
+      }
+    }
+    return out;
+  });
+}
+
+const dataDir = await mkdtemp(join(tmpdir(), "splits-cockpitpage-"));
+await write(dataDir, TELEMETRY, PLAN);
+const server = startServer(dataDir);
 let browser;
 let failed = false;
 let step = "boot";
+const errs = [];
 try {
   await waitReady(server.errRef);
   browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1200, height: 1600 } });
-  const pageErrors = [];
-  page.on("pageerror", (e) => pageErrors.push(String(e)));
-  const archiveRequests = [];
-  page.on("request", (r) => { if (r.url().includes("/api/archive/")) archiveRequests.push(r.url()); });
 
-  const TRAJ = 'svg[aria-label^="Race trajectory"]';
-  const HEAT = 'svg[aria-label^="Running heatmap"]';
-  const cockpitReady = () => page.waitForFunction(() =>
-    document.querySelectorAll('rect[data-hb="heat"]').length > 300 &&
-    !!document.querySelector('svg[aria-label^="Race trajectory"]'),
-    null, { timeout: 15000 });
-  const clickCell = (i) => page.evaluate((i) =>
-    document.querySelectorAll('rect[data-hb="heat"]')[i].dispatchEvent(
-      new MouseEvent("click", { bubbles: true, cancelable: true })), i);
+  // ── building: Wed 2026-07-29, the time-trial day ──────────────────────────
+  step = "building";
+  for (const vp of [PHONE, WIDE]) {
+    const { ctx, page } = await openAt(browser, "2026-07-29", vp, errs);
+    const label = "building @" + vp.width;
+    assert.strictEqual(await page.getAttribute("#cockpit", "data-phase"), "building", label);
+    assert.strictEqual((await page.textContent("#ck-strip .ck-state")).trim(), "Building");
+    assert.match(await page.innerText("#ck-strip"), /Week\s+2 of 3/, label + ": the plan week");
+    assert.match(await page.innerText("#ck-strip .ck-count"), /11\s+days/, label + ": the countdown sits on the strip");
+    const rb = await page.textContent("#ck-strip svg");
+    assert.match(rb, /Race/, label + ": the race flag");
+    assert.match(rb, /5K/, label + ": the gate tick");
+    assert.match(await page.innerText("#ck-hero"), /5K Time Trial/, label + ": the hero is today's session");
+    assert.strictEqual(await page.getAttribute("#ck-hero", "data-section"), "today");
+    assert.strictEqual(await page.locator("#ck-hero svg.ck-zscale").count(), 1, label + ": the ready-for scale");
+    assert.strictEqual(await page.locator("#ck-week .ck-day").count(), 7, label + ": a week of seven days");
+    assert.match(await page.innerText("#ck-week"), /5K Time Trial/, label + ": the week names its sessions");
+    const stand = await page.textContent("#ck-stand svg");
+    assert.match(stand, /goal 1:59:59/, label + ": the goal on its distance");
+    assert.match(stand, /est\./, label + ": the marathon is an estimate");
+    await contract(page, label, vp === WIDE);
+    await ctx.close();
+  }
 
-  // ── the cockpit renders complete with EVERY /api/* route failing ──────────
-  step = "render with API down";
-  await page.route("**/api/**", (route) => route.abort());
-  await page.goto(B + "/", { waitUntil: "domcontentloaded" });
-  await cockpitReady();
-  const down = await page.evaluate(() => ({
-    hero: !!document.querySelector("#card-hero"),
-    week: document.querySelectorAll(".week-grid .day, .wk-placeholder").length,
-    cells: document.querySelectorAll('rect[data-hb="heat"]').length,
-  }));
-  assert.ok(down.hero && down.week >= 1 && down.cells === 365,
-    "hero, week and full heatmap render with the API down: " + JSON.stringify(down));
-  await page.unroute("**/api/**");
+  // ── race week: Wed 2026-08-05 ─────────────────────────────────────────────
+  step = "race week";
+  for (const vp of [PHONE, WIDE]) {
+    const { ctx, page } = await openAt(browser, "2026-08-05", vp, errs);
+    const label = "race week @" + vp.width;
+    assert.strictEqual(await page.getAttribute("#cockpit", "data-phase"), "raceWeek", label);
+    assert.strictEqual(await page.locator("#ck-strip .ck-count").count(), 0, label + ": the countdown leaves the strip");
+    const hero = await page.innerText("#ck-hero");
+    assert.match(hero, /4\s*days/, label + ": the countdown is the hero");
+    assert.match(hero, /Goal\s+1:59:59/, label + ": the goal");
+    assert.strictEqual(await page.locator("#ck-hero .ck-day").count(), 7, label + ": the race week, drawn");
+    assert.strictEqual(await page.locator("#ck-week").count(), 0, label + ": no second week strip");
+    assert.match(await page.innerText('[data-section="today"]'), /Rest/, label + ": today, as a row");
+    assert.match(await page.innerText("#ck-ready"), /planned low/, label + ": a taper week's load is planned low");
+    await contract(page, label, vp === WIDE);
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await openAt(browser, "2026-08-09", PHONE, errs);
+    assert.match(await page.innerText("#ck-hero"), /Race day/, "race day says so instead of a zero");
+    await ctx.close();
+  }
 
-  // ── trajectory: a pinned anchored week links straight to its run ──────────
-  step = "trajectory anchor drill";
-  await page.goto(B + "/", { waitUntil: "domcontentloaded" });
-  await cockpitReady();
-  await page.focus(TRAJ);
-  await page.keyboard.press("ArrowRight");           // pins 2026-W20 (anchored)
-  await page.waitForFunction(() =>
-    document.querySelector('[data-card="traj"]') &&
-    document.querySelector('[data-card="traj"]').innerText.includes("view anchor run"),
-    null, { timeout: 10000 });
-  assert.strictEqual(archiveRequests.length, 0, "the anchor affordance needs no API");
-  await page.click('[data-card="traj"]');   // a real mouse click on the card drills
-  await page.waitForFunction(() => window.location.pathname === "/run/777", null, { timeout: 10000 });
-  assert.strictEqual(archiveRequests.filter((u) => !u.includes("/api/archive/activities/777")).length, 0,
-    "navigation came from static data — the only archive requests are the run page's own");
+  // ── race done, with a result: Tue 2026-08-11 ──────────────────────────────
+  step = "race done";
+  for (const vp of [PHONE, WIDE]) {
+    const { ctx, page } = await openAt(browser, "2026-08-11", vp, errs);
+    const label = "race done @" + vp.width;
+    assert.strictEqual(await page.getAttribute("#cockpit", "data-phase"), "raceDone", label);
+    const hero = await page.innerText("#ck-hero");
+    assert.match(hero, /1:58:30/, label + ": the result");
+    assert.match(hero, /PB/, label + ": a PB set on race day is marked");
+    assert.strictEqual(await page.locator("#ck-hero svg.ck-splits").count(), 1, label + ": the splits against the plan");
+    assert.match(await page.textContent("#ck-hero svg.ck-splits"), /plan 5:41/, label + ": the plan pace line is named");
+    assert.ok(!/goal/.test(await page.textContent("#ck-stand svg")), label + ": no goal flag once the race is run");
+    await contract(page, label, vp === WIDE);
+    await ctx.close();
+  }
 
-  // ── an anchorless week offers nothing and Enter keeps today's semantics ───
-  step = "anchorless week inert";
-  await page.goto(B + "/", { waitUntil: "domcontentloaded" });
-  await cockpitReady();
-  // park the mouse first: it is still over the traj card from the drill click
-  // above, and a resting hover pre-seeds the keyboard index (by design — the
-  // arrows continue from the hovered point), which would shift both presses
-  await page.mouse.move(0, 0);
-  await page.focus(TRAJ);
-  // two consecutive presses must land exactly two weeks in — the handlers use
-  // functional setState, so rapid presses can't step from a stale index
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowRight");           // 2026-W21: null Riegel
-  await page.waitForFunction(() =>
-    document.querySelector('[data-card="traj"]') &&
-    document.querySelector('[data-card="traj"]').innerText.includes("W21"),
-    null, { timeout: 10000 });
-  assert.ok(!(await page.evaluate(() => document.querySelector('[data-card="traj"]').innerText)).includes("view anchor run"),
-    "a week without an anchor renders no drill affordance");
-  await page.keyboard.press("Enter");
-  await page.waitForTimeout(400);
-  assert.strictEqual(new URL(page.url()).pathname, "/", "Enter on an anchorless week navigates nowhere");
+  // ── open: 2026-09-15, five weeks after the race ───────────────────────────
+  step = "open";
+  for (const vp of [PHONE, WIDE]) {
+    const { ctx, page } = await openAt(browser, "2026-09-15", vp, errs);
+    const label = "open @" + vp.width;
+    assert.strictEqual(await page.getAttribute("#cockpit", "data-phase"), "open", label);
+    assert.strictEqual((await page.textContent("#ck-strip .ck-state")).trim(), "Open");
+    assert.strictEqual(await page.locator(".ck-count, .ck-cd-n").count(), 0, label + ": no countdown");
+    const m = await contract(page, label, vp === WIDE);
+    assert.ok(!/goal/i.test(await page.textContent("#cockpit")), label + ": no goal anywhere");
+    assert.ok(!/—/.test(m.text), label + ": no dash where a goal would be");
+    assert.match(await page.textContent("#ck-strip svg"), /open/, label + ": the open season ahead");
+    assert.match(m.text, /Free day/, label);
+    assert.match(m.text, /your usual week/, label);
+    assert.deepStrictEqual(await reds(page), [], label + ": no red");
+    await ctx.close();
+  }
 
-  // ── heatmap: a single-run day navigates directly, lazily ──────────────────
-  step = "heatmap single-run day";
-  const before = archiveRequests.length;
-  await clickCell(I_SINGLE);                          // first activation: pin
-  await page.waitForFunction(() =>
-    document.querySelector('[data-card="heat"]') &&
-    document.querySelector('[data-card="heat"]').innerText.includes("view this day"),
-    null, { timeout: 10000 });
-  assert.strictEqual(archiveRequests.length, before, "pinning a cell fetches nothing");
-  await page.focus(HEAT);                             // second activation: Enter drills
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() => window.location.pathname === "/run/810", null, { timeout: 10000 });
-  assert.ok(archiveRequests.some((u) => u.includes("from=2026-07-01") && u.includes("to=2026-07-01")),
-    "the drill looked up exactly that day");
+  // ── interactions (phone): the sheet and the run drill ─────────────────────
+  step = "interactions";
+  {
+    const { ctx, page } = await openAt(browser, "2026-07-29", PHONE, errs);
+    const closeSheet = async () => {
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(".sheet[role='dialog']", { state: "detached", timeout: 5000 });
+    };
+    const todayRow = page.locator("#ck-week button.ck-day[aria-current='date']");
+    assert.match(await todayRow.innerText(), /5K Time Trial/);
+    await todayRow.click();
+    assert.strictEqual(await todayRow.getAttribute("aria-expanded"), "true", "a plan day opens in place");
+    const opened = await page.innerText("#ck-week .ck-detail");
+    assert.match(opened, /Time trial/, "with its segments");
+    assert.match(opened, /Status\s+done: 8.4 km/, "and how it went");
+    assert.strictEqual(await page.locator(".sheet").count(), 0, "not in a sheet");
+    await todayRow.click();
+    assert.strictEqual(await page.locator("#ck-week .ck-detail").count(), 0, "and closes again");
+    const firstRow = page.locator("#ck-week button.ck-day").first();
+    await firstRow.click();
+    await todayRow.click();
+    assert.strictEqual(await page.locator("#ck-week .ck-detail").count(), 1, "one day is open at a time");
+    assert.strictEqual(await firstRow.getAttribute("aria-expanded"), "false", "opening a second day closes the first");
+    await todayRow.click();
 
-  // ── a multi-run day offers a minimal chooser ──────────────────────────────
-  step = "heatmap multi-run chooser";
-  await page.goto(B + "/", { waitUntil: "domcontentloaded" });
-  await cockpitReady();
-  await clickCell(I_MULTI);
-  await page.waitForFunction(() => !!document.querySelector('[data-card="heat"]'), null, { timeout: 10000 });
-  await page.focus(HEAT);
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() =>
-    document.body.innerText.includes("Morning Shakeout") &&
-    document.body.innerText.includes("Evening Long"),
-    null, { timeout: 10000 });
-  await page.click('a.heat-run:has-text("Evening Long")');
-  await page.waitForFunction(() => window.location.pathname === "/run/830", null, { timeout: 10000 });
+    await page.click("#ck-hero .ck-link");
+    assert.match(await page.innerText("#ck-hero .ck-detail"), /Time trial/, "today's session details open in the hero");
+    await page.click("#ck-hero .ck-link");
+    assert.strictEqual(await page.locator("#ck-hero .ck-detail").count(), 0);
 
-  // ── a zero-km cell is inert: no affordance, no fetch, no navigation ───────
-  step = "zero-km cell inert";
-  await page.goto(B + "/", { waitUntil: "domcontentloaded" });
-  await cockpitReady();
-  const zeroBefore = archiveRequests.length;
-  await clickCell(I_ZERO);
-  await page.waitForFunction(() => !!document.querySelector('[data-card="heat"]'), null, { timeout: 10000 });
-  assert.ok(!(await page.evaluate(() => document.querySelector('[data-card="heat"]').innerText)).includes("view this day"),
-    "a rest day offers no drill");
-  await page.focus(HEAT);
-  await page.keyboard.press("Enter");
-  await page.waitForTimeout(400);
-  assert.strictEqual(new URL(page.url()).pathname, "/", "a rest day's activation navigates nowhere");
-  assert.strictEqual(archiveRequests.length, zeroBefore, "a rest day never fetches");
+    assert.strictEqual((await page.textContent("#ck-coach .ck-note")).trim(), "Keep the long run easy and sleep early this week.",
+      "the coach note is the athlete's note");
+    assert.ok(await page.$eval("#ck-coach .ck-note", (e) => e.scrollHeight <= e.clientHeight + 1), "shown whole, never clamped");
+    assert.strictEqual(await page.locator("#ck-coach button:has-text('Full note')").count(), 0,
+      "the coach's own prose does not sit behind the athlete's note");
 
-  // ── an offline archive degrades at the cell with an inline note ───────────
-  step = "heatmap offline note";
-  const dbPath = join(dataDir, "activity-archive.db");
-  await rename(dbPath, dbPath + ".away");
-  await clickCell(I_SINGLE);
-  await page.waitForFunction(() =>
-    document.querySelector('[data-card="heat"]') &&
-    document.querySelector('[data-card="heat"]').innerText.includes("view this day"),
-    null, { timeout: 10000 });
-  await page.focus(HEAT);
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() => document.body.innerText.includes("Archive offline"), null, { timeout: 10000 });
-  assert.strictEqual(new URL(page.url()).pathname, "/", "the offline drill never navigates");
-  assert.strictEqual(await page.evaluate(() => document.querySelectorAll('rect[data-hb="heat"]').length), 365,
-    "the heatmap itself is untouched by the failed lookup");
-  await rename(dbPath + ".away", dbPath);
+    const changes = await page.locator("#ck-coach .ck-changes li").allInnerTexts();
+    assert.strictEqual(changes.length, 3, "three plan changes on the page");
+    assert.match(changes[0], /Time trial moved to Wednesday\.$/, "newest first, the first sentence");
+    assert.ok(!changes.some((c) => /Long run cut/.test(c)), "a change dated after today waits for its day");
+    await page.click("#ck-coach button:has-text('All plan changes (5)')");
+    await page.waitForSelector(".sheet[role='dialog']", { timeout: 5000 });
+    assert.strictEqual(await page.locator(".sheet .sheet-log").count(), 5, "the sheet still shows every change");
+    await closeSheet();
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await openAt(browser, "2026-08-12", PHONE, errs);
+    const row = page.locator("#ck-runs button.ck-rt-row").first();
+    assert.strictEqual(await row.getAttribute("aria-expanded"), "false");
+    await row.click();
+    await page.waitForSelector("#ck-runs .ck-rt-drill svg.ck-splits", { timeout: 5000 });
+    assert.strictEqual(await row.getAttribute("aria-expanded"), "true", "a run opens its splits");
+    assert.match(await page.innerText("#ck-runs .ck-rt-drill"), /HR 130 → 150/, "with its heart-rate drift");
+    await row.click();
+    assert.strictEqual(await page.locator("#ck-runs .ck-rt-drill").count(), 0, "and closes again");
+    await ctx.close();
+  }
 
-  assert.strictEqual(pageErrors.length, 0, "no uncaught page errors: " + JSON.stringify(pageErrors));
+  // ── the marks answer: a card on hover, on a tap, never over a button's tap ─
+  step = "hover cards";
+  {
+    const { ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs);
+    const card = () => page.evaluate(() => { const t = document.querySelector("#ck-tip"); return t && !t.hidden ? t.innerText : null; });
+    const tue = page.locator("#ck-week .ck-day[data-tip^='Tue 11 Aug']");
+    await tue.hover();
+    const dayCard = await card();
+    assert.match(dayCard || "", /Tue 11 Aug\n5 km · 6:00 \/km · HR 150\nZ1 5 · Z2 20 · Z3 10 · Z4 2 min/, "a day's card: its run and its zones");
+    assert.deepStrictEqual(await tue.locator("svg.ck-daybar rect").evaluateAll((rs) => rs.map((r) => r.getAttribute("fill"))),
+      ["var(--z1)", "var(--z2)", "var(--z3)", "var(--z4)"], "the bar itself is split by its minutes in each zone, easiest at the base");
+    await page.mouse.move(2, 2);
+    assert.strictEqual(await card(), null, "leaving the marks hides the card");
+
+    await page.locator("#ck-strip .ck-hit").last().hover();
+    assert.match(await card() || "", /10 Aug – 16 Aug\n.* km/, "a ribbon week's card: its dates and km");
+    const zone = page.locator(".ck-zscale .ck-hit").nth(1);
+    await zone.hover();
+    assert.match(await card() || "", /Z2 · Endurance\n130–145 bpm/, "a zone's card: its name and bpm");
+    assert.match(await page.textContent(".ck-zscale"), /130–145/, "and the bpm sit under the zone, unhovered");
+
+    assert.strictEqual(await page.locator("#ck-year rect[data-hb='heat']").count(), 365, "the year: one cell a day");
+    assert.match(await page.textContent("#ck-year"), /Last 52 weeks/);
+    await page.locator("#ck-year rect[data-hb='heat']").last().hover();
+    await page.waitForSelector("#ck-year [data-card='heat']", { timeout: 5000 });
+    assert.match(await page.innerText("#ck-year [data-card='heat']"), /Wed 12 Aug\n16.0 km/, "the year's card names the day and its km");
+    await page.focus('#ck-year svg[aria-label^="Running days"]');
+    await page.keyboard.press("ArrowUp");
+    assert.match(await page.innerText("#ck-year [data-card='heat']"), /Wed 5 Aug/, "up walks back a week");
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await openAt(browser, "2026-08-12", PHONE, errs, true);
+    const shown = () => page.evaluate(() => { const t = document.querySelector("#ck-tip"); return !!t && !t.hidden; });
+    const rest = page.locator("#ck-week div.ck-day[data-tip]").first();
+    await rest.tap();
+    assert.ok(await shown(), "a tap on a day shows its card");
+    await rest.tap();
+    assert.ok(!(await shown()), "a second tap puts it away");
+    const tue = page.locator("#ck-week button.ck-day[data-tip^='Tue 11 Aug']");
+    await tue.tap();
+    assert.strictEqual(await tue.getAttribute("aria-expanded"), "true", "a tap on a run day opens the run");
+    assert.ok(!(await shown()), "with no card over it");
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await openAt(browser, "2026-07-29", PHONE, errs, true);
+    const row = page.locator("#ck-week button.ck-day[aria-current='date']");
+    await row.locator(".ck-ag-bar").tap();
+    assert.strictEqual(await row.getAttribute("aria-expanded"), "true", "a tap on a plan day's bar opens the day");
+    assert.ok(await page.evaluate(() => { const t = document.querySelector("#ck-tip"); return !t || t.hidden; }),
+      "and shows no card over it");
+    await ctx.close();
+  }
+
+  // ── whatever stands for a run leads to it; no archive, no link ─────────────
+  step = "run links";
+  {
+    const { ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs);
+    assert.strictEqual(await page.locator("#ck-stand a.ck-runmark").count(), 0, "no archive: a PB is no link");
+    await page.locator("#ck-week button.ck-day.is-run[data-tip^='Tue 11 Aug']").click();
+    assert.match(await page.innerText("#ck-week .ck-detail"), /5 km · 6:00 \/km · HR 150/, "no archive: a run day still opens what the page holds");
+    assert.strictEqual(await page.locator(".ck-link, .ck-runlink").filter({ hasText: "Open run" }).count(), 0, "no archive: no Open run");
+    await ctx.close();
+  }
+  {
+    // the archive faked in the browser: one run on 11 and 12 Aug, two on race day
+    const asked = [];
+    const archive = async (page) => {
+      await page.route("**/api/status", (r) => r.fulfill({ json: { syncing: false, lastSync: null, lastResult: null, ingestFed: false, archive: true } }));
+      await page.route(/\/api\/archive\/activities\?/, (r) => {
+        const from = new URL(r.request().url()).searchParams.get("from");
+        asked.push(from);
+        const runs = { "2026-08-12": [{ activityId: 812, name: "Easy", distanceM: 6000 }],
+          "2026-08-11": [{ activityId: 811, name: "Easy", distanceM: 5000 }],
+          "2026-08-09": [{ activityId: 901, name: "Lakeside Half", distanceM: 21100 }, { activityId: 902, name: "Cool-down", distanceM: 1500 }] }[from] || [];
+        return r.fulfill({ json: { activities: runs } });
+      });
+      await page.route(/\/run\/\d+$/, (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>run</title>" }));
+    };
+    const card = (page) => page.evaluate(() => { const t = document.querySelector("#ck-tip"); return t && !t.hidden ? t.innerText : null; });
+    let { ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs, false, archive);
+    await page.waitForSelector("#ck-stand a.ck-runmark", { timeout: 5000 });
+    assert.deepStrictEqual(await page.locator("#ck-stand a.ck-runmark").evaluateAll((as) => as.map((a) => a.getAttribute("href"))),
+      ["./run/11", "./run/12", "./run/99"], "every PB links to the run that set it");
+    await page.locator("#ck-stand a.ck-runmark").first().hover();
+    assert.match(await card(page) || "", /^5K PB\n25:00[^]*open the run →$/, "the PB's card says where a click goes");
+    assert.strictEqual(asked.length, 0, "nothing is looked up until a run is asked for");
+
+    const tue = page.locator("#ck-week button.ck-day.is-run[data-tip^='Tue 11 Aug']");
+    await tue.click();
+    assert.strictEqual(await tue.getAttribute("aria-expanded"), "true", "a run day's bar opens the run in place");
+    const panel = await page.innerText("#ck-week .ck-detail");
+    assert.match(panel, /Tue 11 Aug\n+Run · 5 km · 6:00 \/km · HR 150/, "with its line");
+    assert.ok(await page.locator("#ck-week .ck-detail svg.ck-splits").count(), "and its splits");
+    assert.strictEqual(await card(page), null, "the click put the day's card away");
+    assert.strictEqual(asked.length, 0, "opening a run day looks nothing up");
+    await page.locator("#ck-week .ck-runlink").click();
+    await page.waitForURL(/\/run\/811$/, { timeout: 10000, waitUntil: "commit" });
+    assert.deepStrictEqual(asked, ["2026-08-11"], "Open run looks up exactly its day and opens its one run");
+    await ctx.close();
+
+    step = "run links: last run";
+    ({ ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs, false, archive));
+    await page.locator("#ck-last .ck-link").filter({ hasText: "Open run" }).click();
+    await page.waitForURL(/\/run\/812$/, { timeout: 10000, waitUntil: "commit" });
+    await ctx.close();
+
+    step = "run links: race day";
+    ({ ctx, page } = await openAt(browser, "2026-08-12", PHONE, errs, true, archive));
+    await page.locator("#ck-hero .ck-link").filter({ hasText: "Open run" }).tap();
+    await page.waitForSelector("#ck-hero .ck-yd-run", { timeout: 10000 });
+    assert.deepStrictEqual(await page.locator("#ck-hero .ck-yd-run").evaluateAll((as) => as.map((a) => a.getAttribute("href"))),
+      ["./run/901", "./run/902"], "a day of two runs offers both, in the section that asked");
+    assert.strictEqual(await page.locator("#ck-year .ck-yd").count(), 0, "and nowhere else");
+    await page.locator("#ck-hero .ck-yd-x").tap();
+    assert.strictEqual(await page.locator(".ck-yd").count(), 0, "the chooser dismisses");
+    step = "run links: recent run";
+    const row = page.locator("#ck-runs button").first();
+    await row.tap();
+    await page.locator("#ck-runs .ck-runlink").tap();
+    await page.waitForURL(/\/run\/812$/, { timeout: 10000, waitUntil: "commit" });
+    await ctx.close();
+  }
+
+  // ── a click focuses the year (its keys work) but draws no ring ─────────────
+  step = "year focus";
+  {
+    const { ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs);
+    await page.locator("#ck-year rect[data-hb='heat']").last().click();
+    const ring = await page.evaluate(() => { const a = document.activeElement; return a.matches("svg.chart-svg") ? getComputedStyle(a).outlineStyle : "unfocused"; });
+    assert.strictEqual(ring, "none", "a mouse focus draws no ring");
+    await page.keyboard.press("ArrowLeft");
+    assert.match(await page.innerText("#ck-year [data-card='heat']"), /Tue 11 Aug/, "the keys walk on from the click");
+    await ctx.close();
+  }
+
+  // ── the cockpit renders complete with every /api/* route failing ──────────
+  step = "no api";
+  {
+    const ctx = await browser.newContext({ viewport: PHONE });
+    const page = await ctx.newPage();
+    const pageErrs = [];
+    page.on("pageerror", (e) => pageErrs.push(String(e)));
+    await page.clock.setFixedTime(new Date("2026-08-12T08:00:00"));
+    await page.route("**/api/**", (route) => route.abort());
+    await page.goto(B + "/", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#ck-strip", { timeout: 20000 });
+    for (const k of ["strip", "today", "ready", "last", "stand", "week", "coach", "runs"]) {
+      assert.strictEqual(await page.locator(`[data-section="${k}"]`).count(), 1, `no API: the ${k} section renders`);
+    }
+    assert.deepStrictEqual(pageErrs, [], "no API: no page error");
+    await ctx.close();
+  }
+
+  // ── a relay leg on race day: no result, the block instead ─────────────────
+  step = "relay";
+  {
+    const t = JSON.parse(JSON.stringify(TELEMETRY));
+    t.recentRuns = t.recentRuns.map((r) => (r.date === "2026-08-09" ? { ...r, km: 5.2, time: "24:10" } : r));
+    await write(dataDir, t, PLAN);
+    const { ctx, page } = await openAt(browser, "2026-08-10", PHONE, errs);
+    const hero = await page.innerText("#ck-hero");
+    assert.match(hero, /Lakeside block/, "relay: the block summary");
+    assert.match(hero, /Sessions done\s*80%/, "relay: sessions done");
+    assert.match(hero, /Race day\s*5.2 km/, "relay: what race day was");
+    assert.ok(!/1:58|PB/.test(hero), "relay: no result is graded");
+    await contract(page, "relay", false);
+    await ctx.close();
+  }
+
+  // ── no race, no block, no athlete note ────────────────────────────────────
+  step = "no race";
+  {
+    const plan = JSON.parse(JSON.stringify(PLAN));
+    plan.race = null;
+    plan.block = [];
+    delete plan.coach.athleteNote;
+    await write(dataDir, TELEMETRY, plan);
+    for (const vp of [PHONE, WIDE]) {
+      const { ctx, page } = await openAt(browser, "2026-08-12", vp, errs);
+      const label = "no race @" + vp.width;
+      assert.strictEqual(await page.getAttribute("#cockpit", "data-phase"), "open", label);
+      const m = await contract(page, label, vp === WIDE);
+      assert.ok(!/goal|Last race/i.test(m.text), label + ": nothing claims a race");
+      assert.strictEqual(await page.locator(".ck-count, .ck-cd-n").count(), 0, label + ": no countdown");
+      assert.strictEqual((await page.textContent("#ck-coach .ck-note")).trim(), "Three weeks to the half. Hold the pace.",
+        label + ": without an athlete note, the headline");
+      await page.click("#ck-coach button:has-text('Full note')");
+      await page.waitForSelector(".sheet[role='dialog']", { timeout: 5000 });
+      const full = await page.innerText(".sheet");
+      assert.match(full, /Three weeks to the half/, label + ": the full note carries the headline");
+      assert.match(full, /Second paragraph/, label + ": and every paragraph");
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(".sheet[role='dialog']", { state: "detached", timeout: 5000 });
+      assert.deepStrictEqual(await reds(page), [], label + ": no red");
+      await ctx.close();
+    }
+  }
+
+  assert.deepStrictEqual(errs, [], "no console errors and no page errors");
   console.log("ALL PASS");
 } catch (e) {
   failed = true;
   console.error("FAIL at step '" + step + "':", e.message);
+  if (errs.length) console.error("console:\n  " + errs.slice(0, 8).join("\n  "));
 } finally {
   if (browser) await browser.close().catch(() => {});
   server.kill();

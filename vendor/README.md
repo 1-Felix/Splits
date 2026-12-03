@@ -55,8 +55,11 @@ at runtime. The four sources are ISC-licensed (Mike Bostock / Observable).
 
 Archivo and JetBrains Mono, self-hosted so the pages request no `fonts.googleapis.com`
 / `fonts.gstatic.com` origin. These are the **latin** and **latin-ext** variable
-`woff2` subsets Google serves to a modern browser for the exact family/weight query
-the pages used before (`Archivo:wght@400..900`, `JetBrains Mono:wght@400..700`). The
+`woff2` subsets Google serves to a modern browser for the exact family/axis queries
+`Archivo:wdth,wght@62.5..125,400..900` (both axes: the condensed display figures need
+the width axis) and `JetBrains Mono:wght@400..700` (tables only). The Archivo files
+carry `wdth` in their names on purpose: `/vendor` is served `immutable`, so a changed
+font needs a new URL, or a phone that cached the weight-only file never fetches it. The
 `@font-face` rules in `dashboard.css` reproduce Google's exact `unicode-range` values,
 so the same glyphs render from the font and the same characters (`→` U+2192, `≈`
 U+2248, `₂` U+2082 — all outside the latin range) fall back to a system font, exactly
@@ -65,8 +68,8 @@ nothing in the UI uses those scripts. Licensed under the SIL OFL 1.1 — see `fo
 
 | file | family | subset | bytes | source (gstatic) | sha384 |
 |------|--------|--------|-------|------------------|--------|
-| `fonts/archivo-latin.woff2` | Archivo (v25) | latin | 34928 | `/s/archivo/v25/k3kPo8UDI-1M0wlSV9XAw6lQkqWY8Q82sLydOxI.woff2` | `sha384-4u9gB1owH4irVyp5uLjsGvNmHZiwtD3mU8L2KzBD5TJzQKw6yPNPPJwxJpJmZ0Bg` |
-| `fonts/archivo-latin-ext.woff2` | Archivo (v25) | latin-ext | 32608 | `/s/archivo/v25/k3kPo8UDI-1M0wlSV9XAw6lQkqWY8Q82sLyTOxK-vA.woff2` | `sha384-yslX5lhiozxmtGv68yGapvj2s/g2Ep+9zeSl5MRNb0FQ0+eyl9DSphYrnO73Lfh5` |
+| `fonts/archivo-wdth-latin.woff2` | Archivo (v25), wdth + wght | latin | 90104 | `/s/archivo/v25/k3kQo8UDI-1M0wlSfdnoLg.woff2` | `sha384-sK7ashXdZW3mDb/AnmaeAW2ca6Ig7x1yiYWcMVqZTrm8YaNjhveXUZmoaB0fWLCr` |
+| `fonts/archivo-wdth-latin-ext.woff2` | Archivo (v25), wdth + wght | latin-ext | 86240 | `/s/archivo/v25/k3kQo8UDI-1M0wlSfdfoLnnA.woff2` | `sha384-PBT253d69ZqasG9oJOsHwxL3JlQcf9YQRynLU+hedhJyGNnnHerlbgD8Vmx4q2ft` |
 | `fonts/jetbrains-mono-latin.woff2` | JetBrains Mono (v24) | latin | 31432 | `/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwg.woff2` | `sha384-9wWypBPwJyfsOnJFplExHD+Wz+6/I6+rtL7ITgA/6wSPgpj+tnQovOLWM9j2rhOF` |
 | `fonts/jetbrains-mono-latin-ext.woff2` | JetBrains Mono (v24) | latin-ext | 11624 | `/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx7cwhsk.woff2` | `sha384-md7lI+WpzcaSgfuu+hCajR6cBH9KQiGR2BEnokGhah1MOLT+PY8Tb5r5PUYGeiuQ` |
 

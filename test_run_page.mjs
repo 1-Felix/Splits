@@ -14,7 +14,7 @@ import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 8161;
+const PORT = 8161 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 const Bmissing = "http://localhost:" + (PORT + 1);
 
@@ -476,7 +476,7 @@ try {
       bests: t.includes("Best efforts inside this run") && t.includes("5:15"),
       splits: t.includes("Splits") && t.includes("km 6"),
       xTick: t.includes("km"),
-      power: t.includes("POWER"),
+      power: /Power/.test(t),
       traceImages: document.querySelectorAll("svg[data-chart='trace'] image").length,
       chipLabels: [...document.querySelectorAll("button.scope-chip")].map((b) => b.textContent),
     };
@@ -639,7 +639,7 @@ try {
   // dash, so there was nothing to confuse it with.
   const headPace = await page.locator(".rep-table .rep-head-pace").innerText();
   const headGap = await page.locator(".rep-table .rep-head-gap").innerText();
-  assert.strictEqual(headPace.trim(), "PACE", "the pace column is labelled");
+  assert.strictEqual(headPace.trim(), "Pace", "the pace column is labelled");
   assert.strictEqual(headGap.trim(), "GAP", "…and so is the GAP column");
   // the headers sit ABOVE the first rep row, and each is horizontally aligned
   // with the column it names — a header in the wrong order is worse than none

@@ -19,7 +19,7 @@ const PYTHON = process.env.SPLITS_PYTHON || "python";
 // An out-of-the-way port block: on Windows SO_REUSEADDR lets two processes
 // silently share a port, so a stray dev server on a common port can hijack
 // requests mid-test. waitReady() additionally verifies each server's identity.
-const BASE_PORT = 18471;
+const BASE_PORT = 18471 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 
 // ── date helpers (the builder derives everything from the real today) ────────
 const isoLocal = (d) =>
@@ -191,12 +191,16 @@ try {
       return false;
     }, null, { timeout: 15000, polling: 300 });
     const text = await page.evaluate(() => document.body.innerText);
-    const cardReady = await page.evaluate(() => !!document.querySelector("#card-ready"));
+    const cardReady = await page.evaluate(() => !!document.querySelector("#ck-ready"));
     const heatCells = await page.evaluate(() => document.querySelectorAll('rect[data-hb="heat"]').length);
     await page.close();
     return { text, errors, cardReady, heatCells };
   }
-  const cockpitReady = () => document.querySelectorAll('rect[data-hb="heat"]').length > 300;
+  // the season cockpit (season-cockpit): its strip is up and the page shows
+  // this instance's data — the ingest fixture's race, or the Garmin fixture's
+  // athlete — which the built-in placeholder never does
+  const cockpitReady = () => !!document.querySelector("#ck-strip") &&
+    (document.querySelector("#ck-strip").innerText.includes("First Half") || document.body.innerText.includes("Testa"));
   const progressReady = () => document.body.innerText.includes("Avg run pace");
 
   // ── instance-shape API: status flags on all three instances ──────────────
@@ -219,32 +223,22 @@ try {
   // ── slim instance (2 ingested runs): cockpit ──────────────────────────────
   step = "slim cockpit";
   {
-    // settled = heatmap up AND the status fetch landed (the Garmin pill is
-    // gone) AND the REAL dataset is on screen — "First Half" is this
-    // fixture's race name, which the built-in placeholder ("Lakeside Half")
-    // never renders. Without that last clause the gate can fire while the
-    // placeholder is still up (its heatmap also has >300 cells), and the
-    // readiness assertions below then read the placeholder's readiness card:
-    // a race the ingest-coach-loop build made likely by lengthening the boot
-    // rebuild the page load runs beside.
+    // settled = the strip names this instance's race AND the status fetch
+    // landed (the Garmin pill is gone): without the race clause the gate could
+    // fire on the built-in placeholder while the real import is still landing
     const r = await render(BASE_PORT, "/", () =>
-      document.querySelectorAll('rect[data-hb="heat"]').length > 300 &&
+      !!document.querySelector("#ck-strip") &&
       !document.body.innerText.includes("Garmin ·") &&
-      document.body.innerText.includes("First Half"));
+      document.querySelector("#ck-strip").innerText.includes("First Half"));
     assert.ok(!r.text.includes("Garmin"), "no Garmin sync pill on an ingest-fed instance");
     assert.ok(r.text.includes("Archive"),
       "the Archive nav tab is BACK — the build provisioned a real archive db");
     assert.deepStrictEqual(r.errors, [], "slim cockpit throws nothing");
-    assert.strictEqual(r.heatCells, 365, "full heatmap");
-    assert.ok(!r.cardReady, "readiness card hidden when readiness is absent");
-    assert.ok(!r.text.includes("TODAY · READINESS"), "no readiness copy");
-    assert.ok(!r.text.includes("HRV · overnight"), "no HRV card");
-    assert.ok(!r.text.includes("VO₂ MAX"), "no VO₂ KPI tile");
-    assert.ok(r.text.includes("WEEKLY VOLUME"), "volume KPI still there");
-    assert.ok(r.text.includes("Recovery"), "HR zones render");
-    assert.ok(r.text.includes("HALF PREDICTION"), "prediction KPI still there");
-    assert.ok(r.text.includes("ENERGY"), "energy tile shows when calories exist (D13)");
-    assert.ok(r.text.includes("Resting HR"), "RHR trend card shows when banked (D12)");
+    assert.ok(!r.cardReady, "readiness hidden when readiness is absent");
+    assert.ok(!r.text.includes("Readiness") && !r.text.includes("HRV"), "no readiness copy, no HRV");
+    assert.ok(!/NaN|undefined|null/.test(r.text), "no NaN / undefined / null on the slim cockpit");
+    assert.ok(/Last run/.test(r.text), "the banked runs reach the last run");
+    assert.strictEqual(r.heatCells, 365, "the year grid, one cell a day");
   }
 
   // ── data-load failure: the demo fallback must announce itself ─────────────
@@ -274,6 +268,9 @@ try {
     assert.ok(!r.text.includes("VO₂ max"), "VO₂ card hidden when history.vo2max is absent");
     assert.ok(r.text.includes("Avg run pace"), "pace card renders");
     assert.ok(r.text.includes("Fitness & fatigue"), "fitness card renders");
+    assert.ok(r.text.includes("Recovery"), "HR zones render (moved here from the cockpit)");
+    assert.ok(r.text.includes("Resting HR"), "RHR trend card shows when banked (D12)");
+    assert.strictEqual(r.heatCells, 0, "the year grid lives on the cockpit, not here");
   }
 
   // ── slim instance: the archive surfaces are LIVE (add-ingest-archive) ─────
@@ -303,14 +300,16 @@ try {
       "the run banked without a speed series compares by summary, honestly");
   }
 
-  // ── slim instance: the cockpit heatmap day-drill is BACK ──────────────────
-  step = "slim heat drill";
+  // ── slim instance: the year grid's day drill (on the cockpit) ─────────────
+  step = "slim year drill";
   {
     const page = await browser.newPage({ viewport: { width: 1200, height: 1600 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.goto(`http://localhost:${BASE_PORT}/`, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(cockpitReady, null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelectorAll('rect[data-hb="heat"]').length === 365 &&
+      !!document.querySelector("#ck-strip") && document.querySelector("#ck-strip").innerText.includes("First Half"),
+      null, { timeout: 15000 });
     // today's cell (index 364) holds the 5 km run — pinning it must offer the
     // drill affordance again now that the instance has an archive
     await page.evaluate(() =>
@@ -320,7 +319,7 @@ try {
       document.querySelector('[data-card="heat"]') &&
       document.querySelector('[data-card="heat"]').innerText.includes("view this day"),
       null, { timeout: 10000 });
-    await page.focus('svg[aria-label^="Running heatmap"]');
+    await page.focus('svg[aria-label^="Running days"]');
     await page.keyboard.press("Enter");
     await page.waitForFunction((id) => window.location.pathname === "/run/" + id,
       aid("hc-uid-1"), { timeout: 10000 });
@@ -333,13 +332,15 @@ try {
   {
     const r = await render(BASE_PORT + 1, "/", cockpitReady);
     assert.deepStrictEqual(r.errors, [], "zero-runs cockpit throws nothing");
-    assert.strictEqual(r.heatCells, 365, "empty heatmap still renders 365 cells");
-    assert.ok(r.text.includes("WEEKLY VOLUME"), "KPI row renders with no runs");
+    assert.ok(/Building/.test(r.text) && /Today/.test(r.text), "the strip and today render with no runs");
+    assert.ok(!/NaN|undefined|null/.test(r.text), "no NaN / undefined / null with no runs");
+    assert.strictEqual(r.heatCells, 365, "an empty year still draws its 365 cells");
   }
   step = "empty progress";
   {
     const r = await render(BASE_PORT + 1, "/progress", progressReady);
     assert.deepStrictEqual(r.errors, [], "zero-runs progress throws nothing");
+    assert.strictEqual(r.heatCells, 0, "no year grid on progress");
   }
 
   // ── Garmin-shaped instance: the guards must change nothing ────────────────
@@ -348,17 +349,15 @@ try {
     const r = await render(BASE_PORT + 2, "/", cockpitReady);
     assert.deepStrictEqual(r.errors, [], "full cockpit throws nothing");
     assert.ok(r.text.includes("Garmin"), "the Garmin sync pill survives on a Garmin-fed instance");
-    assert.ok(r.cardReady, "readiness card present when readiness exists");
-    assert.ok(r.text.includes("HRV · overnight"), "HRV card present");
-    assert.ok(r.text.includes("VO₂ MAX"), "VO₂ KPI tile present");
-    assert.ok(!r.text.includes("ENERGY"), "no energy tile without an energy block");
-    assert.ok(!r.text.includes("Resting HR"), "no RHR trend card without restingHr history");
+    assert.ok(r.cardReady, "readiness present when readiness exists");
+    assert.ok(/HRV\s+60/.test(r.text), "readiness reads the overnight HRV");
   }
   step = "full progress";
   {
     const r = await render(BASE_PORT + 2, "/progress", progressReady);
     assert.deepStrictEqual(r.errors, [], "full progress throws nothing");
     assert.ok(r.text.includes("VO₂ max"), "VO₂ chart card present");
+    assert.ok(!r.text.includes("Resting HR"), "no RHR trend card without restingHr history");
   }
 
   // ── no-archive shape (moved off the slim fixture, which now HAS one): an

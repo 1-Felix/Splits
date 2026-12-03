@@ -22,10 +22,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { writeLayoutFixture } from "./fixtures/layout/fixture.mjs";
+import { writeLayoutFixture, FIXTURE_TODAY } from "./fixtures/layout/fixture.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 8145;
+const PORT = 8145 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 
 // The floors are the specification of done. Flipped to enforcing in Move 6
@@ -62,7 +62,7 @@ const server = startServer(dataDir);
 // the newest fixture run carries the rep document — the run page's widest card
 const RUN_ID = 9101;
 const ROUTES = [
-  ["cockpit", "/", "#sec-hero"],
+  ["cockpit", "/", "#ck-strip"],
   ["progress", "/progress", "#sec-charts"],
   ["archive", "/archive", ".arch-row, .card"],
   ["compare", "/compare", ".card"],
@@ -238,13 +238,13 @@ try {
     }), false, "plain card content arms the page swipe");
 
     await page.goto(B + "/", { waitUntil: "domcontentloaded" });
-    await page.waitForSelector("#sec-hero", { timeout: 20000 });
-    // the readiness ring and the heatmap's scroller both own their axis
-    const ringRefused = await page.evaluate(() => {
-      const svg = document.querySelector('#card-ready svg') || document.querySelector("svg");
+    await page.waitForSelector("#ck-strip", { timeout: 20000 });
+    // the season ribbon is a drawing, and any horizontal scroller owns its axis
+    const ribbonRefused = await page.evaluate(() => {
+      const svg = document.querySelector("#ck-strip svg");
       return svg ? window.SplitsTopbar.swipeRefused(svg) : "MISSING";
     });
-    assert.strictEqual(ringRefused, true, "the readiness ring refuses the page swipe");
+    assert.strictEqual(ribbonRefused, true, "the season ribbon refuses the page swipe");
     const scrollerRefused = await page.evaluate(() => {
       const el = [...document.querySelectorAll("*")].find((n) => {
         const ox = getComputedStyle(n).overflowX;
@@ -383,7 +383,7 @@ try {
     await page.click(".pop-drill");
     await page.waitForFunction(() => {
       const p = document.querySelector("#drill-panel");
-      return p && (p.querySelectorAll("a.drill-run").length > 0 || p.innerText.includes("No run put time"));
+      return p && (p.querySelectorAll("a.drill-run").length > 0 || p.innerText.includes("No run in the band"));
     }, null, { timeout: 15000 });
     const panel = await page.evaluate(() => {
       const p = document.querySelector("#drill-panel");
@@ -553,164 +553,102 @@ try {
     await ctx.close();
   }
 
-  // ── the cockpit's content contract (live-dashboard) ──────────────────────
+  // ── the cockpit's content contract (season-cockpit) ──────────────────────
+  // Read with the clock at the fixture's own day: a building season, three and
+  // a half weeks before the sample plan's race.
   {
     const ctx = await browser.newContext({ viewport: PHONE });
     const page = await ctx.newPage();
     step = "cockpit content";
+    await page.clock.setFixedTime(new Date(FIXTURE_TODAY + "T08:00:00"));
     await page.goto(B + "/", { waitUntil: "domcontentloaded" });
-    await page.waitForSelector("#sec-hero", { timeout: 20000 });
-    await page.waitForSelector("#card-ready", { timeout: 20000 });
+    await page.waitForSelector("#ck-strip", { timeout: 20000 });
+    assert.strictEqual(await page.getAttribute("#cockpit", "data-phase"), "building", "the fixture's day is a building season");
 
-    // the readiness card displays its score — it never had, at any width: the
-    // runtime wraps interpolations in a <span>, and a <span> inside <svg> is
-    // not an SVG element, so both <text> nodes measured 0×0
-    const ring = await page.evaluate(() => {
-      const s = document.querySelector(".ring-score"), t = document.querySelector(".ring-status");
-      const box = (el) => (el ? el.getBoundingClientRect() : null);
-      const rs = box(s), ts = box(t);
-      return { score: s && s.innerText.trim(), status: t && t.innerText.trim(),
-               scoreBox: rs && [Math.round(rs.width), Math.round(rs.height)],
-               statusBox: ts && [Math.round(ts.width), Math.round(ts.height)] };
-    });
-    assert.ok(ring.score && /\d/.test(ring.score), "the readiness score renders as text: " + JSON.stringify(ring));
-    assert.ok(ring.status && ring.status.length > 1, "the readiness status renders as text: " + JSON.stringify(ring));
-    assert.ok(ring.scoreBox[0] > 0 && ring.scoreBox[1] > 0, "the score has a non-zero box: " + JSON.stringify(ring.scoreBox));
-    assert.ok(ring.statusBox[0] > 0 && ring.statusBox[1] > 0, "the status has a non-zero box: " + JSON.stringify(ring.statusBox));
-
-    // the block rail opens on the CURRENT week (data-scroller="active"), not
-    // on week 1 — the fixture's today sits weeks into the block, so an
-    // unplaced rail would greet every visit with its oldest card
-    await page.waitForFunction(() => {
-      const rail = document.querySelector("#sec-week2");
-      return rail && rail.dataset.scrollerPlaced === "1";
-    }, null, { timeout: 10000 });
-    const railOpen = await page.evaluate(() => {
-      const el = document.querySelector("#sec-week2");
-      const t = el.querySelector('[data-scroll-target="true"]');
-      const cards = [...el.querySelectorAll(".day")];
-      const rl = el.getBoundingClientRect().left;
-      const tr = t ? t.getBoundingClientRect() : null;
-      return { scrollLeft: Math.round(el.scrollLeft), idx: cards.indexOf(t),
-               restLeft: tr ? Math.round(tr.left - rl + el.scrollLeft) : null,
-               maxScroll: el.scrollWidth - el.clientWidth, clientW: el.clientWidth,
-               targetLeft: tr ? Math.round(tr.left - rl) : null,
-               targetRight: tr ? Math.round(tr.right - rl) : null };
-    });
-    assert.ok(railOpen.idx > 0, `the fixture's current week is not the first card (idx=${railOpen.idx})`);
-    assert.ok(railOpen.scrollLeft > 0, "the rail opened scrolled toward it, not at week 1");
-    // start-aligned when the block runs on, end-clamped when the current week
-    // is among the last cards (a race week has nothing after it to fill the
-    // viewport) — either way the rail got as close as scrolling allows
-    assert.ok(railOpen.restLeft != null
-      && Math.abs(railOpen.scrollLeft - Math.min(railOpen.restLeft, railOpen.maxScroll)) <= 8,
-      `the rail scrolled as close to the current week as it can ${JSON.stringify(railOpen)}`);
-    assert.ok(railOpen.targetLeft >= -1 && railOpen.targetRight <= railOpen.clientW + 1,
-      `the current week is fully in view (${railOpen.targetLeft}..${railOpen.targetRight} of ${railOpen.clientW})`);
-
-    // coach prose is paragraphs, not one text node
-    const paras = await page.evaluate(() => document.querySelectorAll("#card-coach .coach-p").length);
-    assert.ok(paras >= 2, `the coach note renders as paragraphs (got ${paras})`);
-
-    // and both long-form blocks are one activation from complete
-    const noteBtn = await page.$("#card-coach .more-btn");
-    assert.ok(noteBtn, "the coach note offers its full text");
-    await noteBtn.click();
-    await page.waitForSelector(".sheet-backdrop .sheet", { timeout: 5000 });
-    const sheet = await page.evaluate(() => {
-      const s = document.querySelector(".sheet");
-      const full = [...document.querySelectorAll(".sheet-body .sheet-p")].map((p) => p.textContent).join(" ");
-      const clamped = [...document.querySelectorAll("#card-coach .coach-p")].map((p) => p.textContent).join(" ");
-      return { title: s.querySelector(".sheet-title").innerText.trim(),
-               modal: s.getAttribute("aria-modal"),
-               focusInside: s.contains(document.activeElement),
-               fullLen: full.length, clampedLen: clamped.length,
-               scrollW: document.documentElement.scrollWidth };
-    });
-    assert.strictEqual(sheet.modal, "true", "the sheet is a modal dialog");
-    assert.ok(sheet.focusInside, "focus moves into the sheet");
-    assert.ok(sheet.fullLen >= sheet.clampedLen, "the sheet carries the whole note, nothing removed");
-    assert.ok(sheet.scrollW <= PHONE.width + 1, "the sheet does not widen the document");
-    // Escape closes it and gives focus back
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"), null, { timeout: 5000 });
-
-    // the coach log shows its newest entries and offers the rest complete
-    const logState = await page.evaluate(() => {
-      const items = [...document.querySelectorAll("#card-planlog .timeline-item")];
-      const shown = items.filter((el) => el.getBoundingClientRect().height > 0);
-      const btn = document.querySelector("#card-planlog .more-btn");
-      return { total: items.length, shown: shown.length, label: btn && btn.innerText.trim() };
-    });
-    assert.ok(logState.total > 2, "the fixture's log is deep enough to exercise the collapse");
-    assert.ok(logState.shown <= 2, `the log shows its newest entries only (${logState.shown} of ${logState.total})`);
-    assert.ok(logState.label && logState.label.includes(String(logState.total)),
-      "the control states how much is behind it: " + JSON.stringify(logState.label));
-    await page.click("#card-planlog .more-btn");
-    await page.waitForSelector(".sheet-backdrop .sheet", { timeout: 5000 });
-    const inSheet = await page.evaluate(() => document.querySelectorAll(".sheet-body .sheet-log").length);
-    assert.strictEqual(inSheet, logState.total, "the sheet carries every adjustment");
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"), null, { timeout: 5000 });
-
-    // "today is answered first": the countdown, readiness WITH ITS SCORE, and
-    // the coach's current instruction are all on the first screen
+    // "today is answered first": where you are in the season, today's session,
+    // readiness with its score and the last run's numbers sit above the tab bar
     const first = await page.evaluate(() => {
-      const y = (s) => {
+      const bottom = (s) => {
         const el = document.querySelector(s);
         if (!el) return null;
         const r = el.getBoundingClientRect();
         return r.height > 0 ? Math.round(r.bottom) : null;
       };
-      return { countdown: y("#card-hero"), score: y(".ring-score"),
-               coach: y(".coach-headline"), vh: window.innerHeight };
+      const tab = document.querySelector("nav.tabbar");
+      return { state: bottom("#ck-strip .ck-state"), today: bottom("#ck-hero .ck-hero-t"),
+               score: bottom("#ck-ready .ck-big"), lastRun: bottom("#ck-last .ck-lr-nums"),
+               fold: tab ? Math.round(tab.getBoundingClientRect().top) : window.innerHeight };
     });
-    for (const [what, bottom] of Object.entries(first)) {
-      if (what === "vh" || bottom == null) continue;
-      assert.ok(bottom <= first.vh,
-        `${what} is on the first screen (bottom=${bottom}, viewport=${first.vh})`);
+    for (const k of ["state", "today", "score", "lastRun"]) {
+      assert.ok(first[k] != null && first[k] <= first.fold,
+        `${k} is on the first screen (bottom=${first[k]}, tab bar at ${first.fold})`);
     }
 
-    // a planned day's detail opens in the sheet, not as an accordion whose
-    // own first line can land below the fold
-    const dayCard = page.locator("#sec-week1 .day--wk").first();
-    if (await dayCard.count()) {
-      const beforeH = await page.evaluate(() => document.documentElement.scrollHeight);
-      await dayCard.click();
-      await page.waitForSelector(".sheet-backdrop .sheet", { timeout: 5000 });
-      const day = await page.evaluate(() => ({
-        title: document.querySelector(".sheet-title").innerText.trim(),
-        body: document.querySelector(".sheet-body").innerText.trim().length,
-        top: Math.round(document.querySelector(".sheet").getBoundingClientRect().top),
-        vh: window.innerHeight,
-        docH: document.documentElement.scrollHeight,
-      }));
-      assert.ok(day.body > 0, "the day's detail is in the sheet: " + day.title);
-      assert.ok(day.top < day.vh, "and the sheet's head is in the viewport");
-      assert.strictEqual(day.docH, beforeH, "the week below it did not move");
-      await page.keyboard.press("Escape");
-      await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"), null, { timeout: 5000 });
-    }
-
-    // the block's weeks stay comparable — a rail, not seven screens
-    const rail = await page.evaluate(() => {
-      const el = document.getElementById("sec-week2");
-      const box = el.getBoundingClientRect();
-      const cards = [...el.children].filter((c) => c.getBoundingClientRect().width > 0);
-      return { h: Math.round(box.height), cards: cards.length,
-               inView: cards.filter((c) => {
-                 const r = c.getBoundingClientRect();
-                 return r.left < box.right - 1 && r.right > box.left + 1;
-               }).length,
-               scrolls: getComputedStyle(el).overflowX };
+    // the athlete's note is written for this screen: shown whole, nothing behind it
+    const note = await page.evaluate(() => {
+      const el = document.querySelector("#ck-coach .ck-note");
+      return { text: el.textContent.trim(), whole: el.scrollHeight <= el.clientHeight + 1,
+               full: !![...document.querySelectorAll("#ck-coach button")].find((b) => /Full note/.test(b.textContent)) };
     });
-    assert.ok(rail.inView >= 2, `more than one block week is visible (${rail.inView} of ${rail.cards})`);
-    assert.ok(rail.h < 400, `the block occupies a strip, not a stack (${rail.h}px for ${rail.cards} weeks)`);
+    assert.ok(note.text.length > 0 && note.text.length <= 320, "the coach note says something, within 320 characters");
+    assert.ok(note.whole, "the athlete's note is never clamped");
+    assert.ok(!note.full, "the coach's own prose does not sit behind the athlete's note");
 
-    // the whole cockpit fits in a handful of screens, with nothing deleted
+    // plan changes: the newest three, one line each, the rest complete in the sheet
+    const log = await page.evaluate(() => {
+      const items = [...document.querySelectorAll("#ck-coach .ck-changes li")];
+      const btn = [...document.querySelectorAll("#ck-coach button")].find((b) => /All plan changes/.test(b.textContent));
+      return { shown: items.length,
+               oneLine: items.every((li) => li.getBoundingClientRect().height <= 40),
+               label: btn && btn.textContent.trim() };
+    });
+    assert.ok(log.shown >= 1 && log.shown <= 3, `at most three plan changes on the page (got ${log.shown})`);
+    assert.ok(log.oneLine, "each plan change is one line");
+    const total = Number((/\((\d+)\)/.exec(log.label || "") || [])[1]);
+    assert.ok(total > log.shown, "the control states how much is behind it: " + JSON.stringify(log.label));
+    await page.click("#ck-coach button:has-text('All plan changes')");
+    await page.waitForSelector(".sheet-backdrop .sheet", { timeout: 5000 });
+    const sheet = await page.evaluate(() => {
+      const el = document.querySelector(".sheet");
+      return { modal: el.getAttribute("aria-modal"), focusInside: el.contains(document.activeElement),
+               logs: document.querySelectorAll(".sheet-body .sheet-log").length,
+               scrollW: document.documentElement.scrollWidth };
+    });
+    assert.strictEqual(sheet.modal, "true", "the sheet is a modal dialog");
+    assert.ok(sheet.focusInside, "focus moves into the sheet");
+    assert.strictEqual(sheet.logs, total, "the sheet carries every plan change");
+    assert.ok(sheet.scrollW <= PHONE.width + 1, "the sheet does not widen the document");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"), null, { timeout: 5000 });
+
+    // a planned day opens in place, right under its row, and closes again
+    const dayBtn = page.locator("#ck-week button.ck-day").first();
+    assert.ok(await dayBtn.count(), "the week offers its planned days");
+    const beforeH = await page.evaluate(() => document.querySelector(".app-root").scrollHeight);
+    await dayBtn.click();
+    const day = await page.evaluate(() => {
+      const row = document.querySelector("#ck-week button.ck-day[aria-expanded='true']");
+      const det = document.querySelector("#ck-week .ck-detail");
+      return { open: !!row, body: det ? det.innerText.trim().length : 0,
+               under: !!(row && det && Math.abs(det.getBoundingClientRect().top - row.getBoundingClientRect().bottom) <= 2),
+               scrollW: document.documentElement.scrollWidth, sheet: !!document.querySelector(".sheet") };
+    });
+    assert.ok(day.open && day.body > 0, "the day's detail opens");
+    assert.ok(day.under, "right under its row");
+    assert.ok(!day.sheet, "not in a sheet");
+    assert.ok(day.scrollW <= PHONE.width + 1, "the detail does not widen the document");
+    await dayBtn.click();
+    assert.strictEqual(await page.evaluate(() => document.querySelector(".app-root").scrollHeight), beforeH, "closing it restores the page");
+
+    // every day of the week is a whole touch target
+    const dayW = await page.evaluate(() => Math.min(...[...document.querySelectorAll("#ck-week .ck-day")]
+      .map((d) => d.getBoundingClientRect().width)));
+    assert.ok(dayW >= 44, `each day of the week is at least 44px wide (${Math.round(dayW)}px)`);
+
+    // the whole cockpit is three phone screens at most
     const screens = await page.evaluate(() =>
-      document.documentElement.scrollHeight / window.innerHeight);
-    assert.ok(screens < 6, `the cockpit is ${screens.toFixed(1)} viewport heights at 390px (budget: under 6)`);
+      document.querySelector(".app-root").scrollHeight / window.innerHeight);
+    assert.ok(screens <= 3, `the cockpit is ${screens.toFixed(1)} viewport heights at 390px (budget: three)`);
     console.log(`cockpit at 390px: ${screens.toFixed(1)} viewport heights`);
     await ctx.close();
   }

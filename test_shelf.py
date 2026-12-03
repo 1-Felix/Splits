@@ -546,9 +546,23 @@ def test_readiness_level_none_falls_back_to_the_score_label(sg_env):
         r = sg.fetch_readiness(
             FakeClient({"get_training_readiness": [{"score": 84, "level": level}]}), night, 199)
         assert r["status"] == sg._readiness_label(84) == "Primed"
+        assert r["level"] is None
     r = sg.fetch_readiness(
         FakeClient({"get_training_readiness": [{"score": 64, "level": "MODERATE"}]}), night, 199)
-    assert r["status"] == "Moderate"
+    assert r["status"] == "Moderate" and r["level"] == "Moderate"
+
+
+def test_readiness_score_label_low_is_not_the_level_low(sg_env):
+    # "Low" is both Garmin's level and the score label under 35: only the level
+    # field may say which, or a calibrating watch draws a ready-for bracket
+    sg, _ = sg_env
+    night = [{"hours": 7.2, "hrv": 94, "deepPct": 18}]
+    calibrating = sg.fetch_readiness(
+        FakeClient({"get_training_readiness": [{"score": 30, "level": "NONE"}]}), night, 199)
+    assert calibrating["status"] == "Low" and calibrating["level"] is None
+    real = sg.fetch_readiness(
+        FakeClient({"get_training_readiness": [{"score": 30, "level": "LOW"}]}), night, 199)
+    assert real["status"] == "Low" and real["level"] == "Low"
 
 
 def test_build_data_omits_readiness_for_an_account_with_no_evidence(sg_env):

@@ -32,6 +32,8 @@ export const DEFAULT_THEME = "paper";
 //                    and never on the accent's hue.
 //   hm0…hm4          heatmap — a sequential ink ramp over the surface
 //   band/bandInk/bandSub  the season strip's own surface and its two text levels
+//   kindStrength/kindCross/kindOther  other-sport day marks only (strength, bike,
+//                    other); muted, never a series, a zone or a status
 // series and zone values are VALIDATED, not eyeballed: test_palette.mjs runs
 // the vendored validator (tools/validate-palette.mjs) against each theme's own
 // panel surface — lightness band, chroma floor, adjacent-pair CVD separation,
@@ -44,6 +46,7 @@ export const THEMES = {
     series1:'#00876E',series2:'#687C02',series3:'#AE316E',series4:'#3082B5',
     hm0:'#E8EAE4',hm1:'rgba(22,25,29,.16)',hm2:'rgba(22,25,29,.34)',hm3:'rgba(22,25,29,.58)',hm4:'#16191D',
     z1:'#E1A447',z2:'#CE7C00',z3:'#B35500',z4:'#8F3500',z5:'#641C00',
+    kindStrength:'#9CAAE3',kindCross:'#E1A447',kindOther:'#C9BFA6',
     mapFilter:'grayscale(1) contrast(.85) brightness(1.06)'},
   // a dark instrument: meaningful colour only, data-ink first
   night: {bg:'#11171A',panel:'#151C20',panel2:'#1C252A',ink:'#E6EBE8',sub:'#9AA6A8',faint:'#76838C',line:'#253036',grid:'#1D262B',
@@ -52,6 +55,7 @@ export const THEMES = {
     series1:'#29A895',series2:'#5E86C8',series3:'#A0832A',series4:'#A4529E',
     hm0:'#1A2226',hm1:'rgba(230,235,232,.16)',hm2:'rgba(230,235,232,.32)',hm3:'rgba(230,235,232,.56)',hm4:'#E6EBE8',
     z1:'#724F37',z2:'#A26239',z3:'#D3773E',z4:'#FB9344',z5:'#FFB347',
+    kindStrength:'#5D732B',kindCross:'#724F37',kindOther:'#3F3A2C',
     mapFilter:'grayscale(1) invert(.9) brightness(1.02) contrast(.85)'},
   // bands: white ground, one saturated season band, colour and shape lead
   bands: {bg:'#FFFFFF',panel:'#FFFFFF',panel2:'#EDF1FC',ink:'#14183A',sub:'#5B6388',faint:'#6F7699',line:'#D3D9EE',grid:'#E6EAF6',
@@ -60,6 +64,7 @@ export const THEMES = {
     series1:'#00876E',series2:'#7A4ABA',series3:'#5E8A21',series4:'#2382BA',
     hm0:'#EDF1FC',hm1:'rgba(32,54,184,.18)',hm2:'rgba(32,54,184,.38)',hm3:'rgba(32,54,184,.62)',hm4:'#2036B8',
     z1:'#DFA3BF',z2:'#D4679F',z3:'#BD307D',z4:'#90145F',z5:'#590D40',
+    kindStrength:'#F6D1C3',kindCross:'#DFA3BF',kindOther:'#BDB49C',
     mapFilter:'grayscale(1) contrast(.85) brightness(1.04)'},
 };
 

@@ -19,6 +19,7 @@ const CONTRACT = [
   "series1", "series2", "series3", "series4",
   "hm0", "hm1", "hm2", "hm3", "hm4",
   "z1", "z2", "z3", "z4", "z5", "mapFilter",
+  "kindStrength", "kindCross", "kindOther",
 ];
 
 // OKLCH hue and chroma of a hex colour (same maths as the validator's own)
@@ -114,6 +115,25 @@ for (const [name, t] of Object.entries(THEMES)) {
   for (const [role, c] of [["good", t.good], ["warn", t.warn]]) {
     assert.ok(contrast(c, surface) >= 3, `${name}: ${role} ${c} >= 3:1 on panel (got ${contrast(c, surface).toFixed(2)})`);
   }
+
+  // other-sport day marks (strength, bike, other): muted on purpose, so the
+  // lightness band, chroma floor and panel contrast are not theirs to pass.
+  // What binds: the three kinds stay apart for a colour-blind reader, none is
+  // confusable with a run shade, and today's accent ring shows on a strength day
+  const over = (c) => {                        // an rgba hm step composited over the panel, as drawn
+    const m = String(c).match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/);
+    if (!m) return c;
+    const p = [1, 3, 5].map((i) => parseInt(surface.slice(i, i + 2), 16)), a = +m[4];
+    return "#" + [1, 2, 3].map((i, k) => Math.round(+m[i] * a + p[k] * (1 - a)).toString(16).padStart(2, "0")).join("");
+  };
+  const kinds = [t.kindStrength, t.kindCross, t.kindOther];
+  for (const k of kinds) assert.ok(/^#[0-9a-fA-F]{6}$/.test(k || ""), `${name}: kind tokens are hex`);
+  const cvd = (pal) => validate(pal, { mode, surface, pairs: "all" }).report.find((r) => r[0] === "CVD separation");
+  assert.strictEqual(cvd(kinds)[1], "pass", `${name} kinds apart for CVD (>=12): ${cvd(kinds)[2]}`);
+  for (const k of kinds) for (const s of [t.hm0, t.hm1, t.hm2, t.hm3, t.hm4]) {
+    assert.notStrictEqual(cvd([k, over(s)])[1], "fail", `${name} ${k} vs run shade ${s}: ${cvd([k, over(s)])[2]}`);
+  }
+  assert.ok(contrast(t.accent, t.kindStrength) >= 3, `${name}: today's ring shows on a strength day`);
 }
 
 console.log("ALL PASS");

@@ -59,7 +59,8 @@ const TELEMETRY = {
   ], weeks: [] },
   blockLens: { past: [{ raceName: "Lakeside Half Marathon", raceDate: "2026-08-09", weeksTotal: 3, percentExecuted: 80, kmPlanned: 90, kmActual: 85 }] },
   otherSessions: [
-    { date: "2026-08-03", kind: "other", type: "hiking", min: 120, hr: null },              // a run day too → split
+    { date: "2026-07-27", kind: "strength", type: "strength_training", min: 59, hr: 116 },  // Wk 2's planned rest day
+    { date: "2026-08-03", kind: "other", type: "hiking", min: 120, hr: null },              // a run day too → split; in the race week
     { date: "2026-08-10", kind: "cross", type: "indoor_cycling", min: 45, hr: 140 },        // run-free (index 362)
     { date: "2026-08-11", kind: "strength", type: "strength_training", min: 59, hr: 116 },  // a run day too → split
   ],
@@ -249,6 +250,18 @@ try {
     assert.strictEqual(await page.locator("#ck-hero svg.ck-zscale").count(), 1, label + ": the ready-for scale");
     assert.strictEqual(await page.locator("#ck-week .ck-day").count(), 7, label + ": a week of seven days");
     assert.match(await page.innerText("#ck-week"), /5K Time Trial/, label + ": the week names its sessions");
+    // a lift on the planned rest day: the plan's name, the lift's size, a tile where the tick sat
+    const restRow = page.locator("#ck-week .ck-ag-row").first();
+    assert.strictEqual((await restRow.locator(".ck-ag-t").innerText()).trim(), "Rest", label + ": the rest day keeps its name");
+    assert.strictEqual((await restRow.locator(".ck-ag-s").innerText()).trim(), "59 min", label + ": and shows the lift's minutes");
+    assert.strictEqual(await restRow.locator("svg.ck-dayhbar rect.ck-tile").count(), 1, label + ": a tile for the lift");
+    assert.strictEqual(await restRow.locator("svg.ck-dayhbar line").count(), 0, label + ": no empty-day tick under it");
+    assert.match(await restRow.getAttribute("aria-label"), /Strength 59 min/, label + ": the row names the lift");
+    const clear = await page.evaluate(() => [...document.querySelectorAll("#ck-week .ck-ag-row")].every((row) => {
+      const t = row.querySelector(".ck-ag-t").getBoundingClientRect();
+      return [...row.querySelectorAll("rect.ck-tile")].every((r) => r.getBoundingClientRect().right <= t.left);
+    }));
+    assert.ok(clear, label + ": no tile runs into a row's title");
     const stand = await page.textContent("#ck-stand svg");
     assert.match(stand, /goal 1:59:59/, label + ": the goal on its distance");
     assert.match(stand, /est\./, label + ": the marathon is an estimate");
@@ -270,6 +283,9 @@ try {
     assert.strictEqual(await page.locator("#ck-week").count(), 0, label + ": no second week strip");
     assert.match(await page.innerText('[data-section="today"]'), /Rest/, label + ": today, as a row");
     assert.match(await page.innerText("#ck-ready"), /planned low/, label + ": a taper week's load is planned low");
+    assert.strictEqual(await page.locator("#ck-hero svg.ck-daybar rect.ck-tile").count(), 1, label + ": Monday's hike, under its run");
+    const tops = await page.locator("#ck-hero .ck-d-word").evaluateAll((ws) => ws.map((w) => Math.round(w.getBoundingClientRect().top)));
+    assert.strictEqual(new Set(tops).size, 1, label + ": the race week's labels stay level " + JSON.stringify(tops));
     await contract(page, label, vp === WIDE);
     await ctx.close();
   }
@@ -381,8 +397,26 @@ try {
     await tue.hover();
     const dayCard = await card();
     assert.match(dayCard || "", /Tue 11 Aug\n5 km · 6:00 \/km · HR 150\nZ1 5 · Z2 20 · Z3 10 · Z4 2 min/, "a day's card: its run and its zones");
-    assert.deepStrictEqual(await tue.locator("svg.ck-daybar rect").evaluateAll((rs) => rs.map((r) => r.getAttribute("fill"))),
+    assert.deepStrictEqual(await tue.locator("svg.ck-daybar rect:not(.ck-tile)").evaluateAll((rs) => rs.map((r) => r.getAttribute("fill"))),
       ["var(--z1)", "var(--z2)", "var(--z3)", "var(--z4)"], "the bar itself is split by its minutes in each zone, easiest at the base");
+    assert.match(dayCard || "", /Z4 2 min\nStrength · 59 min · 116 bpm/, "then the lift");
+    // the week's other sessions: tiles under the baseline, labels level, the ride named by its minutes
+    assert.strictEqual((await page.locator("#ck-week .ck-day[data-tip^='Mon 10 Aug'] .ck-d-word").innerText()).trim(), "45′",
+      "a ride with no run is labelled by its minutes");
+    const week = await page.evaluate(() => {
+      const box = (el) => el.getBoundingClientRect();
+      const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const bars = [...document.querySelectorAll("#ck-week .ck-d-bar svg")];
+      return {
+        tiles: bars.reduce((n, s) => n + s.querySelectorAll("rect.ck-tile").length, 0),
+        touch: bars.some((s) => [...s.querySelectorAll("rect.ck-tile")].some((t) =>
+          [...s.querySelectorAll("rect:not(.ck-tile)")].some((z) => meet(box(t), box(z))))),
+        tops: [...document.querySelectorAll("#ck-week .ck-d-word")].map((w) => Math.round(box(w).top)),
+      };
+    });
+    assert.strictEqual(week.tiles, 2, "a tile per session this week: the ride and the lift");
+    assert.ok(!week.touch, "no tile touches a run's zone fill");
+    assert.strictEqual(new Set(week.tops).size, 1, "the week's labels stay level " + JSON.stringify(week.tops));
     await page.mouse.move(2, 2);
     assert.strictEqual(await card(), null, "leaving the marks hides the card");
 
@@ -403,7 +437,7 @@ try {
     assert.match(await page.innerText("#ck-year [data-card='heat']"), /Wed 5 Aug/, "up walks back a week");
     // other sessions: counted with a swatch, their own colour, a split run day, a card that names them
     const facts = await page.textContent("#ck-year .ck-facts");
-    assert.match(facts, /Strength\s*1/, "the year counts its strength days");
+    assert.match(facts, /Strength\s*2/, "the year counts its strength days");
     assert.match(facts, /Bike\s*1/, "and its bike days");
     assert.match(await page.textContent("#ck-year .ck-yr-key"), /Other/, "an other-sport day gets a swatch in the key");
     assert.strictEqual(await page.locator("#ck-year .ck-yr-sw").count(), 3, "a swatch per fact and for Other");

@@ -7,7 +7,7 @@
 // the grammar (outline = plan, fill = done, accent = now) holds everywhere.
 
 import { ribbon, weekTrack, dayBar, dayHBar, zScale, splitBars, planBar, nights, usualBar, paceAxis } from "./cockpit-marks.js";
-import { kindFill } from "./sport-kinds.js";
+import { kindFill, sessionLabel } from "./sport-kinds.js";
 
 // Which section sits where. `phone` is the one reading order; `desk` is three
 // columns (two on a tablet, the third spanning both), then `wide` rows across
@@ -138,13 +138,15 @@ export function renderCockpit(R, m, o) {
   };
 
   const dayAria = (d) => d.dow + " " + d.dnum + (d.day ? ", " + (d.day.title || "") : "") + (d.plan ? ", " + d.plan + " km planned" : "")
-    + (d.done ? ", " + d.done + " km run" : "") + (d.missed ? ", missed" : "") + (d.today ? ", today" : "");
+    + (d.done ? ", " + d.done + " km run" : "") + (d.sessions || []).map((s) => ", " + sessionLabel(s) + " " + s.min + " min").join("")
+    + (d.missed ? ", missed" : "") + (d.today ? ", today" : "");
 
   const zs = (t, W) => zScale(R, { ceiling: t.ceiling, planned: t.zone, zones: t.zones,
     ready: m.ready ? "Readiness " + m.ready.score + (m.ready.status ? " · " + m.ready.status : "") : null }, Math.min(W, 380));
 
   // ── a planned week: one row a day, named, a plan day opens in place ───────
-  const agenda = (days, max, W) => h("ol", { className: "ck-agenda" }, days.map((d) => {
+  // a week with other sessions widens the bar column so a tile after a full-length run never reaches the title
+  const agenda = (days, max, W) => h("ol", { className: "ck-agenda" + (days.some((d) => (d.sessions || []).length) ? " has-tiles" : "") }, days.map((d) => {
     const key = "wk:" + d.date, opens = !!d.day || canOpenRun(d), open = opens && isOpen(key);
     const cls = "ck-day ck-ag-row" + (d.today ? " is-today" : "") + (d.missed ? " is-missed" : "") + (open ? " is-open" : "");
     const kids = [
@@ -167,11 +169,12 @@ export function renderCockpit(R, m, o) {
   // `compact` (the race week in the hero): weekday names only, shorter bars
   const dayStrip = (days, max, W, compact) => {
     const H = desk ? 96 : compact ? 52 : 72, room = days.some((d) => d.race);
+    const tileRows = Math.min(2, Math.max(0, ...days.map((d) => (d.sessions || []).length)));
     return h("div", { className: "ck-days" + (compact ? " is-compact" : "") }, days.map((d) => {
       const kids = [
         h("span", { key: "w", className: "ck-d-dow" + (compact && d.today ? " is-today" : "") }, d.dow),
         compact ? null : h("span", { key: "n", className: "ck-d-num ck-num" + (d.today ? " is-today" : "") }, d.dnum),
-        h("span", { key: "b", className: "ck-d-bar" }, dayBar(R, d, max, H, room)),
+        h("span", { key: "b", className: "ck-d-bar" }, dayBar(R, d, max, H, room, tileRows)),
         h("span", { key: "l", className: "ck-d-word" + (d.missed ? " is-missed" : "") }, d.word || " "),
       ];
       const aria = dayAria(d);

@@ -383,7 +383,7 @@ try {
     await page.click(".pop-drill");
     await page.waitForFunction(() => {
       const p = document.querySelector("#drill-panel");
-      return p && (p.querySelectorAll("a.drill-run").length > 0 || p.innerText.includes("No run put time"));
+      return p && (p.querySelectorAll("a.drill-run").length > 0 || p.innerText.includes("No run in the band"));
     }, null, { timeout: 15000 });
     const panel = await page.evaluate(() => {
       const p = document.querySelector("#drill-panel");

@@ -18,6 +18,12 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 const PORT = 8181 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);  // offset: parallel worktrees
 const B = "http://localhost:" + PORT;
 
+// The streak heatmap moved here from the cockpit (season-cockpit D4). Cell i ↔
+// (today − 364 + i): i 182 = 2026-01-10, the day of the single archived run 950.
+const I_HEAT_SINGLE = 182;
+const heatmapKm = Array.from({ length: 365 }, () => 0);
+heatmapKm[I_HEAT_SINGLE] = 15.0;
+
 // ── telemetry fixture: six months of history + the insights block ────────────
 // The drilled month is 2025-10 (the FIRST hoverable point → one ArrowRight):
 // plotted 452 s/km over 90 in-band minutes. Jan 2026 backs the YoY drill.
@@ -26,6 +32,7 @@ const GARMIN_DATA = `export const garminData = ${JSON.stringify({
   profile: { name: "Testa", maxHR: 190 },
   race: { goalPaceSecPerKm: 341 },
   recentRuns: [],
+  heatmapKm,
   history: {
     vo2maxStartMonth: "2025-10",
     vo2max: [44, 44.5, 45, 45.2, 45.4, 45.6],
@@ -257,6 +264,22 @@ try {
   await page.click("#drill-panel a.drill-run");
   await page.waitForFunction(() => /^\/run\/\d+$/.test(window.location.pathname), null, { timeout: 10000 });
   assert.ok(/\/run\/9[56]0$/.test(new URL(page.url()).pathname), "a January run's page opened: " + page.url());
+
+  // ── the moved heatmap: a run day drills lazily to its run ──────────────────
+  step = "heatmap day drill";
+  await page.goto(B + "/progress", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.querySelectorAll('rect[data-hb="heat"]').length === 365, null, { timeout: 15000 });
+  const heatBefore = archiveRequests.length;
+  await page.evaluate((i) => document.querySelectorAll('rect[data-hb="heat"]')[i].dispatchEvent(
+    new MouseEvent("click", { bubbles: true, cancelable: true })), I_HEAT_SINGLE);
+  await page.waitForFunction(() => document.querySelector('[data-card="heat"]')
+    && document.querySelector('[data-card="heat"]').innerText.includes("view this day"), null, { timeout: 10000 });
+  assert.strictEqual(archiveRequests.length, heatBefore, "pinning a heatmap day fetches nothing");
+  await page.focus('svg[aria-label^="Running heatmap"]');
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.location.pathname === "/run/950", null, { timeout: 10000 });
+  assert.ok(archiveRequests.some((u) => u.includes("from=2026-01-10") && u.includes("to=2026-01-10")),
+    "the drill looked up exactly that day");
 
   // ── offline honesty: 503 degrades inside the panel; retry needs no reload ─
   step = "offline drill";

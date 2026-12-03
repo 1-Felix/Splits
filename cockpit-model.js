@@ -280,7 +280,7 @@ export function cockpitModel(D, today, opts) {
     return { date: iso, label: wdMon(iso), dow: dow(iso), dnum: +iso.slice(8, 10), plan, done: r1(done), zone, zones, missed, today: isToday, tip: tip.join("\n"),
       race: !!(race && iso === race.date && (season.phase === "building" || season.phase === "raceWeek" || season.phase === "raceDone")),
       doneOther, sessions,
-      word: done > 0 ? fmtKm(done) : sessions.length ? sessions[0].min + "′" : plan > 0 ? fmtKm(plan) : planned ? dayWord(planned) : "",
+      word: done > 0 ? fmtKm(done) : plan > 0 ? fmtKm(plan) : sessions.length ? sessions[0].min + "′" : planned ? dayWord(planned) : "",
       title: planned ? planned.title || KIND_WORD[planned.kind] || "Planned" : done > 0 ? "Run" : sessions.length ? sessionLabel(sessions[0]) : "",
       // a planned day keeps its own size; a sizeless plan (Rest) borrows the session's
       size: done > 0 ? fmtKm(done) + " km" : (planned && durationOf(planned)) || (sessions.length ? sessions[0].min + " min" : null),

@@ -7,7 +7,7 @@
 // the grammar (outline = plan, fill = done, accent = now) holds everywhere.
 
 import { ribbon, weekTrack, dayBar, dayHBar, zScale, splitBars, planBar, nights, usualBar, paceAxis } from "./cockpit-marks.js";
-import { kindFill, sessionLabel } from "./sport-kinds.js";
+import { kindFill, sessionLabel, sessionLine } from "./sport-kinds.js";
 
 // Which section sits where. `phone` is the one reading order; `desk` is three
 // columns (two on a tablet, the third spanning both), then `wide` rows across
@@ -82,11 +82,14 @@ export function renderCockpit(R, m, o) {
     const rs = runsOn(date);
     return rs.length ? rs.map((r) => peek(r, W, from, true)) : [runLink(from, date, label)];
   };
+  // a day's other sessions, one line each, for a phone that has no hover card
+  const sessionLines = (list) => (list || []).map((s, i) => h("p", { key: "ss" + i, className: "ck-dt-line ck-num" },
+    h("i", { className: "ck-yr-sw", style: { background: kindFill(s.kind) } }), sessionLine(s)));
   const runDetail = (key, d, W, from) => h("div", { key: "dt", id: "ck-dt-" + key.replace(/[^\w-]/g, ""), className: "ck-detail" },
-    h("p", { className: "ck-dt-head" }, d.label), ...runsIn(d.date, d.label, W, from));
-  const detail = (key, det, head, run, W) => {
+    h("p", { className: "ck-dt-head" }, d.label), ...runsIn(d.date, d.label, W, from), ...sessionLines(d.sessions));
+  const detail = (key, det, head, run, W, sessions) => {
     const line = (k, v) => h("p", { className: "ck-dt-line" }, h("span", { className: "ck-dt-k" }, k), " ", v);
-    const empty = !run && !det.segments.length && !det.status && !det.note && !det.extra && !det.fuel;
+    const empty = !run && !det.segments.length && !det.status && !det.note && !det.extra && !det.fuel && !(sessions || []).length;
     return h("div", { key: "dt", id: "ck-dt-" + key.replace(/[^\w-]/g, ""), className: "ck-detail" },
       head ? h("p", { className: "ck-dt-head" }, head) : null,
       det.note ? h("p", { className: "ck-dt-note" }, det.note) : null,
@@ -96,7 +99,7 @@ export function renderCockpit(R, m, o) {
       det.extra ? line("Also", det.extra) : null,
       det.fuel ? line("Fuel", det.fuel) : null,
       empty ? h("p", { className: "ck-dt-note" }, "No further detail was written for this day.") : null,
-      ...(run ? runsIn(run.date, run.label, W, run.from) : []));
+      ...(run ? runsIn(run.date, run.label, W, run.from) : []), ...sessionLines(sessions));
   };
   const opener = (key) => ({ "aria-expanded": String(isOpen(key)), "aria-controls": "ck-dt-" + key.replace(/[^\w-]/g, ""),
     onClick: () => o.onDay(key) });
@@ -145,8 +148,10 @@ export function renderCockpit(R, m, o) {
     ready: m.ready ? "Readiness " + m.ready.score + (m.ready.status ? " · " + m.ready.status : "") : null }, Math.min(W, 380));
 
   // ── a planned week: one row a day, named, a plan day opens in place ───────
-  // a week with other sessions widens the bar column so a tile after a full-length run never reaches the title
-  const agenda = (days, max, W) => h("ol", { className: "ck-agenda" + (days.some((d) => (d.sessions || []).length) ? " has-tiles" : "") }, days.map((d) => {
+  // a tile drawn after a run's marks widens the bar column, so a full-length run's tiles never reach the title;
+  // a tile where the tick sits needs no room
+  const tilesAfter = (days) => days.some((d) => (d.sessions || []).length && (d.plan > 0 || d.done > 0));
+  const agenda = (days, max, W) => h("ol", { className: "ck-agenda" + (tilesAfter(days) ? " has-tiles" : "") }, days.map((d) => {
     const key = "wk:" + d.date, opens = !!d.day || canOpenRun(d), open = opens && isOpen(key);
     const cls = "ck-day ck-ag-row" + (d.today ? " is-today" : "") + (d.missed ? " is-missed" : "") + (open ? " is-open" : "");
     const kids = [
@@ -161,7 +166,7 @@ export function renderCockpit(R, m, o) {
       ? h("button", { ...common, type: "button", ...opener(key) }, ...kids)
       : h("div", common, ...kids),
       !open ? null : d.day
-        ? detail(key, d.detail, null, canOpenRun(d) ? { from: "week", date: d.date, label: d.label } : null, W)
+        ? detail(key, d.detail, null, canOpenRun(d) ? { from: "week", date: d.date, label: d.label } : null, W, d.sessions)
         : runDetail(key, d, W, "week"));
   }));
 
@@ -249,7 +254,7 @@ export function renderCockpit(R, m, o) {
             c.goalPace ? h("span", { className: "ck-num" }, " · " + c.goalPace + " /km") : null) : null)),
       dayStrip(c.days, c.max, W, true),
       ...c.days.filter((d) => d.day && isOpen("cd:" + d.date))
-        .map((d) => detail("cd:" + d.date, d.detail, d.dow + " · " + d.title, canOpenRun(d) ? { from: "hero", date: d.date, label: d.label } : null, W)),
+        .map((d) => detail("cd:" + d.date, d.detail, d.dow + " · " + d.title, canOpenRun(d) ? { from: "hero", date: d.date, label: d.label } : null, W, d.sessions)),
       ...stripRun(c.days, W, "hero"),
       drillIn("hero"),
     ];

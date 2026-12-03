@@ -1234,7 +1234,8 @@ def build_data(client, acts: list[dict], pred_doc: dict | None = None,
             "sleep": sleep,
         },
         "heatmapKm": fetch_heatmap(acts),
-        "otherSessions": fetch_other_sessions(acts),
+        # optional for the page, so it never costs the night's telemetry
+        "otherSessions": safe(lambda: fetch_other_sessions(acts), [], "other sessions"),
     }
     # coach_pass owns the archive-derived blocks (ingest-coach-loop design D1):
     # one connection for all four assemblies, each an independent fail domain,

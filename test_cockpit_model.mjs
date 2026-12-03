@@ -384,6 +384,11 @@ function clean(model, label) {
   // a planned rest day with a session keeps the plan's title and borrows the session's size
   const rest = cockpitModel(athlete({ otherSessions: [S("2026-07-27", "strength", 59)] }), "2026-07-29").week.days[0];
   assert.deepEqual([rest.title, rest.size, rest.sessions.length], ["Rest", "59 min", 1]);
+  // the race week: a planned run day with a lift and no run keeps the plan's km as its label
+  const rw = cockpitModel(athlete({ otherSessions: [S("2026-08-04", "strength", 45)] }), "2026-08-05");
+  const tue = rw.countdown.days.find((d) => d.date === "2026-08-04");
+  assert.deepEqual([tue.done, tue.plan, tue.sessions.length], [0, 6, 1]);
+  assert.equal(tue.word, "6", "a lift never stands in for the planned km");
   // a day after today has no sessions yet, even if the telemetry ran ahead
   const ahead = cockpitModel(athlete({ otherSessions: [S("2026-07-30", "strength", 59)] }), "2026-07-29").week.days[3];
   assert.deepEqual([ahead.date, ahead.sessions], ["2026-07-30", []]);

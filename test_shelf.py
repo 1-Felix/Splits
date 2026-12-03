@@ -335,6 +335,26 @@ def test_build_data_without_shelf_is_unchanged(t3):
     assert a == b
 
 
+def test_build_data_carries_other_sessions_after_the_heatmap(t3):
+    sg, c, acts = t3
+    lift = {"activityId": 77, "startTimeLocal": "2026-10-20 18:00:00", "activityType": {"typeKey": "strength_training"},
+            "duration": 3540.0, "averageHR": 116.0, "distance": 0.0}
+    data = sg.build_data(FakeClient(RESPONSES), _garmin_acts() + [lift], shelf_acts=acts)
+    keys = list(data)
+    assert keys[keys.index("heatmapKm") + 1] == "otherSessions"
+    assert data["otherSessions"] == [
+        {"date": "2026-10-20", "kind": "strength", "type": "strength_training", "min": 59, "hr": 116}], "shelf runs add nothing"
+    sg.validate(data)
+
+
+def test_a_failing_session_list_never_costs_the_telemetry(t3, monkeypatch):
+    sg, c, acts = t3
+    monkeypatch.setattr(sg, "fetch_other_sessions", lambda acts: 1 / 0)
+    data = sg.build_data(FakeClient(RESPONSES), _garmin_acts())
+    assert data["otherSessions"] == [] and sum(data["heatmapKm"]) > 0
+    sg.validate(data)
+
+
 def test_main_loads_the_projection_and_never_archives_it(sg_env, monkeypatch):
     sg, data_dir = sg_env
     c = arch.open_archive(data_dir)

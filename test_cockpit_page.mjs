@@ -262,6 +262,8 @@ try {
       return [...row.querySelectorAll("rect.ck-tile")].every((r) => r.getBoundingClientRect().right <= t.left);
     }));
     assert.ok(clear, label + ": no tile runs into a row's title");
+    assert.strictEqual(await page.locator("#ck-week .ck-agenda.has-tiles").count(), 0,
+      label + ": a lift on a day without a run needs no room after the bar, so the titles stay put");
     const stand = await page.textContent("#ck-stand svg");
     assert.match(stand, /goal 1:59:59/, label + ": the goal on its distance");
     assert.match(stand, /est\./, label + ": the marathon is an estimate");
@@ -473,6 +475,7 @@ try {
     await tue.tap();
     assert.strictEqual(await tue.getAttribute("aria-expanded"), "true", "a tap on a run day opens the run");
     assert.ok(!(await shown()), "with no card over it");
+    assert.match(await page.innerText("#ck-week .ck-detail"), /Strength · 59 min · 116 bpm/, "the opened run day names the lift too");
     await ctx.close();
   }
   {
@@ -482,6 +485,11 @@ try {
     assert.strictEqual(await row.getAttribute("aria-expanded"), "true", "a tap on a plan day's bar opens the day");
     assert.ok(await page.evaluate(() => { const t = document.querySelector("#ck-tip"); return !t || t.hidden; }),
       "and shows no card over it");
+    // a phone has no hover: the opened rest day names the lift it carries
+    await page.locator("#ck-week button.ck-ag-row").first().tap();
+    const rest = await page.innerText("#ck-week .ck-detail");
+    assert.match(rest, /Strength · 59 min · 116 bpm/, "a tap on the rest day names its lift: " + JSON.stringify(rest));
+    assert.ok(!/No further detail/.test(rest), "a day with a lift is not a day with nothing in it");
     await ctx.close();
   }
 

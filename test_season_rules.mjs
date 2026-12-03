@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import {
   readyCeiling, isSuspectSleep, usualWeek, plannedLow, gatesOf, isGate, gateLabel, raceResult,
-  planZone, zoneOfHr, zoneOfRun, isHardRun, longRunKm, dailyKm, weekKm, completeWeeks,
+  planZone, zoneOfRun, isHardRun, longRunKm, dailyKm, weekKm, completeWeeks,
   median, mondayOf, addDays,
 } from "./season-rules.js";
 
@@ -80,15 +80,11 @@ assert.equal(planZone({ kind: "run", title: "Race-Pace Tune-up", zone: "Z3" }), 
 assert.equal(planZone({ kind: "run", load: "Hard" }), 4);
 assert.equal(planZone({ kind: "run" }), 2);
 assert.equal(planZone({ kind: "strength", load: "Hard" }), null, "only runs carry a zone");
-const zones = [{ z: 1, lo: 126, hi: 140 }, { z: 2, lo: 140, hi: 154 }, { z: 3, lo: 154, hi: 168 },
-  { z: 4, lo: 168, hi: 183 }, { z: 5, lo: 183, hi: 197 }];
-assert.equal(zoneOfHr(111, zones), 1);
-assert.equal(zoneOfHr(149, zones), 2);
-assert.equal(zoneOfHr(200, zones), 5);
-assert.equal(zoneOfHr(149, [{ z: 1, label: "Recovery", min: 3 }]), null, "zones without bounds say nothing");
-assert.equal(zoneOfRun({ detail: { zoneMin: [5, 4, 18, 11, 6] } }, zones), 4);
-assert.equal(zoneOfRun({ hr: 160, detail: {} }, zones), 3);
-assert.equal(zoneOfRun({ detail: { zoneMin: [0, 0, 0, 0, 0] } }, zones), null);
+const floors = [126, 140, 154, 168, 183];
+assert.equal(zoneOfRun({ detail: { zoneMin: [5, 4, 18, 11, 6] } }, floors), 4, "the hardest zone with a fifth of the time");
+assert.equal(zoneOfRun({ hr: 160, detail: {} }, floors), 3, "else the average heart rate's step");
+assert.equal(zoneOfRun({ hr: 160 }, null), null, "no floors: nothing claimed");
+assert.equal(zoneOfRun({ detail: { zoneMin: [0, 0, 0, 0, 0] } }, floors), null);
 
 // ── hard and long ───────────────────────────────────────────────────────────
 assert.ok(isHardRun({ detail: { zoneMin: [5, 4, 18, 11, 6] } }));

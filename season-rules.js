@@ -5,10 +5,13 @@
 // a value or null out) so test_season_rules.mjs drives it in node, and the
 // page never re-derives a threshold inline.
 
+import { hrZoneOf } from "./intensity.js";
+
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86400000;
 const dayNum = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY_MS;
 const isoOf = (n) => new Date(n * DAY_MS).toISOString().slice(0, 10);
+
 export const addDays = (iso, n) => isoOf(dayNum(iso) + n);
 export const mondayOf = (iso) => addDays(iso, -((new Date(dayNum(iso) * DAY_MS).getUTCDay() + 6) % 7));
 const finite = (xs) => (Array.isArray(xs) ? xs : []).filter((x) => typeof x === "number" && Number.isFinite(x));
@@ -119,23 +122,15 @@ export function planZone(day) {
   if (digits) return Math.max(...digits.map(Number));
   return LOAD_ZONE[String(day.load || "").toLowerCase()] || 2;
 }
-export function zoneOfHr(hr, hrZones) {
-  if (typeof hr !== "number" || !hr || !Array.isArray(hrZones)) return null;
-  const zs = hrZones.filter((z) => z && typeof z.lo === "number" && typeof z.hi === "number");
-  if (!zs.length) return null;
-  if (hr < zs[0].lo) return 1;
-  const hit = zs.find((z) => hr >= z.lo && hr < z.hi);
-  return hit ? hit.z : 5;
-}
 // A run's zone: the hardest zone holding at least a fifth of its time, else
-// its average HR's zone.
-export function zoneOfRun(run, hrZones) {
+// its average HR's step on the athlete's floors (intensity.js zoneFloors).
+export function zoneOfRun(run, floors) {
   const zm = run && run.detail && Array.isArray(run.detail.zoneMin) ? run.detail.zoneMin : null;
   const tot = zm ? zm.reduce((a, b) => a + (b || 0), 0) : 0;
   if (tot > 0) {
     for (let i = zm.length - 1; i >= 0; i--) if ((zm[i] || 0) >= tot * 0.2) return i + 1;
   }
-  return zoneOfHr(run && run.hr, hrZones);
+  return hrZoneOf(run && run.hr, floors);
 }
 
 // ── days since hard / long ────────────────────────────────────────────────────

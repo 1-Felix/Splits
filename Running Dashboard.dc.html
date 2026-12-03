@@ -21,7 +21,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./vendor/icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="./vendor/icons/apple-touch-180.png">
-<meta name="theme-color" content="#0E0F12">
+<meta name="theme-color" content="#F5F6F2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="./dashboard.css">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--bg,#0E0F12)}
+  body{background:var(--bg,#F5F6F2)}
   ::-webkit-scrollbar{height:9px;width:9px}
   ::-webkit-scrollbar-thumb{background:var(--line);border-radius:var(--r-md)}
 
@@ -189,7 +189,7 @@
   .ck-rt-row{width:100%;min-height:44px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:13px;text-align:left}
   button.ck-rt-row{cursor:pointer}
   button.ck-rt-row:hover{background:var(--panel)}
-  .ck-rt-date,.ck-rt-n{font-family:'JetBrains Mono',monospace;font-size:12px}
+  .ck-rt-date,.ck-rt-n{font-family:var(--font-table,'JetBrains Mono',monospace);font-size:12px}
   .ck-rt-date{color:var(--sub)}
   .ck-rt-n{text-align:right}
   .ck-rt-type{display:flex;align-items:center;gap:6px;overflow:hidden;font-weight:600;white-space:nowrap}
@@ -219,14 +219,8 @@
   <!-- ===== TOP BAR ===== -->
   <header class="topbar">
     <div style="display:flex;align-items:center;gap:var(--sp-3)">
-      <div style="width:34px;height:34px;border-radius:var(--r-md);background:var(--accent);display:flex;align-items:center;justify-content:center;overflow:hidden">
-        <div style="width:14px;height:3px;background:#0E0F12;transform:skewX(-22deg);box-shadow:0 6px 0 #0E0F12,0 -6px 0 #0E0F12"></div>
-      </div>
-      <div style="line-height:1">
-        <div style="font-weight:900;font-size:var(--fs-xl);letter-spacing:-.04em">SPLITS</div>
-        <div style="font-size:var(--fs-2xs);letter-spacing:.22em;color:var(--sub);font-weight:600;margin-top:var(--sp-0)">TRAINING OS</div>
-      </div>
-      <div style="width:1px;height:26px;background:var(--line);margin:0 var(--sp-1)"></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">SPLITS</span></div>
+      <div class="brand-rule"></div>
       <h1 class="topbar-title">{{ greeting }}</h1>
     </div>
     <div class="topbar-actions">
@@ -273,7 +267,7 @@
 class Component extends DCLogic {
   // theme, registry, sync machine, greeting and nav all live in topbar.js
   // (shared across pages, design D8); this component only holds the state.
-  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'volt', data: null, expandedRun: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false };
+  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper', data: null, expandedRun: null, now: new Date(), syncState: 'idle', syncError: null, lastSync: null, lastResult: null, statusReady: false };
 
   tb() { return window.SplitsTopbar; }
 

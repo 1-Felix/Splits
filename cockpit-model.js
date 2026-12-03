@@ -6,9 +6,10 @@
 // node. Absent data yields an absent section (null), never a dash.
 
 import { seasonOf, daysBetween } from "./season.js";
+import { zoneFloors, hrZoneOf } from "./intensity.js";
 import {
   readyCeiling, isSuspectSleep, usualWeek, plannedLow, gatesOf, raceResult, planZone,
-  zoneOfHr, zoneOfRun, isHardRun, longRunKm, dailyKm, weekKm, completeWeeks,
+  zoneOfRun, isHardRun, longRunKm, dailyKm, weekKm, completeWeeks,
   addDays, mondayOf, USUAL_WEEKS, PLANNED_LOW_WEEKS,
 } from "./season-rules.js";
 
@@ -91,7 +92,7 @@ export function cockpitModel(D, today) {
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   const kmAll = dailyKm(data.heatmapKm, ISO.test(data.today || "") ? data.today : today);
   const kmOn = (iso) => (iso > today ? null : kmAll(iso));
-  const hrZones = Array.isArray(data.hrZones) ? data.hrZones : [];
+  const floors = zoneFloors(data);
   const ceiling = readyCeiling(data.readiness);
   const race = season.race || season.lastRace;
   const raceShort = race ? shortRace(race.name) : null;
@@ -184,7 +185,7 @@ export function cockpitModel(D, today) {
       else { const v = kmOn(iso); done = v || 0; }
     }
     const run = runs.find((r) => r.date === iso);
-    const zone = isRun ? planZone(planned) : (done > 0 ? (run ? zoneOfRun(run, hrZones) : null) : null);
+    const zone = isRun ? planZone(planned) : (done > 0 ? (run ? zoneOfRun(run, floors) : null) : null);
     const plan = isRun && num(planned.km) ? planned.km : 0;
     const missed = !!(past && plan > 0 && c && c.status === "missed" && done === 0);
     return { date: iso, dow: dow(iso), dnum: +iso.slice(8, 10), plan, done: r1(done), zone, missed, today: isToday,
@@ -241,7 +242,7 @@ export function cockpitModel(D, today) {
       const pb = !!(be && key && be[key] && be[key].date === race.date);
       const goal = parseTime(race.goalTime);
       const splits = (resultRun.detail && Array.isArray(resultRun.detail.splits) ? resultRun.detail.splits : [])
-        .filter((s) => s && num(s.pace)).map((s) => ({ pace: s.pace, zone: zoneOfHr(s.hr, hrZones) }));
+        .filter((s) => s && num(s.pace)).map((s) => ({ pace: s.pace, zone: hrZoneOf(s.hr, floors) }));
       debrief = { kind: "result", race: race.name, date: wdMon(race.date), time: secs ? fmtTime(secs) : null,
         pace: num(resultRun.pace) ? fmtPace(resultRun.pace) : null, hr: num(resultRun.hr) ? resultRun.hr : null,
         goal: goal ? fmtTime(goal) : null, pb, splits, planPace: num(race.goalPaceSecPerKm) ? race.goalPaceSecPerKm : null };
@@ -303,10 +304,10 @@ export function cockpitModel(D, today) {
       else if (num(c.plannedKm) && c.plannedKm > 0) plan = { plan: c.plannedKm, done: lr.km, unit: "km", label: c.title || "Planned" };
     }
     const splits = (lr.detail && Array.isArray(lr.detail.splits) ? lr.detail.splits : [])
-      .filter((s) => s && num(s.pace)).map((s) => ({ pace: s.pace, zone: zoneOfHr(s.hr, hrZones) }));
+      .filter((s) => s && num(s.pace)).map((s) => ({ pace: s.pace, zone: hrZoneOf(s.hr, floors) }));
     last = { date: wdMon(lr.date), ago: agoText(daysBetween(lr.date, today)), type: lr.type || null,
       km: num(lr.km) ? fmtKm(lr.km) : null, pace: num(lr.pace) ? fmtPace(lr.pace) : null, hr: num(lr.hr) ? lr.hr : null,
-      zone: zoneOfRun(lr, hrZones), plan, splits };
+      zone: zoneOfRun(lr, floors), plan, splits };
   }
 
   // ── where you stand ─────────────────────────────────────────────────────────
@@ -348,9 +349,9 @@ export function cockpitModel(D, today) {
   const recent = runs.map((r, i) => {
     const d = r.detail || null;
     return { i, date: dMon(r.date), type: r.type || "Run", km: num(r.km) ? fmtKm(r.km) : "", time: r.time || "",
-      pace: num(r.pace) ? fmtPace(r.pace) : "", hr: num(r.hr) ? String(r.hr) : "", zone: zoneOfRun(r, hrZones),
+      pace: num(r.pace) ? fmtPace(r.pace) : "", hr: num(r.hr) ? String(r.hr) : "", zone: zoneOfRun(r, floors),
       detail: d && {
-        splits: (Array.isArray(d.splits) ? d.splits : []).filter((s) => s && num(s.pace)).map((s) => ({ pace: s.pace, zone: zoneOfHr(s.hr, hrZones) })),
+        splits: (Array.isArray(d.splits) ? d.splits : []).filter((s) => s && num(s.pace)).map((s) => ({ pace: s.pace, zone: hrZoneOf(s.hr, floors) })),
         zoneMin: Array.isArray(d.zoneMin) ? d.zoneMin.map((m) => (num(m) ? m : 0)) : null,
         drift: num(d.driftBpm) ? d.driftBpm : null, te: num(d.te) ? r1(d.te) : null,
         tempC: num(d.tempC) ? Math.round(d.tempC) : null,

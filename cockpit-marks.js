@@ -10,7 +10,10 @@
 // and scales with its box, so a width that is slightly off never overflows.
 // Labels are SVG <text> with a CSS class; their sizes live in the page CSS.
 
-const Z = (z) => (z >= 1 && z <= 5 ? "var(--z" + z + ")" : "var(--ck-faint)");
+import { zoneColor } from "./intensity.js";
+
+// the shared ramp; a mark with no step keeps the page's faint fallback
+const Z = (z) => (z >= 1 && z <= 5 ? zoneColor(z) : "var(--ck-faint)");
 const r1 = (x) => Math.round(x * 10) / 10;
 const fmtPace = (s) => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");
 export const fmtTime = (sec) => {
@@ -250,9 +253,10 @@ export function paceAxis(R, rows, W) {
     const cy = y0 + i * rowH + 26, k = "r" + i;
     kids.push(text(R, 0, cy + 5, r.dist, "ck-st-d"));
     kids.push(R.createElement("line", { key: k + "l", x1: L, y1: cy, x2: Rt, y2: cy, stroke: "var(--ck-faint)", strokeWidth: 1 }));
-    const above = [], below = [];
+    const above = [], below = [], flags = [];
     if (r.goal) {
       const x = X(per(r, r.goal));
+      flags.push([x - 3, x + 11]);                                           // the pole and its pennant
       kids.push(R.createElement("line", { key: k + "gl", x1: r1(x), y1: cy + 8, x2: r1(x), y2: cy - 15, stroke: "var(--ink)", strokeWidth: 1.5 }));
       kids.push(R.createElement("path", { key: k + "gf", d: `M${r1(x)} ${cy - 15} l8 3.5 l-8 3.5 Z`, fill: "var(--ink)" }));
       below.push({ x, t: "goal " + fmtTime(r.goal), cls: "ck-st-goal" });   // under the line, clear of the flag
@@ -268,14 +272,18 @@ export function paceAxis(R, rows, W) {
         strokeDasharray: r.est ? "3 2.5" : undefined }));
       above.push({ x, t: fmtTime(r.now) + (r.est ? " est." : ""), cls: "ck-st-now" });
     }
-    // right to left so no label runs off the edge or into its neighbour
-    const place = (arr, y) => {
+    // right to left so no label runs off the edge, into its neighbour or
+    // through the goal flag (a label that would cross the flag steps beside it)
+    const place = (arr, y, avoid = []) => {
       arr.sort((a, b) => b.x - a.x);
       let limit = W;
       const out = [];
       for (const a of arr) {
         const w = a.t.length * CHAR;
-        const end = Math.min(a.x + w / 2, limit);
+        let end = Math.min(a.x + w / 2, limit);
+        for (const [f0, f1] of avoid) {
+          if (end - w < f1 && end > f0) end = f1 + w <= limit ? f1 + w : f0;
+        }
         out.push({ ...a, st: end - w });
         limit = end - w - 8;
       }
@@ -283,7 +291,7 @@ export function paceAxis(R, rows, W) {
       const shift = minSt < L - 4 ? L - 4 - minSt : 0;
       for (const o of out) kids.push(text(R, o.st + shift, y, o.t, o.cls));
     };
-    place(above, cy - 13);
+    place(above, cy - 13, flags);
     place(below, cy + 21);
   });
   return svg(R, W, y0 + Hh + 12, "ck-stand", "Race times: personal bests against what you could run now", kids);

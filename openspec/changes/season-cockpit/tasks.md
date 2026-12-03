@@ -22,9 +22,9 @@
 - [ ] 4.5 Rewrite the tests that pinned the old composition; delta spec live-dashboard.
 
 ## 5. Progress hosts the moved sections
-- [ ] 5.1 Race trajectory, HR zones, sleep, HRV, resting HR, heatmap, full block rail on `/progress`.
-- [ ] 5.2 Collecting state for thin charts (chart policy `minPoints`).
-- [ ] 5.3 Progress reads the season result; tests; delta spec progress-views, chart-engine.
+- [x] 5.1 Race trajectory, HR zones, sleep, HRV, resting HR, heatmap, full block rail on `/progress`.
+- [x] 5.2 Collecting state for thin charts (chart policy `minPoints`).
+- [x] 5.3 Progress reads the season result; tests; delta spec progress-views, chart-engine.
 
 ## 6. Visual language
 - [x] 6.1 Pick the direction from the prototype bake-off; record it in `notes.md`.

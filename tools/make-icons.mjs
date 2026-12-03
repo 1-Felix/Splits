@@ -4,7 +4,7 @@
 //
 // The icons are committed (they are application assets, like the vendored
 // fonts); this script is their provenance. It draws the same mark the topbar
-// draws in CSS — three skewed bars on the volt accent — with a hand-rolled PNG
+// draws in CSS (.brand-mark) — three skewed ink bars on the paper surface — with a hand-rolled PNG
 // encoder, so the repo stays dependency-free.
 //
 // MASKABLE: Android crops an installed icon to whatever shape the launcher
@@ -17,8 +17,8 @@ import { fileURLToPath } from "node:url";
 
 const OUT = fileURLToPath(new URL("../vendor/icons/", import.meta.url));
 
-const BG = [0xC7, 0xF6, 0x46];   // volt --accent
-const INK = [0x0E, 0x0F, 0x12];  // volt --bg
+const BG = [0xF5, 0xF6, 0xF2];   // paper --bg
+const INK = [0x16, 0x19, 0x1D];  // paper --ink
 
 // ── a minimal PNG encoder (RGBA, filter 0) ─────────────────────────────────
 const CRC_TABLE = (() => {

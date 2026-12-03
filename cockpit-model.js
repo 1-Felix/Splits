@@ -337,9 +337,13 @@ export function cockpitModel(D, today) {
   if (C && typeof C === "object") {
     const log = (Array.isArray(C.log) ? C.log : []).filter((l) => l && ISO.test(l.date || "") && l.date <= today)
       .slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-    const note = String(C.athleteNote || C.headline || "").trim();
+    // The athlete's note is written for this screen (<= 320 chars, "you"), so it
+    // shows whole and nothing sits behind it. Only the fallback, the coach's
+    // headline, is clamped, with the coach's own note one tap away.
+    const own = String(C.athleteNote || "").trim();
+    const note = own || String(C.headline || "").trim();
     if (note || log.length) {
-      coach = { note, date: log.length ? dMon(log[0].date) : null, hasFull: !!(C.note || C.headline),
+      coach = { note, clamp: !own, date: log.length ? dMon(log[0].date) : null, hasFull: !own && !!(C.note || C.headline),
         changes: log.slice(0, 3).map((l) => ({ date: dMon(l.date), line: String(l.line || firstSentence(l.text)) })),
         total: (Array.isArray(C.log) ? C.log : []).length };
     }

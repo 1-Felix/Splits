@@ -328,12 +328,9 @@ try {
 
     assert.strictEqual((await page.textContent("#ck-coach .ck-note")).trim(), "Keep the long run easy and sleep early this week.",
       "the coach note is the athlete's note");
-    await page.click("#ck-coach button:has-text('Full note')");
-    await page.waitForSelector(".sheet[role='dialog']", { timeout: 5000 });
-    sheet = await page.innerText(".sheet");
-    assert.match(sheet, /Three weeks to the half/, "the full note carries the headline");
-    assert.match(sheet, /Second paragraph/, "and every paragraph");
-    await closeSheet();
+    assert.ok(await page.$eval("#ck-coach .ck-note", (e) => e.scrollHeight <= e.clientHeight + 1), "shown whole, never clamped");
+    assert.strictEqual(await page.locator("#ck-coach button:has-text('Full note')").count(), 0,
+      "the coach's own prose does not sit behind the athlete's note");
 
     const changes = await page.locator("#ck-coach .ck-changes li").allInnerTexts();
     assert.strictEqual(changes.length, 3, "three plan changes on the page");
@@ -409,6 +406,13 @@ try {
       assert.strictEqual(await page.locator(".ck-count, .ck-cd-n").count(), 0, label + ": no countdown");
       assert.strictEqual((await page.textContent("#ck-coach .ck-note")).trim(), "Three weeks to the half. Hold the pace.",
         label + ": without an athlete note, the headline");
+      await page.click("#ck-coach button:has-text('Full note')");
+      await page.waitForSelector(".sheet[role='dialog']", { timeout: 5000 });
+      const full = await page.innerText(".sheet");
+      assert.match(full, /Three weeks to the half/, label + ": the full note carries the headline");
+      assert.match(full, /Second paragraph/, label + ": and every paragraph");
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(".sheet[role='dialog']", { state: "detached", timeout: 5000 });
       assert.deepStrictEqual(await reds(page), [], label + ": no red");
       await ctx.close();
     }

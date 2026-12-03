@@ -239,9 +239,14 @@ function clean(model, label) {
   ], "three changes, newest first, the authored line else the first sentence, none dated after today");
   assert.equal(m.coach.total, 5);
   assert.equal(m.coach.date, "2 Aug");
+  assert.equal(m.coach.clamp, false, "the athlete's note shows whole");
+  assert.equal(m.coach.hasFull, false, "and the coach's prose does not sit behind it");
   const d = athlete();
   delete d.coach.athleteNote;
-  assert.equal(cockpitModel(d, "2026-08-05").coach.note, "Three weeks to the half. Hold the pace.", "else the headline");
+  const f = cockpitModel(d, "2026-08-05").coach;
+  assert.equal(f.note, "Three weeks to the half. Hold the pace.", "else the headline");
+  assert.equal(f.clamp, true, "clamped");
+  assert.equal(f.hasFull, true, "with the coach's note one tap away");
 }
 
 // ── readiness: doubt is drawn ───────────────────────────────────────────────

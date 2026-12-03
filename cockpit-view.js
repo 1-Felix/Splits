@@ -232,7 +232,7 @@ export function renderCockpit(R, m, o) {
     if (!c) return null;
     return sec("coach", null,
       lbl("Coach", c.date),
-      c.note ? h("p", { className: "ck-note" }, c.note) : null,
+      c.note ? h("p", { className: c.clamp ? "ck-note is-clamped" : "ck-note" }, c.note) : null,
       c.hasFull ? more("Full note", o.onNote) : null,
       c.changes.length ? lbl("Plan changes", null, "h3") : null,
       c.changes.length ? h("ul", { className: "ck-changes" }, c.changes.map((x, i) => h("li", { key: i },

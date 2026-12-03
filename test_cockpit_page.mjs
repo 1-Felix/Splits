@@ -58,6 +58,11 @@ const TELEMETRY = {
     { date: "2026-07-28", wk: "Wk 2", plannedKind: "run", plannedKm: 6, title: "Easy + Strides · pre-TT", status: "missed" },
   ], weeks: [] },
   blockLens: { past: [{ raceName: "Lakeside Half Marathon", raceDate: "2026-08-09", weeksTotal: 3, percentExecuted: 80, kmPlanned: 90, kmActual: 85 }] },
+  otherSessions: [
+    { date: "2026-08-03", kind: "other", type: "hiking", min: 120, hr: null },              // a run day too → split
+    { date: "2026-08-10", kind: "cross", type: "indoor_cycling", min: 45, hr: 140 },        // run-free (index 362)
+    { date: "2026-08-11", kind: "strength", type: "strength_training", min: 59, hr: 116 },  // a run day too → split
+  ],
 };
 TELEMETRY.heatmapKm[364 - 15] = 0;      // 2026-07-28, the missed day
 
@@ -393,9 +398,33 @@ try {
     await page.locator("#ck-year rect[data-hb='heat']").last().hover();
     await page.waitForSelector("#ck-year [data-card='heat']", { timeout: 5000 });
     assert.match(await page.innerText("#ck-year [data-card='heat']"), /Wed 12 Aug\n16.0 km/, "the year's card names the day and its km");
-    await page.focus('#ck-year svg[aria-label^="Running days"]');
+    await page.focus('#ck-year svg[aria-label^="Training days"]');
     await page.keyboard.press("ArrowUp");
     assert.match(await page.innerText("#ck-year [data-card='heat']"), /Wed 5 Aug/, "up walks back a week");
+    // other sessions: counted with a swatch, their own colour, a split run day, a card that names them
+    const facts = await page.textContent("#ck-year .ck-facts");
+    assert.match(facts, /Strength\s*1/, "the year counts its strength days");
+    assert.match(facts, /Bike\s*1/, "and its bike days");
+    assert.match(await page.textContent("#ck-year .ck-yr-key"), /Other/, "an other-sport day gets a swatch in the key");
+    assert.strictEqual(await page.locator("#ck-year .ck-yr-sw").count(), 3, "a swatch per fact and for Other");
+    await page.keyboard.press("Escape");                    // the keys pinned a card; a hover moves only a free one
+    await page.locator("#ck-year rect[data-hb='heat']").nth(362).hover();
+    const rideCard = await page.innerText("#ck-year [data-card='heat']");
+    assert.match(rideCard, /Mon 10 Aug\nBike · 45 min · 140 bpm/, "a ride's card names it: " + JSON.stringify(rideCard));
+    assert.strictEqual(await page.locator("#ck-year [clip-path]").count(), 2, "two split days: a hike and a lift, each on a run day");
+    const split = await page.evaluate(() => {
+      const tri = document.querySelector('#ck-year [clip-path="url(#heat-split-363)"]');
+      const probe = document.createElement("i");
+      probe.style.color = "var(--kindStrength)";
+      document.querySelector("#ck-year").appendChild(probe);
+      const want = getComputedStyle(probe).color;
+      probe.remove();
+      return tri && [getComputedStyle(tri).fill, want];
+    });
+    assert.ok(split && split[0] === split[1], "the lift's half of 11 Aug wears the strength colour " + JSON.stringify(split));
+    await page.locator("#ck-year rect[data-hb='heat']").nth(363).hover();
+    assert.match(await page.innerText("#ck-year [data-card='heat']"), /Tue 11 Aug\n7.0 km\nStrength · 59 min · 116 bpm/,
+      "a split day's card: the run, then the lift");
     await ctx.close();
   }
   {
@@ -473,6 +502,20 @@ try {
     ({ ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs, false, archive));
     await page.locator("#ck-last .ck-link").filter({ hasText: "Open run" }).click();
     await page.waitForURL(/\/run\/812$/, { timeout: 10000, waitUntil: "commit" });
+    await ctx.close();
+
+    step = "run links: year";
+    ({ ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs, false, archive));
+    const yearCell = (i) => page.locator("#ck-year rect[data-hb='heat']").nth(i);
+    await yearCell(363).click();
+    await page.waitForFunction(() => document.querySelector("#ck-year [data-card='heat']")
+      && document.querySelector("#ck-year [data-card='heat']").innerText.includes("view this day"), null, { timeout: 10000 });
+    await yearCell(362).click();
+    await page.waitForFunction(() => /Mon 10 Aug/.test((document.querySelector("#ck-year [data-card='heat']") || {}).innerText || ""), null, { timeout: 5000 });
+    assert.ok(!(await page.innerText("#ck-year [data-card='heat']")).includes("view this day"), "a ride with no run opens nothing");
+    await page.focus('#ck-year svg[aria-label^="Training days"]');
+    await page.keyboard.press("ArrowLeft");
+    assert.match(await page.innerText("#ck-year [data-card='heat']"), /Sun 9 Aug/, "the keys walk on across it");
     await ctx.close();
 
     step = "run links: race day";

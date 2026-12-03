@@ -7,6 +7,7 @@
 // the grammar (outline = plan, fill = done, accent = now) holds everywhere.
 
 import { ribbon, weekTrack, dayBar, dayHBar, zScale, splitBars, planBar, nights, usualBar, paceAxis } from "./cockpit-marks.js";
+import { kindFill } from "./sport-kinds.js";
 
 // Which section sits where. `phone` is the one reading order; `desk` is three
 // columns (two on a tablet, the third spanning both), then `wide` rows across
@@ -406,17 +407,25 @@ export function renderCockpit(R, m, o) {
       drillIn("runs"));
   };
 
-  // ── the year: a GitHub-style grid of run days ─────────────────────────────
+  // ── the year: a GitHub-style grid of training days ────────────────────────
   // The grid itself is the chart engine's (the page builds it: hover card,
-  // keys, the run-day drill); this section frames it.
+  // keys, the run-day drill); this section frames it. Strength and bike days
+  // are counted beside the runs, each with its swatch; other sports only get
+  // a swatch in the key.
   const year = () => {
     const y = m.year, g = o.year;
     if (!y || !g) return null;
+    const days = y.days || {};
+    const sw = (k) => h("i", { key: "sw-" + k, className: "ck-yr-sw", style: { background: kindFill(k) } });
+    const kindFact = (k, word) => h("div", { key: k, className: "ck-fact" }, h("dt", null, sw(k), word),
+      h("dd", null, h("b", { className: "ck-num" }, days[k])));
     const key = h("div", { key: "k", className: "ck-yr-key", "aria-hidden": "true" }, "less",
-      [0, 1, 2, 3, 4].map((l) => h("i", { key: l, style: { background: "var(--hm" + l + ")" } })), "more");
+      [0, 1, 2, 3, 4].map((l) => h("i", { key: l, style: { background: "var(--hm" + l + ")" } })), "more",
+      days.other > 0 ? [sw("other"), "Other"] : null);
     return sec("year", null,
       h("div", { className: "ck-yr-head" }, lbl("Last 52 weeks"),
-        h("dl", { className: "ck-facts ck-facts--row" }, fact("Distance", y.km, "km"), fact("Run days", y.runDays)), key),
+        h("dl", { className: "ck-facts ck-facts--row" }, fact("Distance", y.km, "km"), fact("Run days", y.runDays),
+          days.strength > 0 ? kindFact("strength", "Strength") : null, days.cross > 0 ? kindFact("cross", "Bike") : null), key),
       h("div", { className: "ck-yr-body" },
         h("div", { className: "scroller ck-yr-grid", "data-scroller": "end" }, h("div", { style: { width: g.w + "px" } }, g.chart)),
         drillIn("year")));

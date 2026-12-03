@@ -385,4 +385,34 @@ function demoSpec(overrides = {}) {
     "filled for the months that exist, open for the one still to come");
 }
 
+// ── a cell with a second fill is split on its diagonal, still one hit target ─
+{
+  const cell = (x, more) => ({ x, y: 0, w: 10, h: 10, rx: 2, fill: "var(--hm2)", onEnter: () => {}, onClick: () => {}, aria: "d" + x, ...more });
+  const spec = buildSpec({
+    id: "heat", kind: "cells", hoverMode: "cells", ariaLabel: "Training days",
+    height: "12px", frame: { w: 30, h: 12, pad: { l: 0, r: 0, t: 0, b: 0 } },
+    x: {}, y: {}, series: [],
+    extraLayers: [{ kind: "cells", cells: [cell(0), cell(12, { fill2: "var(--kindStrength)", stroke: "var(--accent)" })] }],
+    hoverPoints: [{ i: 0, x: 5, y: 5, dots: [], aria: "d0", lines: [] }, { i: 1, x: 17, y: 5, dots: [], aria: "d12", lines: [] }],
+    hover: { index: null, onEnter: () => {}, onPin: () => {}, onKey: () => {}, onLeave: () => {} },
+  });
+  const svg = collect(renderChart(spec, React), (n) => n.type === "svg")[0];
+  const kids = svg.children;
+  assert.strictEqual(collect(svg, (n) => n.props["data-hb"] === "heat").length, 2, "one hit target per cell, split or not");
+  const clipped = collect(svg, (n) => n.props.clipPath);
+  assert.strictEqual(clipped.length, 1, "one clipped triangle");
+  assert.strictEqual(clipped[0].props.style.fill, "var(--kindStrength)");
+  assert.strictEqual(clipped[0].props.style.pointerEvents, "none", "the triangle never takes the pointer");
+  assert.strictEqual(clipped[0].props["data-hb"], undefined);
+  const clip = collect(svg, (n) => n.type === "clipPath")[0];
+  assert.ok(clip && clipped[0].props.clipPath === "url(#" + clip.props.id + ")", "clipped to its own rounded cell");
+  assert.strictEqual(clip.props.id, "heat-split-1");
+  const at = kids.indexOf(clipped[0]);
+  const ring = kids[at + 1];
+  assert.ok(ring && ring.type === "rect" && ring.props.fill === "none" && ring.props.stroke === "var(--accent)"
+    && ring.props.style.pointerEvents === "none", "the ring is drawn again over the triangle, whole");
+  const plain = collect(svg, (n) => n.props["aria-label"] === "d0")[0];
+  assert.strictEqual(kids[kids.indexOf(plain) + 1].props["aria-label"], "d12", "a plain cell draws nothing extra");
+}
+
 console.log("ALL PASS");

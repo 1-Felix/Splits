@@ -33,8 +33,8 @@ Back skips the hop.
 ### Requirement: The top tells what the session was, in a fixed order
 The page SHALL render, top to bottom and each only when it has something to
 show: the header with up to four facts (distance, speed and climb for a
-session that moved; power for one with a power meter; heart rate, calories
-and training effect otherwise); the heart-rate track over the session on the
+session outdoors; power for one with a power meter, indoors too; heart rate,
+calories and training effect otherwise); the heart-rate track over the session on the
 athlete's own zone bands; the time in each zone including the time under the
 first; the type's own block — the route on its stored basemap with speed and
 elevation, else the sets and reps the watch counted with one row per exercise,
@@ -56,8 +56,10 @@ calories, estimated sweat, body battery).
   no heart-rate card
 
 #### Scenario: An indoor ride with power
-- **WHEN** the session carries average and normalised power and a power curve
-- **THEN** its facts name "Ø W" and "NP W" and its type block draws the curve
+- **WHEN** the session carries average and normalised power, a power curve and
+  the trainer's distance
+- **THEN** its facts name "Ø W" and "NP W", not the trainer's km, and its type
+  block draws the curve
 
 #### Scenario: An outdoor ride
 - **WHEN** the session's stream holds coordinates and a stored map record
@@ -72,6 +74,11 @@ empty card. A card with nothing to show SHALL not render.
 - **WHEN** the day has no wellness row and the session has no body-battery
   stream
 - **THEN** there is no freshness card
+
+#### Scenario: No strap
+- **WHEN** a ride's heart-rate stream holds nothing but 0
+- **THEN** there is no heart-rate card, no time in zones and no heart-rate
+  track: a stream of zeros is no sensor, not a reading
 
 #### Scenario: Minutes of nothing
 - **WHEN** a zone holds 0 minutes

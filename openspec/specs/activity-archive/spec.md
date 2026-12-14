@@ -451,7 +451,7 @@ distilled session document (`kind: "session"`) from its stored summary, with
 a recorded version, recomputed when the version changes. A field SHALL be
 present only when Garmin recorded a non-zero number for it (`bbDelta` keeps
 0); it carries the cockpit's kind, the time in each heart-rate zone and under
-the first, the training effect, the power curve and power zones, the pool
+the first (only when heart rate was recorded), the training effect, the power curve and power zones, the pool
 length in metres, the exercises the watch counted (sets and reps only when
 non-zero; an unnamed exercise as `UNKNOWN`), the laps when more than one, and
 every remaining numeric summary measurement under `more`. Identifiers,
@@ -466,6 +466,16 @@ timestamps and coordinates SHALL NOT be copied.
 #### Scenario: Absent is absent
 - **WHEN** a summary records no power
 - **THEN** the document carries no power field, not a zero
+
+#### Scenario: No strap, no zones
+- **WHEN** a ride's summary has no average heart rate and 0 seconds in every
+  zone
+- **THEN** its document carries no zones and no time under the first
+
+#### Scenario: A type edited in Garmin
+- **WHEN** an activity that was distilled as a session is re-typed to a run, or
+  the other way round
+- **THEN** the next distil pass rewrites its document as the new type's
 
 #### Scenario: Recomputed on a version change
 - **WHEN** the session document version is raised

@@ -23,14 +23,17 @@ export function typeLabel(type, cockpitKind) {
   return TYPE_NAMES[type] || pretty(type) || "Other";
 }
 
-// Four numbers chosen by what the session has: distance, else power, else HR.
-export function facts(doc) {
+// Four numbers chosen by what the session has: a route's distance, else
+// power, else HR. Indoors the distance is a trainer's or a machine's guess,
+// not a route, so it never leads there.
+const INDOOR = /indoor|virtual|treadmill/;
+export function facts(doc, type) {
   if (!doc) return [];
   const d = doc;
   const fixed = (v, n) => (has(v) ? Number(v).toFixed(n) : null);
   const plain = (v) => (has(v) ? String(v) : null);
   let rows;
-  if (has(d.distanceM)) {
+  if (has(d.distanceM) && !INDOOR.test(String(type || ""))) {
     rows = [["km", fixed(d.distanceM / 1000, 1)], ["Ø km/h", has(d.avgSpeed) ? fixed(d.avgSpeed * 3.6, 1) : null],
       ["Ø bpm", plain(d.avgHr)], ["↑ m", plain(d.elevGain)]];
   } else if (has(d.powerAvg)) {
@@ -133,11 +136,18 @@ const toKmh = (values) => values.map((x) => (x == null ? null : Math.round(x * 3
 // One chart track per stream the watch recorded: the known columns in a fixed
 // order, any other column under its own key, then `extra` (unknown Garmin
 // metrics) sorted. t/d are axes and lat/lon are the map.
+// A stream holds a reading when one sample is neither null nor 0: a watch
+// with no strap or no sensor writes 0 every second (0 bpm, 0 W), and that is
+// nothing recorded, not a value.
+export function recorded(values) {
+  return Array.isArray(values) && values.some((x) => x != null && x !== 0);
+}
+
 export function streamTracks(streams) {
   if (!streams || typeof streams !== "object") return [];
   const out = [];
   const known = new Set(TRACKS.map(([key]) => key));
-  const usable = (v) => Array.isArray(v) && v.some((x) => x != null);
+  const usable = recorded;
   for (const [key, label, u] of TRACKS) {
     if (!usable(streams[key])) continue;
     const values = key === "v" || key === "gap" ? toKmh(streams[key]) : streams[key];

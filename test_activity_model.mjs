@@ -3,7 +3,7 @@
 import assert from "node:assert";
 import {
   typeLabel, facts, zoneBar, exerciseName, fieldRows, streamTracks, freshRows,
-  displayName, subtitle, effectRows, setsModel, swimRows,
+  displayName, subtitle, effectRows, setsModel, swimRows, recorded,
 } from "./activity-model.js";
 
 // ── typeLabel ────────────────────────────────────────────────────────────────
@@ -31,6 +31,13 @@ assert.deepEqual(facts({ distanceM: 7076, avgSpeed: 4.06, avgHr: 115, elevGain: 
 assert.deepEqual(facts({ powerAvg: 180, powerNorm: 196, avgHr: 138, kcal: 667 }), [
   { k: "Ø W", v: "180" }, { k: "NP W", v: "196" }, { k: "Ø bpm", v: "138" }, { k: "kcal", v: "667" }]);
 assert.deepEqual(facts(null), []);
+// final review #1: a trainer's distance is no route — power wins indoors
+// (real ride 23461106215: 22.7 trainer km, 130 W, 140 NP, no strap)
+assert.deepEqual(facts({ distanceM: 22693, avgSpeed: 7.03, powerAvg: 130, powerNorm: 140, kcal: 507 }, "indoor_cycling"), [
+  { k: "Ø W", v: "130" }, { k: "NP W", v: "140" }, { k: "kcal", v: "507" }]);
+assert.deepEqual(facts({ distanceM: 1500, avgSpeed: 0.25, avgHr: 124, maxHr: 150, kcal: 90 }, "virtual_ride").map((f) => f.k),
+  ["Ø bpm", "max bpm", "kcal"], "indoor distance without power falls to heart rate");
+assert.equal(facts({ distanceM: 7076, avgSpeed: 4.06, powerAvg: 150 }, "cycling")[0].k, "km", "outdoors the route still leads");
 
 // ── zoneBar ──────────────────────────────────────────────────────────────────
 assert.equal(zoneBar({ avgHr: 100 }), null);
@@ -130,5 +137,12 @@ assert.deepEqual(swimRows({ poolLengthM: 50, lengths: 9, strokes: 115, swolf: 50
   { k: "Pool length", v: "50 m" }, { k: "Lengths", v: "9" }, { k: "Strokes", v: "115" },
   { k: "Swolf", v: "50" }, { k: "Strokes per length", v: "12.8" }]);
 assert.deepEqual(swimRows({ avgHr: 120 }), []);
+
+// final review #2: a stream of nothing but zeros is no sensor, not a reading
+assert.equal(recorded([0, 0, null]), false);
+assert.equal(recorded([null, null]), false);
+assert.equal(recorded([0, 3]), true);
+assert.deepEqual(streamTracks({ t: [0, 1, 2], hr: [0, 0, 0], res: [0, 0, null], bb: [5, 4, 3],
+  extra: { directFoo: [0, 0, 0] } }).map((t) => t.key), ["bb"]);
 
 console.log("test_activity_model: ok");

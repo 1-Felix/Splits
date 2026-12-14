@@ -601,6 +601,12 @@ try {
     assert.strictEqual(await page.locator("#ck-year .ck-yd").count(), 0, "and nowhere else");
     await page.locator("#ck-hero .ck-yd-x").tap();
     assert.strictEqual(await page.locator(".ck-yd").count(), 0, "the chooser dismisses");
+    step = "session link on a phone";
+    await page.locator("#ck-week button.ck-day[data-tip^='Tue 11 Aug']").tap();
+    const ss = await page.locator("#ck-week a.ck-sslink").evaluate((a) => ({
+      h: Math.round(a.getBoundingClientRect().height), line: getComputedStyle(a).textDecorationLine }));
+    assert.ok(ss.h >= 44, "the session link meets the phone tap floor: " + ss.h + "px");
+    assert.match(ss.line, /underline/, "and reads as a link without hover: " + ss.line);
     step = "run links: recent run";
     const row = page.locator("#ck-runs button").first();
     await row.tap();

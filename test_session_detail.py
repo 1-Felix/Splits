@@ -213,7 +213,7 @@ def test_session_doc_absent_is_absent(sg):
 
 def test_session_doc_zone_edges(sg):
     doc = sg.distill_session({"activityType": {"typeKey": "elliptical"},
-                              "duration": 2700.0, "hrTimeInZone_2": 150.0,
+                              "duration": 2700.0, "averageHR": 155.0, "hrTimeInZone_2": 150.0,
                               "hrTimeInZone_3": 1430.0, "hrTimeInZone_4": 1061.0})
     assert doc["cockpitKind"] == "other"
     assert doc["zoneMin"] == [0, 3, 24, 18, 0]
@@ -286,7 +286,7 @@ def test_session_distill_pass_idempotent_and_runs_untouched(sg, conn):
     after = (_row(conn, 1, "detail_streams_json"), _row(conn, 1, "detail_distilled_json"),
              _row(conn, 1, "distilled_version"))
     assert after == before
-    assert _row(conn, 2, "distilled_version") == sg.SESSION_DISTILL_VERSION == 1
+    assert _row(conn, 2, "distilled_version") == sg.SESSION_DISTILL_VERSION
     doc = json.loads(_row(conn, 2, "detail_distilled_json"))
     assert doc["kind"] == "session" and doc["sets"] == 18
     assert sg._distill_pass(conn) == 0, "the run pass never picks up a session"
@@ -375,3 +375,62 @@ def test_maps_coverage_splits_runs_and_sessions(sg, conn):
     cov = arch.maps_coverage(conn)
     assert cov["mapped"] == 1 and cov["streamed_runs"] == 2
     assert cov["mapped_sessions"] == 1 and cov["streamed_sessions"] == 3
+
+
+# ── final review fixes ────────────────────────────────────────────────────────
+def test_session_doc_no_strap_has_no_zones(sg):
+    """A ride without a strap: Garmin writes 0.0 seconds per zone and no
+    averageHR. That is no heart rate, not 54 minutes under Z1."""
+    doc = sg.distill_session(_act(9, "indoor_cycling", "2026-09-01 07:00:00", duration=3240.0,
+                                  averageHR=None, avgPower=130.0,
+                                  **{f"hrTimeInZone_{k}": 0.0 for k in range(1, 6)}))
+    assert "zoneMin" not in doc and "underZ1Min" not in doc and "avgHr" not in doc
+    assert doc["powerAvg"] == 130
+    assert sg.SESSION_DISTILL_VERSION == 2, "the document changed: every session re-distils once"
+
+
+def test_a_type_edit_redistils_on_both_sides(sg, conn):
+    """Garmin lets the athlete change an activity's type. The document stored
+    under the old type is the wrong kind and must be rewritten by the other
+    side's pass."""
+    arch = sg.activity_archive
+    arch.upsert_activities(conn, [_act(1, "running", "2026-07-01 08:00:00"),
+                                  _act(2, "walking", "2026-07-02 08:00:00"),
+                                  _act(3, "running", "2026-07-03 08:00:00"),
+                                  _act(4, "walking", "2026-07-04 08:00:00")])
+    for aid in (1, 2, 3, 4):
+        arch.write_detail(conn, aid, _session_detail())
+    arch.write_distilled(conn, 1, {"kind": "session", "durationS": 1800}, version=1)  # was a walk
+    arch.write_distilled(conn, 2, {"splits": [], "zoneMin": [1, 0, 0, 0, 0]}, version=1)  # was a run
+    arch.write_distilled(conn, 3, {"splits": []}, version=sg.GARMIN_DISTILL_VERSION)
+    arch.write_distilled(conn, 4, {"kind": "session"}, version=sg.SESSION_DISTILL_VERSION)
+    assert 1 in arch.runs_missing_distilled(conn, sg.GARMIN_DISTILL_VERSION)
+    assert 3 not in arch.runs_missing_distilled(conn, sg.GARMIN_DISTILL_VERSION), "a run's own document stays"
+    assert arch.sessions_missing_distilled(conn, sg.SESSION_DISTILL_VERSION) == [2]
+
+
+def test_session_passes_survive_one_bad_payload(sg, conn, monkeypatch):
+    """One payload the distillers choke on must not stop the passes (they run
+    before the run laps and maps) — it is warned about and skipped."""
+    arch = sg.activity_archive
+    arch.upsert_activities(conn, [_act(1, "cycling", "2026-07-01 08:00:00"),
+                                  _act(2, "cycling", "2026-07-02 08:00:00")])
+    for aid in (1, 2):
+        arch.write_detail(conn, aid, _session_detail())
+    real_streams, real_doc = sg.distill_session_streams, sg.distill_session
+    calls = {"s": 0, "d": 0}
+    def bad_once(fn, key):
+        def wrapped(x):
+            calls[key] += 1
+            if calls[key] == 1:
+                raise TypeError("odd payload")
+            return fn(x)
+        return wrapped
+    monkeypatch.setattr(sg, "distill_session_streams", bad_once(real_streams, "s"))
+    monkeypatch.setattr(sg, "distill_session", bad_once(real_doc, "d"))
+    warned = []
+    monkeypatch.setattr(sg, "warn", lambda m: warned.append(m))
+    assert sg._session_streams_pass(conn) == 1
+    assert sg._session_distill_pass(conn) == 1
+    assert _row(conn, 2, "detail_streams_json") is not None
+    assert len(warned) == 2 and all("odd payload" in w for w in warned)

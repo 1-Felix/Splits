@@ -344,6 +344,8 @@ class Component extends DCLogic {
   typeBlock(act, doc, S, xs, cc, cv, am, R, title) {
     const has = (c) => Array.isArray(c) && c.some((x) => x != null);
     const cssW = this.chartW();
+    const pz = doc && Array.isArray(doc.powerZoneMin) ? am.zoneBar({ zoneMin: doc.powerZoneMin, underZ1Min: 0 }) : null;
+    const powerBars = pz && pz.length ? [this.zoneBlock('Time in power zones', pz)] : [];
     if (S && xs && has(S.lat) && has(S.lon)) {
       const mapMeta = act.map || null;
       const proj = mapMeta ? cc.projectTrackMercator(S.lat, S.lon, mapMeta) : cc.projectTrack(S.lat, S.lon, 300, 300);
@@ -353,11 +355,11 @@ class Component extends DCLogic {
           href: 'api/archive/tiles/' + t.z + '/' + t.x + '/' + t.y + '.png', px: t.px, py: t.py,
         })) : null;
         const defs = [];
-        if (has(S.v)) defs.push({ id: 'act-route-speed', label: 'Speed', h: 76, height: '64px',
+        if (am.recorded(S.v)) defs.push({ id: 'act-route-speed', label: 'Speed', h: 76, height: '64px',
           ariaLabel: 'Speed over the session.', policy: { minSpan: 5, tickCount: 3, fmt: cc.fmt.int }, unit: 'km/h',
           series: [{ key: 'v', name: 'Speed', color: 'var(--series1)', width: 1.3,
             values: S.v.map((x) => (x == null ? null : Math.round(x * 36) / 10)) }] });
-        if (has(S.elev)) defs.push({ id: 'act-route-elev', label: 'Elevation', h: 76, height: '64px',
+        if (am.recorded(S.elev)) defs.push({ id: 'act-route-elev', label: 'Elevation', h: 76, height: '64px',
           ariaLabel: 'Elevation over the session.', policy: { minSpan: 40, tickCount: 3, fmt: cc.fmt.int }, unit: 'm',
           series: [{ key: 'elev', name: 'Elevation', color: 'var(--series4)', values: S.elev, width: 1.3 }] });
         const specs = defs.length ? cc.multiTrackSpec(defs, { values: xs, fmt: this.minFmt, cssW }) : [];
@@ -371,7 +373,7 @@ class Component extends DCLogic {
           ] : [],
           trace: [{ chart: cv.renderTrace(proj, R, { w: size, h: size, pin: null, tiles, ariaLabel: 'GPS trace of this ' + title.toLowerCase() }) }],
           charts: specs.map((spec, i) => ({ label: defs[i].label, chart: cv.renderChart(spec, R) })),
-          sets: [], bars: [], stats: [],
+          sets: [], bars: powerBars, stats: [],
         };
       }
     }
@@ -379,22 +381,25 @@ class Component extends DCLogic {
     if (sets) {
       return { title: 'Sets', sub: '', modes: [], trace: [], charts: [], sets: [sets], bars: [], stats: [] };
     }
-    if (doc && Array.isArray(doc.powerCurve) && doc.powerCurve.length > 1) {
-      const curve = doc.powerCurve;
+    const hasCurve = doc && Array.isArray(doc.powerCurve) && doc.powerCurve.length > 1;
+    if (hasCurve || powerBars.length) {
       const dur = (s) => (s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : +(s / 3600).toFixed(1) + ' h');
-      const spec = cc.buildSpec({
-        id: 'act-power', ariaLabel: 'Best average power for each duration, ' + dur(curve[0][0]) + ' to ' + dur(curve[curve.length - 1][0]) + '.',
-        frame: { w: 600, h: 160, cssW }, height: '150px',
-        x: { kind: 'point', labels: curve.map(([s]) => dur(s)) },
-        y: { policy: { minSpan: 50, tickCount: 4, fmt: cc.fmt.int }, label: 'W' },
-        series: [{ key: 'pc', name: 'Best power', color: 'var(--series1)', values: curve.map(([, w]) => w), marks: ['line', 'dots'], width: 1.6 }],
-        hover: {}, hoverPoints: [],
-      });
-      const pz = am.zoneBar({ zoneMin: doc.powerZoneMin, underZ1Min: 0 });
-      return { title: 'Power', sub: 'The best average you held for each duration',
-        modes: [], trace: [], sets: [], stats: [],
-        charts: [{ label: 'Power curve', chart: cv.renderChart(spec, R) }],
-        bars: pz && pz.length ? [this.zoneBlock('Time in power zones', pz)] : [] };
+      const charts = [];
+      if (hasCurve) {
+        const curve = doc.powerCurve;
+        const spec = cc.buildSpec({
+          id: 'act-power', ariaLabel: 'Best average power for each duration, ' + dur(curve[0][0]) + ' to ' + dur(curve[curve.length - 1][0]) + '.',
+          frame: { w: 600, h: 160, cssW }, height: '150px',
+          x: { kind: 'point', labels: curve.map(([s]) => dur(s)) },
+          y: { policy: { minSpan: 50, tickCount: 4, fmt: cc.fmt.int }, label: 'W' },
+          series: [{ key: 'pc', name: 'Best power', color: 'var(--series1)', values: curve.map(([, w]) => w), marks: ['line', 'dots'], width: 1.6 }],
+          hover: {}, hoverPoints: [],
+        });
+        charts.push({ label: 'Power curve', chart: cv.renderChart(spec, R) });
+      }
+      return { title: 'Power', sub: hasCurve ? 'The best average you held for each duration' : '',
+        modes: [], trace: [], sets: [], stats: [], charts,
+        bars: powerBars };
     }
     const swim = am.swimRows(doc);
     if (swim.length) {
@@ -415,14 +420,14 @@ class Component extends DCLogic {
     const fill = doc && sk ? sk.kindFill(doc.cockpitKind) : null;
     pg.swatch = fill ? [{ fill }] : [];
     pg.sub = am.subtitle(act);
-    const facts = am.facts(doc || { avgHr: act.avgHr, maxHr: act.maxHr });
+    const facts = am.facts(doc || { avgHr: act.avgHr, maxHr: act.maxHr }, act.type);
     pg.facts = facts.length ? [{ rows: facts }] : [];
     pg.pending = act.detail ? [] : [{ t: 'This session isn’t processed yet — the next sync adds its details.' }];
 
     // heart rate on the watch's own zone edges — the same edges Garmin's
     // time-in-zones uses, so the curve and the bar below cannot disagree
     pg.hr = [];
-    if (xs && has(S.hr)) {
+    if (xs && am.recorded(S.hr)) {
       const floors = this._iz ? this._iz.zoneFloors(D) : null;
       const top = (D && D.profile && D.profile.maxHR) || (floors ? floors[4] + 15 : null);
       const spans = floors ? floors.map((lo, k) => ({

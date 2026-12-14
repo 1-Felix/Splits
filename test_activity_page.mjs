@@ -39,15 +39,20 @@ const DOCS = {
       { category: "HIP_RAISE", subCategory: "BARBELL_HIP_THRUST_WITH_BENCH", sets: 1, reps: 10 },
       { category: "UNKNOWN", sets: 3, reps: 60 }] },
   902: { kind: "session", cockpitKind: "strength", durationS: 1800, avgHr: 95, sets: 12, reps: 96 },
+  // a trainer reports distance too (the real rides do): power must still lead
   903: { kind: "session", cockpitKind: "cross", durationS: 3600, avgHr: 138, maxHr: 170, kcal: 667,
+    distanceM: 22693, avgSpeed: 7.03,
     powerAvg: 180, powerNorm: 196, powerMax: 610, teAerobic: 3.7, teAnaerobic: 2.1, teLabel: "TEMPO",
     load: 164.8, zoneMin: [4, 12, 27, 7, 1], underZ1Min: 9,
     powerCurve: [[1, 520], [5, 410], [60, 300], [300, 240], [1200, 200]], powerZoneMin: [2, 20, 15, 5, 0] },
   904: { kind: "session", cockpitKind: "cross", durationS: 3000, avgHr: 115, distanceM: 12030,
-    avgSpeed: 4.01, elevGain: 37, zoneMin: [8, 1, 0, 0, 0], underZ1Min: 41 },
+    avgSpeed: 4.01, elevGain: 37, zoneMin: [8, 1, 0, 0, 0], underZ1Min: 41, powerZoneMin: [30, 12, 0, 0, 0] },
   905: { kind: "session", cockpitKind: "other", durationS: 2700, avgHr: 155, maxHr: 177, kcal: 547,
     teAerobic: 4.6, teAnaerobic: 1.0, load: 119, zoneMin: [0, 3, 24, 18, 0], underZ1Min: 0, stepsAvg: 140 },
   906: { kind: "session", durationS: 1200, avgHr: 90, more: { fooCount: 7 } },
+  // no strap: no heart rate at all; power zones recorded but no power curve
+  908: { kind: "session", cockpitKind: "cross", durationS: 3240, powerAvg: 130, powerNorm: 140, kcal: 507,
+    distanceM: 22693, powerZoneMin: [57, 0, 0, 0, 0] },
 };
 const STREAMS = {
   901: { t: T, hr: seq(N, (i) => 95 + Math.round(10 * Math.sin(i / 12))) },
@@ -57,6 +62,7 @@ const STREAMS = {
   905: { t: T, hr: seq(N, (i) => 150 + (i % 12)), cad: seq(N, (i) => 138 + (i % 5)),
     bb: seq(N, (i) => (i < 5 ? null : 62 - Math.floor(i / 12))), kcal: seq(N, (i) => +(11 + (i % 3) / 10).toFixed(1)) },
   906: { t: T, hr: seq(N, () => 90), extra: { directFooBar: seq(N, (i) => i % 9) } },
+  908: { t: T, hr: seq(N, () => 0), pwr: seq(N, (i) => 120 + (i % 20)), res: seq(N, () => 0) },
 };
 
 function makeArchive(dir) {
@@ -80,6 +86,7 @@ function makeArchive(dir) {
   row(905, "2026-12-11 16:38:00", "elliptical", "Elliptical", null, 2700, 155, 177);
   row(906, "2026-12-08 12:00:00", "other", "Something new", null, 1200, 90, 100);
   row(907, "2026-12-07 07:00:00", "treadmill_running", "Belt Miles", 6000, 2100, 151, 160);
+  row(908, "2026-09-18 07:04:00", "indoor_cycling", "Indoor-Radfahren", 22693, 3240, null, null);
   row(910, "2026-12-06 18:00:00", "strength_training", "Gym", null, 3300, 104, 133);
   db.exec(`CREATE TABLE map_tiles (
     z INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL,
@@ -181,10 +188,20 @@ try {
   assert.strictEqual((await text(page, "h1")).trim(), "Indoor bike");
   assert.ok((await text(page, "#act-type")).includes("20 min"), "the power curve names its durations");
 
+  // ── 908: no strap — no heart rate anywhere; power zones without a curve ───
+  await open(908, "#act-all svg[data-chart]");
+  assert.ok((await text(page, ".act-facts")).includes("Ø W"), "power leads over the trainer's km");
+  assert.strictEqual(await page.locator("#act-hr").count(), 0, "0 bpm all session is no heart rate");
+  assert.strictEqual(await page.locator("#act-zones").count(), 0, "and no time in zones");
+  assert.ok((await text(page, "#act-type")).includes("Time in power zones"), "power zones show without a curve");
+  const labels908 = await page.locator("#act-all .act-track-label").allInnerTexts();
+  assert.deepStrictEqual(labels908, ["Power"], "zero-only streams are not drawn: " + labels908);
+
   // ── 904: outdoor ride with a stored map ────────────────────────────────────
   await open(904, '#act-type image[href*="api/archive/tiles/"]');
   assert.ok((await text(page, ".act-facts")).includes("km/h"));
   assert.ok(!(await text(page, ".act-sub")).includes("Radfahren"), "Garmin's generic name is not repeated");
+  assert.ok((await text(page, "#act-type")).includes("Time in power zones"), "a route with a power meter keeps its power zones");
 
   // ── 905: elliptical with bb and calorie streams ────────────────────────────
   await open(905, "#act-zones");

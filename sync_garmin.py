@@ -1405,7 +1405,7 @@ GARMIN_DISTILL_VERSION = 1   # fix-distill-parity P2.4: the Garmin mirror of
                              # distilled contract or its inputs change meaning;
                              # runs_missing_distilled then re-lists every
                              # older-stamped run and the pass self-heals.
-SESSION_DISTILL_VERSION = 1  # activity-detail: the session document's contract.
+SESSION_DISTILL_VERSION = 2  # activity-detail: the session document's contract (2: no zones without heart rate).
                              # Bump when a field, its source or the `more`
                              # ignore rule changes; sessions_missing_distilled
                              # then re-lists every older-stamped session.
@@ -1485,7 +1485,9 @@ def distill_session(summary: dict | None) -> dict | None:
         v = summary.get(src)
         if _num(v) and v != 0:
             doc[field] = int(round(v)) if digits == 0 else round(v, digits)
-    zones = _minutes_per_zone(summary, "hrTimeInZone_")
+    # without a strap Garmin still writes 0.0 s per zone: that is no heart
+    # rate, not a session spent under Z1
+    zones = _minutes_per_zone(summary, "hrTimeInZone_") if "avgHr" in doc else None
     if zones:
         doc["zoneMin"] = zones
         if "durationS" in doc:
@@ -1969,7 +1971,12 @@ def _session_distill_pass(conn) -> int:
     older than SESSION_DISTILL_VERSION. Summary in, no network, idempotent."""
     done = 0
     for aid in activity_archive.sessions_missing_distilled(conn, SESSION_DISTILL_VERSION):
-        doc = distill_session(activity_archive.summary_payload(conn, aid))
+        # one odd payload is skipped, never the passes after it (run laps, maps)
+        try:
+            doc = distill_session(activity_archive.summary_payload(conn, aid))
+        except Exception as e:  # noqa: BLE001
+            warn(f"session document failed for {aid} ({type(e).__name__}: {e})")
+            continue
         if doc and activity_archive.write_distilled(
                 conn, aid, doc, version=SESSION_DISTILL_VERSION):
             done += 1
@@ -1981,7 +1988,11 @@ def _session_streams_pass(conn) -> int:
     stored payloads in, no network, idempotent, raw payloads untouched."""
     done = 0
     for aid in activity_archive.sessions_missing_streams(conn):
-        streams = distill_session_streams(activity_archive.detail_payload(conn, aid))
+        try:
+            streams = distill_session_streams(activity_archive.detail_payload(conn, aid))
+        except Exception as e:  # noqa: BLE001
+            warn(f"session stream failed for {aid} ({type(e).__name__}: {e})")
+            continue
         if streams and activity_archive.write_streams(conn, aid, streams):
             done += 1
     return done

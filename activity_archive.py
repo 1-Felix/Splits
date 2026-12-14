@@ -1421,11 +1421,14 @@ def runs_missing_distilled(conn: sqlite3.Connection,
                            AND a.distilled_at IS NOT NULL
                            AND w.fetched_at > a.distilled_at)"""
         args = (version,)
+    # activity-detail: an activity re-typed to a run in Garmin still holds
+    # the session document it got as a session; that is no run copy
     rows = conn.execute(
         f"""SELECT a.activity_id FROM activities a
             WHERE a.detail_json IS NOT NULL
               AND {_RUN_TYPE_SQL}
-              AND (a.detail_distilled_json IS NULL{stale})
+              AND (a.detail_distilled_json IS NULL
+                   OR json_extract(a.detail_distilled_json, '$.kind') = 'session'{stale})
             ORDER BY a.start_time_local""", args).fetchall()
     return [r[0] for r in rows]
 
@@ -1515,7 +1518,8 @@ def sessions_missing_streams(conn: sqlite3.Connection) -> list:
 
 
 def sessions_missing_distilled(conn: sqlite3.Connection, version: int) -> list:
-    """Sessions whose document is missing or below `version`, oldest first.
+    """Sessions whose document is missing, below `version`, or not a session
+    document (a run re-typed in Garmin keeps its run copy), oldest first.
     Unlike runs, nothing else makes a session document stale: it is read
     from the summary alone."""
     rows = conn.execute(
@@ -1523,7 +1527,8 @@ def sessions_missing_distilled(conn: sqlite3.Connection, version: int) -> list:
             WHERE a.detail_json IS NOT NULL
               AND {_SESSION_SQL}
               AND (a.detail_distilled_json IS NULL OR a.distilled_version IS NULL
-                   OR a.distilled_version < ?)
+                   OR a.distilled_version < ?
+                   OR json_extract(a.detail_distilled_json, '$.kind') IS NOT 'session')
             ORDER BY a.start_time_local""", (version,)).fetchall()
     return [r[0] for r in rows]
 

@@ -559,7 +559,9 @@ archived activities SHALL offer "view this day →": one such session opens its
 `/activity/<id>` page, several offer a chooser of their pages in the year
 section. A run day SHALL keep looking up its runs. A session without an `id`,
 and every session when the archive is unavailable, SHALL offer nothing. In an
-opened day of the week a session with an `id` SHALL be a link to its page.
+opened day of the week a session with an `id` SHALL be a link to its page, and
+a run-free day of the week holding such a session SHALL open like a run day,
+listing its sessions as links and offering no run.
 
 #### Scenario: One session
 - **WHEN** a run-free day holds one elliptical session with an id and the
@@ -569,6 +571,11 @@ opened day of the week a session with an `id` SHALL be a link to its page.
 #### Scenario: Two sessions
 - **WHEN** a run-free day holds two sessions with ids
 - **THEN** activating "view this day →" lists both, each linking to its page
+
+#### Scenario: A lift on a run-free day of the week
+- **WHEN** the week shows a day with no run and one strength session with an id
+- **THEN** that day opens under its name with the session linking to its page
+  and no run link
 
 #### Scenario: A run day with a lift
 - **WHEN** a day holds a run and a strength session

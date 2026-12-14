@@ -541,6 +541,8 @@ try {
     assert.match(panel, /Tue 11 Aug\n+Run · 5 km · 6:00 \/km · HR 150/, "with its line");
     assert.deepStrictEqual(await page.locator("#ck-week .ck-detail a.ck-sslink").evaluateAll((as) => as.map((a) => a.getAttribute("href"))),
       ["./activity/7111"], "the day's lift opens its own page");
+    assert.strictEqual(await page.locator("#ck-week button.ck-day[data-tip^='Mon 10 Aug']").count(), 0,
+      "a run-free day whose session names no activity opens nothing");
     assert.ok(await page.locator("#ck-week .ck-detail svg.ck-splits").count(), "and its splits");
     assert.strictEqual(await card(page), null, "the click put the day's card away");
     assert.strictEqual(asked.length, 0, "opening a run day looks nothing up");
@@ -581,6 +583,28 @@ try {
     await yearCell(346).click();
     await page.locator("#ck-year button.pop-drill").click();
     await page.waitForURL(/\/activity\/7080$/, { timeout: 10000, waitUntil: "commit" });
+    await ctx.close();
+
+    step = "session links: week, a run-free day";
+    ({ ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs, false, async (p) => {
+      await archive(p);
+      // the same week, but Monday's ride names its archived activity
+      await p.route(/garmin-data\.js(\?.*)?$/, async (r) => {
+        const res = await r.fetch();
+        const body = (await res.text()).replace('"type":"indoor_cycling","min":45,"hr":140}',
+          '"type":"indoor_cycling","min":45,"hr":140,"id":7100}');
+        await r.fulfill({ response: res, body });
+      });
+    }));
+    const mon = page.locator("#ck-week button.ck-day[data-tip^='Mon 10 Aug']");
+    await mon.click();
+    assert.strictEqual(await mon.getAttribute("aria-expanded"), "true", "a run-free day with a linked session opens");
+    assert.deepStrictEqual(await page.locator("#ck-week .ck-detail a.ck-sslink").evaluateAll((as) => as.map((a) => a.getAttribute("href"))),
+      ["./activity/7100"], "its session opens its own page");
+    assert.match(await page.innerText("#ck-week .ck-detail"), /^Mon 10 Aug/, "under the day's name");
+    assert.strictEqual(await page.locator("#ck-week .ck-detail .ck-runlink").count(), 0, "a day without a run offers no run");
+    await page.locator("#ck-week .ck-detail a.ck-sslink").click();
+    await page.waitForURL(/\/activity\/7100$/, { timeout: 10000, waitUntil: "commit" });
     await ctx.close();
 
     step = "run links: year, a run day with a session";

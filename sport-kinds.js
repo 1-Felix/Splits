@@ -18,6 +18,9 @@ export function sessionLabel(s) {
   if (t === "hiking") return "Hike";
   if (t.includes("swimming")) return "Swim";
   if (t === "multi_sport") return "Multisport";
+  if (t === "elliptical") return "Elliptical";
+  if (t === "indoor_rowing") return "Rowing";
+  if (t === "stair_climbing") return "Stepper";
   return "Other";
 }
 

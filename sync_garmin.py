@@ -637,6 +637,10 @@ def fetch_heatmap(acts: list[dict]) -> list[float]:
 MIN_SESSION_S = 300   # a 1-minute "strength" start is not a session
 
 
+# the `other` whitelist; swims match by substring in session_kind
+OTHER_TYPES = {"hiking", "multi_sport", "elliptical", "indoor_rowing", "stair_climbing"}
+
+
 def session_kind(type_key: str | None) -> str | None:
     """Garmin type_key → the cockpit's other-sport kind. Strength and bike are
     compliance's own classification, so the plan's ticks and the grid never
@@ -647,7 +651,7 @@ def session_kind(type_key: str | None) -> str | None:
     if kind == "run":
         return None
     t = (type_key or "").lower()
-    if t == "hiking" or "swimming" in t or t == "multi_sport":
+    if t in OTHER_TYPES or "swimming" in t:
         return "other"
     return None
 

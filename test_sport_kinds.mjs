@@ -15,6 +15,9 @@ assert.equal(sessionLabel(S("2026-12-01", "other", 120, "hiking")), "Hike");
 assert.equal(sessionLabel(S("2026-12-01", "other", 30, "lap_swimming")), "Swim");
 assert.equal(sessionLabel(S("2026-12-01", "other", 30, "open_water_swimming")), "Swim");
 assert.equal(sessionLabel(S("2026-12-01", "other", 82, "multi_sport")), "Multisport");
+assert.equal(sessionLabel(S("2026-12-11", "other", 45, "elliptical")), "Elliptical");
+assert.equal(sessionLabel(S("2026-12-11", "other", 20, "indoor_rowing")), "Rowing");
+assert.equal(sessionLabel(S("2026-12-11", "other", 15, "stair_climbing")), "Stepper");
 assert.equal(sessionLabel(S("2026-12-01", "other", 40, "yoga")), "Other");
 
 // a session's line: label · minutes · bpm, the bpm only when known

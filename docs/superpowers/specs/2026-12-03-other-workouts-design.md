@@ -120,7 +120,9 @@ roles stay one token each. **call**
   indoor and outdoor) and `strength` come from `plan_compliance.kind_for_type`.
   Import it, never duplicate it, so the plan's ticks and the grid never disagree.
 - **`other` is a whitelist:** hiking, swimming (`open_water_swimming`,
-  `lap_swimming`, any `*swimming*`) and `multi_sport`. Everything else stays out:
+  `lap_swimming`, any `*swimming*`), `multi_sport`, and the gym's cardio machines
+  `elliptical`, `indoor_rowing` and `stair_climbing` (added 2026-12-14 after Max's
+  first Crosstrainer session). Everything else stays out:
   walking, `e_sport`, breathwork, and any type key not listed. That way a new odd
   Garmin type does not leak in.
 - **Floor:** a session shorter than 5 min is dropped. Felix's archive has a 1-minute
@@ -147,6 +149,7 @@ ends on `today`:
   - `hiking` → "Hike"
   - `*swimming*` → "Swim"
   - `multi_sport` → "Multisport"
+  - `elliptical` → "Elliptical", `indoor_rowing` → "Rowing", `stair_climbing` → "Stepper"
   - anything else → "Other"
 
   `strength` and `cross` use their kind label. The colour stays per `kind`. **call**

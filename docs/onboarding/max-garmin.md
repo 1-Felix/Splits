@@ -53,7 +53,9 @@ they start counting. Until then they show as "untracked", not "missed".
 
 Gym sessions show on the dashboard (in the year and under the week) only when
 they were started on the watch as **Strength**. Rides show the same way when
-recorded as a cycling activity.
+recorded as a cycling activity. The gym's cardio machines show too, under
+"Other", when started as **Elliptical** (Crosstrainer), **Indoor Rowing** or
+**Stair Stepper**.
 
 ## 5. Ignore the early race predictor
 

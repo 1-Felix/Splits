@@ -36,11 +36,13 @@ def act(day, type_key, dur_s, hr=None, **extra):
 
 def test_session_kinds_follow_compliance_plus_a_whitelist(sg):
     types = ("strength_training", "indoor_cycling", "cycling", "hiking",
-             "open_water_swimming", "lap_swimming", "multi_sport", "running",
-             "treadmill_running", "walking", "e_sport", "breathwork", None)
+             "open_water_swimming", "lap_swimming", "multi_sport",
+             "elliptical", "indoor_rowing", "stair_climbing", "running",
+             "treadmill_running", "walking", "e_sport", "breathwork", "indoor_cardio", None)
     assert [sg.session_kind(t) for t in types] == \
         ["strength", "cross", "cross", "other", "other", "other", "other",
-         None, None, None, None, None, None]
+         "other", "other", "other",                    # the gym's cardio machines
+         None, None, None, None, None, None, None]
 
 
 def test_other_sessions_in_the_window(sg):

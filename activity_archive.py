@@ -1682,6 +1682,20 @@ def runs_missing_maps(conn: sqlite3.Connection) -> list:
     return [r[0] for r in rows]
 
 
+def sessions_missing_maps(conn: sqlite3.Connection) -> list:
+    """runs_missing_maps for sessions (a ride, a hike): GPS streams, no map
+    row, oldest first. The map step works it after the run list."""
+    rows = conn.execute(
+        f"""SELECT a.activity_id FROM activities a
+            LEFT JOIN activity_maps m ON m.activity_id = a.activity_id
+            WHERE a.detail_streams_json IS NOT NULL
+              AND a.detail_streams_json LIKE '%"lat":%'
+              AND m.activity_id IS NULL
+              AND {_SESSION_SQL}
+            ORDER BY a.start_time_local""").fetchall()
+    return [r[0] for r in rows]
+
+
 def streams_payload(conn: sqlite3.Connection, activity_id):
     """The parsed columnar streams for one activity, or None — the map step
     needs the lat/lon columns. Fetched one at a time, like detail_payload."""
@@ -1700,10 +1714,25 @@ def maps_coverage(conn: sqlite3.Connection) -> dict:
             WHERE a.detail_streams_json IS NOT NULL
               AND a.detail_streams_json LIKE '%"lat":%'
               AND {_RUN_TYPE_SQL}""").fetchone()[0]
-    mapped = conn.execute("SELECT COUNT(*) FROM activity_maps").fetchone()[0]
+    mapped = conn.execute(
+        f"""SELECT COUNT(*) FROM activity_maps m
+            JOIN activities a ON a.activity_id = m.activity_id
+            WHERE {_RUN_TYPE_SQL}""").fetchone()[0]
+    # sessions (activity-detail) on their own line, so the run count above
+    # keeps meaning what it always meant
+    streamed_sessions = conn.execute(
+        f"""SELECT COUNT(*) FROM activities a
+            WHERE a.detail_streams_json IS NOT NULL
+              AND a.detail_streams_json LIKE '%"lat":%'
+              AND {_SESSION_SQL}""").fetchone()[0]
+    mapped_sessions = conn.execute(
+        f"""SELECT COUNT(*) FROM activity_maps m
+            JOIN activities a ON a.activity_id = m.activity_id
+            WHERE {_SESSION_SQL}""").fetchone()[0]
     tiles, tile_bytes = conn.execute(
         "SELECT COUNT(*), COALESCE(SUM(LENGTH(png)), 0) FROM map_tiles").fetchone()
     return {"streamed_runs": streamed_runs, "mapped": mapped,
+            "streamed_sessions": streamed_sessions, "mapped_sessions": mapped_sessions,
             "tiles": tiles, "tile_bytes": tile_bytes}
 
 

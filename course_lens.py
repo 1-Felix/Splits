@@ -343,9 +343,12 @@ def calibration_observations(conn) -> list:
     slows down on a hill, which is exactly what the analytic curve needs
     scaling against."""
     obs = []
+    # Runs only: a session's speed over grade (a ride, a hike) is not this
+    # athlete's running cost of a hill.
     rows = conn.execute(
-        "SELECT detail_streams_json FROM activities "
-        "WHERE detail_streams_json IS NOT NULL").fetchall()
+        "SELECT a.detail_streams_json FROM activities a "
+        f"WHERE a.detail_streams_json IS NOT NULL AND {activity_archive._RUN_TYPE_SQL}"
+    ).fetchall()
     for (raw,) in rows:
         try:
             s = json.loads(raw)

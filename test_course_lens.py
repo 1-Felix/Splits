@@ -598,3 +598,30 @@ class DegradedElevationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class CalibrationReadsRunsOnly(unittest.TestCase):
+    """activity-detail: sessions gained streams — a ride's speed over grade
+    is not this athlete's running cost of a hill."""
+
+    def _archive(self, type_key):
+        import tempfile
+        conn = activity_archive.open_archive(Path(tempfile.mkdtemp()))
+        activity_archive.upsert_activities(conn, [{
+            "activityId": 1, "startTimeLocal": "2026-07-12 09:00:00",
+            "activityType": {"typeKey": type_key}, "duration": 600.0}])
+        n = 120
+        activity_archive.write_streams(conn, 1, {
+            "t": list(range(n)), "d": [i * 3.0 for i in range(n)],
+            "v": [3.0] * n, "gap": [3.2] * n, "elev": [400 + i * 0.06 for i in range(n)]})
+        return conn
+
+    def test_calibration_ignores_session_streams(self):
+        conn = self._archive("cycling")
+        self.assertEqual(cl.calibration_observations(conn), [])
+        conn.close()
+
+    def test_the_same_streams_on_a_run_still_count(self):
+        conn = self._archive("running")
+        self.assertGreater(len(cl.calibration_observations(conn)), 0)
+        conn.close()

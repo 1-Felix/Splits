@@ -317,3 +317,61 @@ def test_session_doc_survives_empty_detail(sg, conn):
     assert sg._session_streams_pass(conn) == 0, "no metrics, no streams"
     assert sg._session_distill_pass(conn) == 1, "the document needs only the summary"
     assert json.loads(_row(conn, 5, "detail_distilled_json"))["durationS"] == 2940
+
+
+# ── Task 3: session maps ──────────────────────────────────────────────────────
+_GPS = {"t": [0, 1], "d": [0, 3], "lat": [48.7, 48.7001], "lon": [9.1, 9.1001]}
+
+
+def _gps_rows(conn, arch, runs: int, sessions: int):
+    acts = [_act(100 + i, "running", f"2026-06-{i + 1:02d} 08:00:00") for i in range(runs)]
+    acts += [_act(200 + i, "cycling", f"2026-05-{i + 1:02d} 18:00:00") for i in range(sessions)]
+    arch.upsert_activities(conn, acts)
+    for a in acts:
+        arch.write_streams(conn, a["activityId"], _GPS)
+
+
+def _map_row(conn, aid):
+    conn.execute("INSERT INTO activity_maps (activity_id, z, x0, y0, x1, y1, crop_x, crop_y,"
+                 " crop_size, updated_at) VALUES (?, 15, 1, 1, 2, 2, 0, 0, 256, 'now')", (aid,))
+    conn.commit()
+
+
+def test_sessions_missing_maps_lists_gps_sessions_only(sg, conn):
+    arch = sg.activity_archive
+    arch.upsert_activities(conn, [
+        _act(1, "running", "2026-07-01 08:00:00"),
+        _act(2, "cycling", "2026-07-02 08:00:00"),
+        _act(3, "strength_training", "2026-07-03 08:00:00"),
+        _act(4, "hiking", "2026-07-04 08:00:00", sessionUid="hc-1"),
+    ])
+    arch.write_streams(conn, 1, _GPS)
+    arch.write_streams(conn, 2, _GPS)
+    arch.write_streams(conn, 3, {"t": [0, 1], "hr": [90, 91]})
+    arch.write_streams(conn, 4, _GPS)
+    assert arch.sessions_missing_maps(conn) == [2]
+    assert arch.runs_missing_maps(conn) == [1], "the run list is unchanged"
+    _map_row(conn, 2)
+    assert arch.sessions_missing_maps(conn) == []
+
+
+@pytest.mark.parametrize("runs, expected_sessions", [(12, 0), (8, 2)])
+def test_maps_budget_runs_first(sg, conn, monkeypatch, runs, expected_sessions):
+    arch = sg.activity_archive
+    _gps_rows(conn, arch, runs, 3)
+    touched = []
+    monkeypatch.setattr(arch, "ensure_activity_map",
+                        lambda c, aid, streams: touched.append(aid) or "skipped")
+    sg._maps_pass(conn, limit=sg.MAPS_PER_SYNC)
+    run_ids = [100 + i for i in range(runs)]
+    assert touched == run_ids[:10] + [200, 201][:expected_sessions]
+
+
+def test_maps_coverage_splits_runs_and_sessions(sg, conn):
+    arch = sg.activity_archive
+    _gps_rows(conn, arch, 2, 3)
+    _map_row(conn, 100)
+    _map_row(conn, 200)
+    cov = arch.maps_coverage(conn)
+    assert cov["mapped"] == 1 and cov["streamed_runs"] == 2
+    assert cov["mapped_sessions"] == 1 and cov["streamed_sessions"] == 3

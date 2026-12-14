@@ -1561,7 +1561,7 @@ def archive_step(client, acts: list[dict]) -> None:
             + (f", {streamed} runs streamed" if streamed else "")
             + (f", {sessions_streamed} sessions streamed" if sessions_streamed else "")
             + (f", {lapped} runs lapped" if lapped else "")
-            + (f", {mapped} runs mapped" if mapped else ""))
+            + (f", {mapped} mapped" if mapped else ""))
     finally:
         conn.close()
 
@@ -2069,8 +2069,11 @@ def _maps_pass(conn, limit: int | None = None) -> int:
     map row (route-basemap D5/D6) — the only network this pipeline touches
     besides Garmin, throttled to the OSM tile policy inside
     ensure_activity_map. Bounded per nightly sync so the backlog drains over
-    nights; `--backfill-maps` runs it unbounded. One log line per run."""
-    todo = activity_archive.runs_missing_maps(conn)
+    nights; `--backfill-maps` runs it unbounded. One log line per run.
+
+    Outdoor sessions (activity-detail) queue behind the runs inside the same
+    budget, so the tile server sees no more traffic per night than before."""
+    todo = activity_archive.runs_missing_maps(conn) + activity_archive.sessions_missing_maps(conn)
     if limit is not None:
         todo = todo[:limit]
     mapped = 0
@@ -2127,12 +2130,14 @@ def run_maps_backfill() -> None:
     interrupted run keeps its tiles, and a rerun fetches only the gaps."""
     conn = activity_archive.open_archive(DATA_DIR)
     try:
-        todo = activity_archive.runs_missing_maps(conn)
-        log(f"… maps backfill: {len(todo)} runs need tiles (throttled ~1/s)")
+        runs = len(activity_archive.runs_missing_maps(conn))
+        sessions = len(activity_archive.sessions_missing_maps(conn))
+        log(f"… maps backfill: {runs} runs and {sessions} sessions need tiles (throttled ~1/s)")
         mapped = _maps_pass(conn)
         mcov = activity_archive.maps_coverage(conn)
-        log(f"✓ maps backfill: {mapped} runs mapped this pass — "
-            f"{mcov['mapped']}/{mcov['streamed_runs']} GPS runs covered, "
+        log(f"✓ maps backfill: {mapped} mapped this pass — "
+            f"{mcov['mapped']}/{mcov['streamed_runs']} GPS runs, "
+            f"{mcov['mapped_sessions']}/{mcov['streamed_sessions']} GPS sessions covered, "
             f"{mcov['tiles']} tiles ({mcov['tile_bytes'] / 1e6:.1f} MB)")
     finally:
         conn.close()
@@ -2237,6 +2242,7 @@ def verify_archive() -> int:
 
         mapcov = activity_archive.maps_coverage(conn)
         log(f"  maps       : {mapcov['mapped']}/{mapcov['streamed_runs']} GPS-streamed runs, "
+            f"{mapcov['mapped_sessions']}/{mapcov['streamed_sessions']} GPS sessions, "
             f"{mapcov['tiles']} tiles ({mapcov['tile_bytes'] / 1e6:.1f} MB)")
 
         mcov = activity_archive.metrics_coverage(conn, insight_metrics.METRICS_VERSION)

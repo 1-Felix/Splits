@@ -35,6 +35,7 @@ const GPS = {
 const DOCS = {
   901: { kind: "session", cockpitKind: "strength", durationS: 2940, avgHr: 101, maxHr: 140, kcal: 239,
     restKcal: 80, teAerobic: 0.7, zoneMin: [7, 0, 0, 0, 0], underZ1Min: 42, sets: 18, reps: 162,
+    zoneLo: [115, 142, 158, 168, 177],
     sweatMl: 450, exercises: [
       { category: "HIP_RAISE", subCategory: "BARBELL_HIP_THRUST_WITH_BENCH", sets: 1, reps: 10 },
       { category: "UNKNOWN", sets: 3, reps: 60 }] },
@@ -55,7 +56,7 @@ const DOCS = {
     distanceM: 22693, powerZoneMin: [57, 0, 0, 0, 0] },
 };
 const STREAMS = {
-  901: { t: T, hr: seq(N, (i) => 95 + Math.round(10 * Math.sin(i / 12))) },
+  901: { t: T, hr: seq(N, (i) => 95 + Math.round(30 * Math.sin(i / 12))) },
   903: { t: T, d: seq(N, () => 0), hr: seq(N, (i) => 130 + (i % 20)), pwr: seq(N, (i) => 150 + (i % 60)),
     bcad: seq(N, (i) => 85 + (i % 7)) },
   904: GPS,
@@ -168,7 +169,28 @@ try {
   assert.ok(sets901.includes("Not named") && sets901.includes("Barbell hip thrust with bench"), sets901);
   assert.strictEqual(await page.locator(".act-sets .act-ex").count(), 2, "one row per exercise");
   await page.waitForSelector("#act-hr svg[data-chart]", { timeout: 15000 });
-  assert.ok((await text(page, "#act-zones")).includes("under Z1"));
+  // the bands are the edges Garmin counted this session on, not the run's
+  assert.ok((await text(page, "#act-hr")).includes("bands are the zones Garmin counted this session on"));
+  assert.ok(await page.locator('#act-hr svg path[style*="--z1"]').count() >= 1, "a Z1 band from Garmin's 115 floor");
+  // the heart-rate card reads under the pointer, like the stack below it
+  const hrBox = await page.locator("#act-hr svg[data-chart]").boundingBox();
+  await page.mouse.move(hrBox.x + hrBox.width * 0.4, hrBox.y + hrBox.height / 2);
+  await page.mouse.move(hrBox.x + hrBox.width * 0.5, hrBox.y + hrBox.height / 2, { steps: 3 });
+  await page.waitForFunction(() => [...document.querySelectorAll("#act-hr svg[data-chart] line")]
+    .some((l) => l.getAttribute("stroke-dasharray") === "3 3"), null, { timeout: 5000 });
+  const hrRead = await text(page, "#act-hr .chart-readout--live");
+  assert.match(hrRead, /\d+ bpm/, hrRead);
+  assert.match(hrRead, /Z1|below zones/, "the reading names its zone: " + hrRead);
+  assert.strictEqual(await page.locator("#act-all .chart-readout--live").count(), 0, "one live reading at a time");
+  await page.mouse.move(5, 5);
+  // time in zones: the time below Z1 is not a second Z1, and a zone reads on hover
+  const zones901 = await text(page, "#act-zones");
+  assert.ok(zones901.includes("below zones") && !zones901.includes("under Z1"), zones901);
+  await page.locator("#act-zones .act-zchip").nth(1).hover();
+  assert.strictEqual((await text(page, "#act-zones .act-zread")).trim(), "Z1 · 115–141 bpm · 7′");
+  await page.locator("#act-zones .act-zbar i").first().hover();
+  assert.strictEqual((await text(page, "#act-zones .act-zread")).trim(), "below zones · under 115 bpm · 42′");
+  await page.mouse.move(5, 5);
   await page.waitForFunction(() => (document.querySelector("#act-fresh") || {}).innerText?.includes("7.4 h"),
     null, { timeout: 15000 });
   assert.ok((await text(page, "#act-effect")).includes("450 ml"), "estimated sweat in the effect block");
@@ -208,7 +230,13 @@ try {
   assert.strictEqual((await text(page, "h1")).trim(), "Elliptical");
   const zones905 = await text(page, "#act-zones");
   for (const z of ["Z2", "Z3", "Z4"]) assert.ok(zones905.includes(z), z + " in " + zones905);
-  assert.ok(!zones905.includes("under Z1"), "0-minute segments drop out");
+  assert.ok(!zones905.includes("below zones"), "0-minute segments drop out");
+  assert.strictEqual(await page.locator('#act-hr svg path[style*="--z"]').count(), 0,
+    "no edges from Garmin: no bands, never another sport's");
+  assert.ok(!(await text(page, "#act-hr")).includes("bands"), "and no claim of bands");
+  await page.locator("#act-zones .act-zchip").first().hover();
+  assert.strictEqual((await text(page, "#act-zones .act-zread")).trim(), "Z2 · 3′", "no edges: zone and minutes");
+  await page.mouse.move(5, 5);
   await page.waitForFunction(() => (document.querySelector("#act-fresh") || {}).innerText?.includes("→"),
     null, { timeout: 15000 });
   assert.ok((await text(page, "#act-fresh")).includes("62 → 38"));
@@ -282,6 +310,12 @@ try {
     const sw = await page.evaluate(() => document.scrollingElement.scrollWidth);
     assert.ok(sw <= 390, "activity " + id + " at 390px: no sideways scroll (scrollWidth=" + sw + ")");
   }
+  step = "phone zones";
+  await open(901, "#act-zones");
+  const chip = await page.locator("#act-zones .act-zchip").first().boundingBox();
+  assert.ok(chip.height >= 44, "a zone chip is a thumb's target on a phone: " + chip.height);
+  await page.locator("#act-zones .act-zchip").nth(1).click();
+  assert.strictEqual((await text(page, "#act-zones .act-zread")).trim(), "Z1 · 115–141 bpm · 7′", "a tap reads the zone");
 
   assert.strictEqual(pageErrors.length, 0, "no uncaught page errors: " + JSON.stringify(pageErrors));
   console.log("ALL PASS");

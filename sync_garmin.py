@@ -1400,6 +1400,8 @@ DETAIL_TOPUP_PER_SYNC = 25   # backlog drains over successive nights (design D4)
 MAPS_PER_SYNC = 10           # basemap backlog drains the same way; the full
                              # sweep is `--backfill-maps` (route-basemap D5)
 LAPS_PER_SYNC = 40           # bounded so a nightly sync stays polite to Garmin
+ZONES_PER_SYNC = 40          # a session's zone edges: one request each, newest
+                             # first, so the backlog drains over nights too
 GARMIN_DISTILL_VERSION = 1   # fix-distill-parity P2.4: the Garmin mirror of
                              # INGEST_DISTILL_VERSION. Bump whenever the
                              # distilled contract or its inputs change meaning;
@@ -1470,11 +1472,26 @@ def _minutes_per_zone(summary: dict, prefix: str) -> list | None:
     return [math.ceil(v / 60) if _num(v) else 0 for v in raw]
 
 
-def distill_session(summary: dict | None) -> dict | None:
+def _zone_floors(rows) -> list | None:
+    """The five zone floors (bpm) from a RAW hrTimeInZones answer — all five
+    or None: a partial set would draw bands Garmin never counted on."""
+    low = {}
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        z, lo = row.get("zoneNumber"), row.get("zoneLowBoundary")
+        if isinstance(z, int) and 1 <= z <= 5 and _num(lo):
+            low[z] = int(round(lo))
+    return [low[z] for z in range(1, 6)] if len(low) == 5 else None
+
+
+def distill_session(summary: dict | None, hr_zones=None) -> dict | None:
     """The session document (activity-detail design): every value Garmin's
     summary measured, renamed, rounded, never estimated. Absent or zero values
     are left out — except bbDelta, where 0 is a real reading. `more` carries
-    every other numeric summary field so nothing the watch recorded is hidden."""
+    every other numeric summary field so nothing the watch recorded is hidden.
+    `hr_zones` is the session's RAW hrTimeInZones answer: the floors Garmin
+    counted its time in zones on (`zoneLo`), so a page draws those bands."""
     if not summary:
         return None
     doc: dict = {"kind": "session"}
@@ -1492,6 +1509,9 @@ def distill_session(summary: dict | None) -> dict | None:
         doc["zoneMin"] = zones
         if "durationS" in doc:
             doc["underZ1Min"] = max(0, round(doc["durationS"] / 60) - sum(zones))
+        floors = _zone_floors(hr_zones)
+        if floors:
+            doc["zoneLo"] = floors
     label = summary.get("trainingEffectLabel")
     if isinstance(label, str) and label and label != "UNKNOWN":
         doc["teLabel"] = label
@@ -1564,12 +1584,14 @@ def archive_step(client, acts: list[dict]) -> None:
         streamed = _streams_pass(conn)
         sessions_streamed = _session_streams_pass(conn)
         lapped = _laps_pass(client, conn, limit=LAPS_PER_SYNC)
+        zoned = _session_zones_pass(client, conn, limit=ZONES_PER_SYNC)
         mapped = _maps_pass(conn, limit=MAPS_PER_SYNC)
         _record_expectations(conn)
         log(f"✓ archive: +{added} activities, {topped} details topped up"
             + (f", {streamed} runs streamed" if streamed else "")
             + (f", {sessions_streamed} sessions streamed" if sessions_streamed else "")
             + (f", {lapped} runs lapped" if lapped else "")
+            + (f", {zoned} sessions zoned" if zoned else "")
             + (f", {mapped} mapped" if mapped else ""))
     finally:
         conn.close()
@@ -1973,7 +1995,8 @@ def _session_distill_pass(conn) -> int:
     for aid in activity_archive.sessions_missing_distilled(conn, SESSION_DISTILL_VERSION):
         # one odd payload is skipped, never the passes after it (run laps, maps)
         try:
-            doc = distill_session(activity_archive.summary_payload(conn, aid))
+            doc = distill_session(activity_archive.summary_payload(conn, aid),
+                                  hr_zones=activity_archive.hr_zones_payload(conn, aid))
         except Exception as e:  # noqa: BLE001
             warn(f"session document failed for {aid} ({type(e).__name__}: {e})")
             continue
@@ -2078,6 +2101,19 @@ def _laps_pass(client, conn, limit: int | None = None) -> int:
     for aid in activity_archive.runs_missing_laps(conn, limit=limit):
         laps = _fetch_raw_laps(client, aid)
         if laps and activity_archive.write_laps(conn, aid, laps):
+            done += 1
+    return done
+
+
+def _session_zones_pass(client, conn, limit: int | None = None) -> int:
+    """Fetch the zone edges Garmin counted each heart-rate session on, newest
+    first, bounded per nightly sync. A failed or empty answer is not banked —
+    the session is asked again next night — and never stops the pass."""
+    done = 0
+    for aid in activity_archive.sessions_missing_hr_zones(conn, limit=limit):
+        rows = safe(lambda: client.get_activity_hr_in_timezones(str(aid)), None,
+                    f"session zones {aid}")
+        if rows and activity_archive.write_hr_zones(conn, aid, rows):
             done += 1
     return done
 
@@ -2256,7 +2292,7 @@ def verify_archive() -> int:
             + (f", {scov['missing']} missing" if scov["missing"] else ""))
         sescov = activity_archive.sessions_coverage(conn)
         log(f"  sessions   : {sescov['streamed']}/{sescov['detailed']} streamed, "
-            f"{sescov['distilled']} documents")
+            f"{sescov['distilled']} documents, {sescov['zoned']} with zone edges")
 
         mapcov = activity_archive.maps_coverage(conn)
         log(f"  maps       : {mapcov['mapped']}/{mapcov['streamed_runs']} GPS-streamed runs, "

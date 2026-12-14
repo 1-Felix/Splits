@@ -44,12 +44,46 @@ export function facts(doc, type) {
   return rows.filter(([, v]) => v != null).map(([k, v]) => ({ k, v }));
 }
 
-// Time in zones including the time under Z1; 0-minute segments drop out.
+// Garmin's own floors for this session (bpm, Z1..Z5), or null.
+const floorsOf = (doc) => {
+  const lo = doc && doc.zoneLo;
+  return Array.isArray(lo) && lo.length === 5 && lo.every(Number.isFinite) ? lo : null;
+};
+
+// The bpm a zone covers on those floors; z 0 is the time below them.
+const zoneRange = (z, lo) => {
+  if (!lo) return null;
+  if (z === 0) return "under " + lo[0] + " bpm";
+  if (z === 5) return lo[4] + "+ bpm";
+  return lo[z - 1] + "–" + (lo[z] - 1) + " bpm";
+};
+
+// Time in zones including the time below Z1; 0-minute segments drop out.
 export function zoneBar(doc) {
   if (!doc || !Array.isArray(doc.zoneMin)) return null;
-  const segs = [{ z: 0, label: "under Z1", min: doc.underZ1Min }];
-  doc.zoneMin.forEach((min, i) => segs.push({ z: i + 1, label: "Z" + (i + 1), min }));
+  const lo = floorsOf(doc);
+  const segs = [{ z: 0, label: "below zones", min: doc.underZ1Min, range: zoneRange(0, lo) }];
+  doc.zoneMin.forEach((min, i) => segs.push({ z: i + 1, label: "Z" + (i + 1), min, range: zoneRange(i + 1, lo) }));
   return segs.filter((s) => Number.isFinite(s.min) && s.min > 0);
+}
+
+// The heart-rate chart's bands: the floors Garmin counted this session's time
+// in zones on, Z5 up to the athlete's max. No floors from Garmin, no bands —
+// another sport's zones would draw edges this session was never counted on.
+export function zoneSpans(doc, top) {
+  const lo = floorsOf(doc);
+  if (!lo) return null;
+  const roof = Number.isFinite(top) && top > lo[4] ? top : lo[4] + 15;
+  return lo.map((v, k) => ({ z: k + 1, lo: v, hi: k < 4 ? lo[k + 1] : roof }));
+}
+
+// The zone one heart-rate reading falls in, on those floors.
+export function zoneOf(hr, zoneLo) {
+  if (!Number.isFinite(hr) || hr <= 0 || !Array.isArray(zoneLo) || zoneLo.length !== 5) return null;
+  if (hr < zoneLo[0]) return "below zones";
+  let z = 1;
+  for (let k = 1; k < 5; k++) if (hr >= zoneLo[k]) z = k + 1;
+  return "Z" + z;
 }
 
 const EXERCISES = {
@@ -80,7 +114,7 @@ const FIELDS = [
   ["durationS", "Duration", clock], ["movingS", "Moving time", clock],
   ["kcal", "Calories", unit("kcal")], ["restKcal", "Resting calories", unit("kcal")],
   ["avgHr", "Avg heart rate", unit("bpm")], ["maxHr", "Max heart rate", unit("bpm")],
-  ["underZ1Min", "Under Z1", unit("min")],
+  ["underZ1Min", "Below zones", unit("min")],
   ["teAerobic", "Aerobic training effect", String], ["teAnaerobic", "Anaerobic training effect", String],
   ["teLabel", "Training effect", pretty], ["load", "Training load", String],
   ["modMin", "Moderate intensity", unit("min")], ["vigMin", "Vigorous intensity", unit("min")],

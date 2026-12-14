@@ -451,7 +451,8 @@ distilled session document (`kind: "session"`) from its stored summary, with
 a recorded version, recomputed when the version changes. A field SHALL be
 present only when Garmin recorded a non-zero number for it (`bbDelta` keeps
 0); it carries the cockpit's kind, the time in each heart-rate zone and under
-the first (only when heart rate was recorded), the training effect, the power curve and power zones, the pool
+the first (only when heart rate was recorded), the five zone floors Garmin
+counted that time on (only when its edges were fetched), the training effect, the power curve and power zones, the pool
 length in metres, the exercises the watch counted (sets and reps only when
 non-zero; an unnamed exercise as `UNKNOWN`), the laps when more than one, and
 every remaining numeric summary measurement under `more`. Identifiers,
@@ -471,6 +472,12 @@ timestamps and coordinates SHALL NOT be copied.
 - **WHEN** a ride's summary has no average heart rate and 0 seconds in every
   zone
 - **THEN** its document carries no zones and no time under the first
+
+#### Scenario: The session's own zone edges
+- **WHEN** Garmin answered a strength session's zone request with floors 115,
+  142, 158, 168 and 177 bpm
+- **THEN** its document carries those five floors, and a document written
+  before they landed is rewritten by the next distil pass
 
 #### Scenario: A type edited in Garmin
 - **WHEN** an activity that was distilled as a session is re-typed to a run, or
@@ -494,10 +501,27 @@ it does for runs, within the same per-run budget, runs first.
 - **WHEN** the budget is smaller than the runs and sessions waiting for maps
 - **THEN** every waiting run is mapped before any session
 
+### Requirement: Sessions fetch the zone edges Garmin counted them on
+Each sync SHALL ask Garmin for the heart-rate zone rows of archived sessions
+that recorded heart rate and whose rows were never stored, newest first,
+within a per-sync budget, and store the answer raw and write-once. A failed
+or empty answer SHALL NOT be stored, and SHALL NOT stop the pass. Runs, shelf
+rows and sessions without heart rate SHALL never be asked.
+
+#### Scenario: The budget drains newest first
+- **WHEN** two heart-rate sessions wait and the budget is one
+- **THEN** the newer one is asked and stored, the older one next sync
+
+#### Scenario: A failed answer
+- **WHEN** Garmin fails or answers nothing for one session
+- **THEN** nothing is stored for it, it is asked again next sync, and the
+  other sessions of the pass are stored
+
 ### Requirement: Session coverage is reported
 The archive verification mode SHALL report, beside the run coverage, the
 sessions holding raw detail, the sessions holding a stream, the sessions
-holding a session document, and the GPS sessions holding a map. Run coverage
+holding a session document, the sessions holding Garmin's zone edges, and the
+GPS sessions holding a map. Run coverage
 figures SHALL count runs only.
 
 #### Scenario: Verification after a sync

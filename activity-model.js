@@ -219,7 +219,7 @@ const GENERIC = ["radfahren", "gehen", "wandern", "laufen", "schwimmen", "freiwa
   "schwimmbad", "multisport", "krafttraining", "crosstrainer", "rudern", "cardio", "hiit",
   "cycling", "indoor cycling", "walking", "hiking", "swimming", "open water swimming",
   "pool swim", "strength", "strength training", "elliptical", "rowing", "indoor rowing",
-  "stair stepper", "breathwork", "yoga", "pilates", "other"];
+  "stair stepper", "breathwork", "yoga", "pilates", "other", "workout", "indoor-radfahren"];
 export function displayName(name) {
   const n = String(name || "").trim();
   if (!n) return null;

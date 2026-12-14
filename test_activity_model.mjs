@@ -92,6 +92,10 @@ assert.deepEqual(freshRows(undefined, [null, null]), [], "an all-null bb stream 
 assert.equal(displayName("Leinfelden-Echterdingen Radfahren"), null, "Garmin's place + type name");
 assert.equal(displayName("Indoor Cycling"), null);
 assert.equal(displayName("Schwimmbad"), null);
+// the real archives' other defaults (Task 11): 107 lifts are just "Workout"
+assert.equal(displayName("Workout"), null);
+assert.equal(displayName("Indoor-Radfahren"), null);
+assert.equal(displayName("Crosstrainer"), null);
 assert.equal(displayName("Gaming - VALORANT"), "Gaming - VALORANT");
 assert.equal(displayName("Training 🙂"), "Training 🙂");
 assert.equal(displayName("Zur Oma"), "Zur Oma");

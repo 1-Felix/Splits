@@ -620,6 +620,74 @@ def distill_run_streams(det: dict | None) -> dict | None:
     return out
 
 
+# A session's columns (activity-detail design): the run set plus what gym,
+# bike, swim and wellness sensors record. A session's vertical speed is kept —
+# on a stair stepper it is the workout, not a derivative nobody reads.
+_SESSION_STREAM_COLUMNS = _STREAM_COLUMNS + (
+    ("kcal",   "directCaloriesBurnRate", 1),
+    ("bb",     "directBodyBattery",      0),
+    ("resp",   "directRespirationRate",  1),
+    ("stress", "directCurrentStress",    0),
+    ("temp",   "directAirTemperature",   1),
+    ("res",    "directResistance",       0),
+    ("bcad",   "directBikeCadence",      0),
+    ("scad",   "directSwimCadence",      0),
+    ("vs",     "directVerticalSpeed",    2),
+)
+# Dropped for the reasons the _STREAM_COLUMNS note gives; `sum*` axes too.
+# Every other key the payload carries lands in `extra` under its Garmin name:
+# the page exists to show what the watch recorded, known or not.
+_SESSION_STREAM_DROPS = {"directTimestamp", "directRunCadence", "directFractionalCadence"}
+
+
+def distill_session_streams(det: dict | None) -> dict | None:
+    """distill_run_streams for everything that is not a run: the wider column
+    set, unknown metrics passed through in `extra` (ints kept, floats to 2 dp),
+    and only `t` required — a strength session has no distance axis."""
+    if not det:
+        return None
+    idx = {d.get("key"): d.get("metricsIndex") for d in (det.get("metricDescriptors") or [])}
+    rows = det.get("activityDetailMetrics") or []
+    if not rows:
+        return None
+
+    def column(i: int, digits: int | None) -> list | None:
+        col = []
+        for row in rows:
+            m = row.get("metrics") or []
+            val = m[i] if i < len(m) else None
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                col.append(None)
+            elif digits == 0:
+                col.append(int(round(val)))
+            elif digits is None:
+                col.append(val if isinstance(val, int) else round(val, 2))
+            else:
+                col.append(round(val, digits))
+        return col if any(v is not None for v in col) else None
+
+    out = {}
+    for key, source, digits in _SESSION_STREAM_COLUMNS:
+        i = idx.get(source)
+        col = column(i, digits) if i is not None else None
+        if col:
+            out[key] = col
+    if "t" not in out:
+        return None
+    known = {source for _, source, _ in _SESSION_STREAM_COLUMNS}
+    extra = {}
+    for source, i in idx.items():
+        if (not source or i is None or source in known
+                or source in _SESSION_STREAM_DROPS or source.startswith("sum")):
+            continue
+        col = column(i, None)
+        if col:
+            extra[source] = col
+    if extra:
+        out["extra"] = extra
+    return out
+
+
 def fetch_heatmap(acts: list[dict]) -> list[float]:
     by_day: dict[str, float] = {}
     for a in acts:
@@ -1358,11 +1426,13 @@ def archive_step(client, acts: list[dict]) -> None:
         # workouts_step, so a run is never distilled before its laps and its
         # prescription are in hand.
         streamed = _streams_pass(conn)
+        sessions_streamed = _session_streams_pass(conn)
         lapped = _laps_pass(client, conn, limit=LAPS_PER_SYNC)
         mapped = _maps_pass(conn, limit=MAPS_PER_SYNC)
         _record_expectations(conn)
         log(f"✓ archive: +{added} activities, {topped} details topped up"
             + (f", {streamed} runs streamed" if streamed else "")
+            + (f", {sessions_streamed} sessions streamed" if sessions_streamed else "")
             + (f", {lapped} runs lapped" if lapped else "")
             + (f", {mapped} runs mapped" if mapped else ""))
     finally:
@@ -1757,6 +1827,17 @@ def _streams_pass(conn) -> int:
     return done
 
 
+def _session_streams_pass(conn) -> int:
+    """_streams_pass for sessions (activity-detail design): same contract —
+    stored payloads in, no network, idempotent, raw payloads untouched."""
+    done = 0
+    for aid in activity_archive.sessions_missing_streams(conn):
+        streams = distill_session_streams(activity_archive.detail_payload(conn, aid))
+        if streams and activity_archive.write_streams(conn, aid, streams):
+            done += 1
+    return done
+
+
 WORKOUTS_PER_SYNC = 10       # bounded like LAPS_PER_SYNC; the backfill is unbounded
 
 
@@ -2008,6 +2089,9 @@ def verify_archive() -> int:
         scov = activity_archive.streams_coverage(conn)
         log(f"  streams    : {scov['streamed']}/{scov['detailed_runs']} detailed runs"
             + (f", {scov['missing']} missing" if scov["missing"] else ""))
+        sescov = activity_archive.sessions_coverage(conn)
+        log(f"  sessions   : {sescov['streamed']}/{sescov['detailed']} streamed, "
+            f"{sescov['distilled']} documents")
 
         mapcov = activity_archive.maps_coverage(conn)
         log(f"  maps       : {mapcov['mapped']}/{mapcov['streamed_runs']} GPS-streamed runs, "

@@ -1497,6 +1497,35 @@ def streams_coverage(conn: sqlite3.Connection) -> dict:
             "missing": detailed_runs - streamed}
 
 
+# A session is every Garmin activity that is not a run (activity-detail
+# design): an untyped row counts too, and Health Connect shelf rows never do.
+_SESSION_SQL = f"NOT COALESCE({_RUN_TYPE_SQL}, 0) AND NOT ({shelf_clause('a')})"
+
+
+def sessions_missing_streams(conn: sqlite3.Connection) -> list:
+    """runs_missing_streams for sessions: raw detail, no stream columns,
+    oldest first."""
+    rows = conn.execute(
+        f"""SELECT a.activity_id FROM activities a
+            WHERE a.detail_json IS NOT NULL
+              AND a.detail_streams_json IS NULL
+              AND {_SESSION_SQL}
+            ORDER BY a.start_time_local""").fetchall()
+    return [r[0] for r in rows]
+
+
+def sessions_coverage(conn: sqlite3.Connection) -> dict:
+    """The sessions line --verify-archive reports: sessions holding raw
+    detail, how many have streams, how many have a session document."""
+    detailed, streamed, distilled = conn.execute(
+        f"""SELECT COUNT(*),
+                   COALESCE(SUM(a.detail_streams_json IS NOT NULL), 0),
+                   COALESCE(SUM(json_extract(a.detail_distilled_json, '$.kind') = 'session'), 0)
+            FROM activities a
+            WHERE a.detail_json IS NOT NULL AND {_SESSION_SQL}""").fetchone()
+    return {"detailed": detailed, "streamed": streamed, "distilled": distilled}
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # route-basemap tile math (schema v8 — pure and deterministic; the fetch step
 # below is the only place in this module that ever touches the network)

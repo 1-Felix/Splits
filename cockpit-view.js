@@ -78,6 +78,8 @@ export function renderCockpit(R, m, o) {
   };
   // a past day with a run opens when there is something to show or somewhere to go
   const canOpenRun = (d) => d.done > 0 && (runsOn(d.date).length > 0 || canRun);
+  // a run-free day opens too when a session of it names its archived activity
+  const canOpenSessions = (d) => !!o.archive && (d.sessions || []).some((s) => Number.isInteger(s.id));
   const runsIn = (date, label, W, from) => {
     const rs = runsOn(date);
     return rs.length ? rs.map((r) => peek(r, W, from, true)) : [runLink(from, date, label)];
@@ -91,7 +93,7 @@ export function renderCockpit(R, m, o) {
       : h("p", { key: "ss" + i, className: "ck-dt-line ck-num" }, ...kids);
   });
   const runDetail = (key, d, W, from) => h("div", { key: "dt", id: "ck-dt-" + key.replace(/[^\w-]/g, ""), className: "ck-detail" },
-    h("p", { className: "ck-dt-head" }, d.label), ...runsIn(d.date, d.label, W, from), ...sessionLines(d.sessions));
+    h("p", { className: "ck-dt-head" }, d.label), ...(d.done > 0 ? runsIn(d.date, d.label, W, from) : []), ...sessionLines(d.sessions));
   const detail = (key, det, head, run, W, sessions) => {
     const line = (k, v) => h("p", { className: "ck-dt-line" }, h("span", { className: "ck-dt-k" }, k), " ", v);
     const empty = !run && !det.segments.length && !det.status && !det.note && !det.extra && !det.fuel && !(sessions || []).length;
@@ -191,8 +193,8 @@ export function renderCockpit(R, m, o) {
       return d.day
         ? h("button", { key: d.date, type: "button", className: "ck-day is-plan" + (d.today ? " is-today" : "") + (isOpen("cd:" + d.date) ? " is-open" : ""),
             "aria-label": aria, "aria-current": d.today ? "date" : undefined, "data-tip": d.tip, ...opener("cd:" + d.date) }, ...kids)
-        : canOpenRun(d)
-          ? h("button", { key: d.date, type: "button", className: "ck-day is-run" + (d.today ? " is-today" : "") + (isOpen("rd:" + d.date) ? " is-open" : ""),
+        : canOpenRun(d) || canOpenSessions(d)
+          ? h("button", { key: d.date, type: "button", className: "ck-day " + (canOpenRun(d) ? "is-run" : "is-session") + (d.today ? " is-today" : "") + (isOpen("rd:" + d.date) ? " is-open" : ""),
               "aria-label": aria, "aria-current": d.today ? "date" : undefined, "data-tip": d.tip, ...opener("rd:" + d.date) }, ...kids)
           : h("div", { key: d.date, className: "ck-day" + (d.today ? " is-today" : ""), "aria-label": aria,
               "aria-current": d.today ? "date" : undefined, "data-tip": d.tip }, ...kids);

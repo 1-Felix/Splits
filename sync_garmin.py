@@ -738,9 +738,16 @@ def fetch_other_sessions(acts: list[dict]) -> list[dict]:
         d = act_date(a)
         if kind is None or not (first <= d <= last) or act_dur(a) < MIN_SESSION_S:
             continue
-        out.append({"date": d, "kind": kind,
-                    "type": (a.get("activityType") or {}).get("typeKey"),
-                    "min": int(round(act_dur(a) / 60)), "hr": act_hr(a)})
+        entry = {"date": d, "kind": kind,
+                 "type": (a.get("activityType") or {}).get("typeKey"),
+                 "min": int(round(act_dur(a) / 60)), "hr": act_hr(a)}
+        aid = a.get("activityId")
+        # the cockpit links the session to /activity/:id — Garmin sessions
+        # only: a Health Connect shelf row has no session document
+        if (isinstance(aid, int) and not isinstance(aid, bool) and aid > 0
+                and not a.get("splitsShelf")):
+            entry["id"] = aid
+        out.append(entry)
     return out
 
 

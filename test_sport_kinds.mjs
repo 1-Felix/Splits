@@ -55,4 +55,12 @@ assert.equal(idx.get("2026-11-02")[0].hr, null);
 assert.equal(sessionsByDate(undefined, "2026-11-02", "2026-12-03").size, 0, "absent is empty");
 assert.equal(sessionsByDate({ date: "2026-12-01" }, "2026-11-02", "2026-12-03").size, 0, "not a list is empty");
 
+// activity-detail: a session that names its activity keeps the id; one
+// without an id gets no key, and a malformed id costs the entry
+const withId = sessionsByDate([{ date: "2026-12-11", kind: "other", type: "elliptical", min: 45, hr: 155, id: 77 }], "2026-12-01", "2026-12-31");
+assert.equal(withId.get("2026-12-11")[0].id, 77);
+const noId = sessionsByDate([S("2026-12-11", "other", 45, "elliptical", 155)], "2026-12-01", "2026-12-31");
+assert.ok(!("id" in noId.get("2026-12-11")[0]), "no id, no key");
+assert.equal(sessionsByDate([{ ...S("2026-12-11", "other", 45, "elliptical"), id: "77" }], "2026-12-01", "2026-12-31").size, 0);
+
 console.log("test_sport_kinds: ok");

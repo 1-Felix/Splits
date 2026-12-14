@@ -284,8 +284,12 @@ def validate_other_sessions(sessions, today: str | None, e: list[str]) -> None:
         if not isinstance(s, dict):
             check(False, f"otherSessions[{i}] must be an object", e)
             continue
-        check(set(s) == _SESSION_KEYS,
-              f"otherSessions[{i}] keys must be exactly {sorted(_SESSION_KEYS)} (got {sorted(s)})", e)
+        check(set(s) in (_SESSION_KEYS, _SESSION_KEYS | {"id"}),
+              f"otherSessions[{i}] keys must be exactly {sorted(_SESSION_KEYS)} "
+              f"plus an optional id (got {sorted(s)})", e)
+        if "id" in s:
+            check(_positive_int(s["id"]),
+                  f"otherSessions[{i}].id must be a positive integer (got {s['id']!r})", e)
         day = _iso_day(s.get("date"))
         check(day is not None, f"otherSessions[{i}].date must be an ISO date (got {s.get('date')!r})", e)
         if day and end:

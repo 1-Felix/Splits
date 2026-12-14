@@ -244,6 +244,14 @@ try {
     .includes("This session isn’t processed yet — the next sync adds its details."));
   assert.match(await text(page, ".act-sub"), /Sun 6 Dec 2026/);
 
+  // ── archive offline: the API answers 503 ───────────────────────────────────
+  step = "offline";
+  await page.route(/\/api\/archive\/activities\/\d+/, (r) => r.fulfill({ status: 503, json: { error: "archive unavailable" } }));
+  await page.goto(B + "/activity/901", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.body.innerText.includes("Archive offline"), null, { timeout: 15000 });
+  assert.strictEqual(await page.locator("h1.act-title").count(), 0, "offline: no page pretends to be there");
+  await page.unroute(/\/api\/archive\/activities\/\d+/);
+
   // ── unknown id ─────────────────────────────────────────────────────────────
   step = "unknown";
   await page.goto(B + "/activity/999", { waitUntil: "domcontentloaded" });

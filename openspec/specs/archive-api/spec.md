@@ -48,10 +48,12 @@ paginate with a bounded page size. Non-GET methods SHALL be rejected.
 
 ### Requirement: Single-activity endpoint serves the established distilled detail contract
 The server SHALL expose `GET /api/archive/activities/:id` returning the
-activity's promoted summary plus its stored distilled detail in exactly the
-shape `garmin-data.js` uses for recent runs (`splits`, `hrSeries`, `driftBpm`,
-`zoneMin`, `tempC`, `te`, `load`, `elevGain`, `splitShape`), so existing
-drill-down consumers work on any archived run. Activities without a stored
+activity's promoted summary plus its stored distilled detail. For a run the
+detail SHALL be exactly the shape `garmin-data.js` uses for recent runs
+(`splits`, `hrSeries`, `driftBpm`, `zoneMin`, `tempC`, `te`, `load`,
+`elevGain`, `splitShape`), so existing drill-down consumers work on any
+archived run. For any other activity the detail SHALL be its stored session
+document (`kind: "session"`), served as stored. Activities without a stored
 distilled detail SHALL return their summary with a null detail. When the
 activity has a stored map record, the response SHALL additionally carry a
 `map` field with the zoom, tile rect, and crop box (`z`, `x0`, `y0`, `x1`,
@@ -69,9 +71,14 @@ activities without a map record SHALL omit the field. Raw Garmin payloads
 - **WHEN** a client requests an id not present in the archive
 - **THEN** the server responds 404 with a JSON error body
 
+#### Scenario: A session opens with its session document
+- **WHEN** a client requests a strength session whose session document is
+  stored
+- **THEN** the response's detail is that document, with `kind: "session"`
+
 #### Scenario: An activity without distilled detail degrades to its summary
-- **WHEN** a client requests a non-run activity or a run whose detail has not
-  been distilled yet
+- **WHEN** a client requests an activity whose detail has not been distilled
+  yet
 - **THEN** the response carries the promoted summary and a null detail, not an
   error
 
@@ -84,6 +91,32 @@ activities without a map record SHALL omit the field. Raw Garmin payloads
 - **THEN** the response carries `map` with `z`, `x0`, `y0`, `x1`, `y1`,
   `cropX`, `cropY`, `cropSize`, and an activity without a map record carries
   no `map` field
+
+### Requirement: A session carries the day it started on
+For an activity that is not a run, the single-activity response SHALL carry a
+`day` object read from that calendar day's stored wellness row — `sleepScore`,
+`sleepHours`, `restingHr`, `hrvLastNight`, `hrvWeeklyAvg`, `hrvStatus` — with
+each value the row does not hold omitted. A run's response, a day without a
+wellness row, and an archive without the wellness table SHALL carry no `day`;
+none of them is an error.
+
+#### Scenario: A lift on a recorded morning
+- **WHEN** a client requests a strength session started on a day whose
+  wellness row holds sleep, HRV and resting heart rate
+- **THEN** the response carries `day` with those values under the names above
+
+#### Scenario: An older wellness row
+- **WHEN** the day's row predates the sleep-score and HRV columns
+- **THEN** `day` holds only the values the row has, e.g. `restingHr` and
+  `sleepHours`
+
+#### Scenario: No wellness for the day
+- **WHEN** the day has no wellness row, or the archive has no wellness table
+- **THEN** the response is 200 and carries no `day`
+
+#### Scenario: Runs carry no day
+- **WHEN** a client requests a run
+- **THEN** the response carries no `day`
 
 ### Requirement: The API performs no derivation
 Archive endpoints SHALL only select stored rows, rename/shape fields, filter,

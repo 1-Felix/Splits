@@ -532,7 +532,7 @@ The cockpit SHALL draw the last 52 weeks as one cell a day, with the total dista
 - **THEN** every run day takes the third shade, not the lightest or the darkest
 
 ### Requirement: Other sessions colour the year
-When the telemetry carries `otherSessions` (strength, bike and other-sport sessions in the window, each `{date, kind, type, min, hr}` with kind `strength`, `cross` or `other`), the year SHALL draw a day with a session and no run flat in the colour of its kind with the most minutes, and SHALL split a day with a run and a session on its diagonal, the run's shade upper left. Shades, distance and run days SHALL come from runs alone.
+When the telemetry carries `otherSessions` (strength, bike and other-sport sessions in the window, each `{date, kind, type, min, hr}` with kind `strength`, `cross` or `other`, plus `id` — the archived activity — when the session is one), the year SHALL draw a day with a session and no run flat in the colour of its kind with the most minutes, and SHALL split a day with a run and a session on its diagonal, the run's shade upper left. Shades, distance and run days SHALL come from runs alone.
 
 #### Scenario: A strength day
 - **WHEN** a day with no run carries a 59-minute strength session at 116 bpm
@@ -552,6 +552,35 @@ Beside the run days the year SHALL count strength days and bike days, each with 
 #### Scenario: Two rides and no lifts
 - **WHEN** the year holds two indoor rides and no strength session
 - **THEN** "Bike 2" stands beside the run days with the bike swatch, and no Strength count is shown
+
+### Requirement: A session day opens its sessions
+When the archive is available, a year day with no run whose sessions name their
+archived activities SHALL offer "view this day →": one such session opens its
+`/activity/<id>` page, several offer a chooser of their pages in the year
+section. A run day SHALL keep looking up its runs. A session without an `id`,
+and every session when the archive is unavailable, SHALL offer nothing. In an
+opened day of the week a session with an `id` SHALL be a link to its page.
+
+#### Scenario: One session
+- **WHEN** a run-free day holds one elliptical session with an id and the
+  viewer activates "view this day →"
+- **THEN** the browser opens that session's page
+
+#### Scenario: Two sessions
+- **WHEN** a run-free day holds two sessions with ids
+- **THEN** activating "view this day →" lists both, each linking to its page
+
+#### Scenario: A run day with a lift
+- **WHEN** a day holds a run and a strength session
+- **THEN** "view this day →" looks up the day's runs as before
+
+#### Scenario: No id, no link
+- **WHEN** a day's only session carries no id
+- **THEN** its card offers no "view this day →"
+
+#### Scenario: A lift in the week
+- **WHEN** the viewer opens a past day whose strength session has an id
+- **THEN** the session's line links to its page
 
 ### Requirement: The cockpit's marks answer a pointer, a tap and the keyboard
 Every cockpit mark that stands for more than its label SHALL carry a card with what it holds. The card SHALL show on hover and on keyboard focus, SHALL never leave the screen, and SHALL hide when the pointer leaves or the page scrolls.

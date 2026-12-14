@@ -1,0 +1,104 @@
+// activity-model.js — the session page's pure view model (activity-detail).
+// Plain asserts, no DOM, no server.
+import assert from "node:assert";
+import {
+  typeLabel, facts, zoneBar, exerciseName, fieldRows, streamTracks, freshRows,
+  displayName, subtitle,
+} from "./activity-model.js";
+
+// ── typeLabel ────────────────────────────────────────────────────────────────
+assert.equal(typeLabel("indoor_cycling", "cross"), "Indoor bike", "checked before the cockpit's Bike");
+assert.equal(typeLabel("cycling", "cross"), "Bike");
+assert.equal(typeLabel("strength_training", "strength"), "Strength");
+assert.equal(typeLabel("elliptical", "other"), "Elliptical");
+assert.equal(typeLabel("lap_swimming", "other"), "Swim");
+assert.equal(typeLabel("indoor_cardio", undefined), "Indoor cardio");
+assert.equal(typeLabel("walking", undefined), "Walking");
+assert.equal(typeLabel("other", undefined), "Other");
+assert.equal(typeLabel("hiit", undefined), "HIIT");
+assert.equal(typeLabel(undefined, undefined), "Other");
+
+// ── facts ────────────────────────────────────────────────────────────────────
+const strength = { kind: "session", cockpitKind: "strength", durationS: 2940, avgHr: 101, maxHr: 140,
+  kcal: 239, teAerobic: 1.4, zoneMin: [7, 0, 0, 0, 0], underZ1Min: 42, sets: 18, reps: 162 };
+assert.deepEqual(facts(strength), [
+  { k: "Ø bpm", v: "101" }, { k: "max bpm", v: "140" }, { k: "kcal", v: "239" }, { k: "TE", v: "1.4" }]);
+const { kcal, ...noKcal } = strength;
+assert.equal(facts(noKcal).length, 3, "an absent fact is dropped, never padded");
+assert.deepEqual(facts({ distanceM: 7076, avgSpeed: 4.06, avgHr: 115, elevGain: 37, powerAvg: 150 }), [
+  { k: "km", v: "7.1" }, { k: "Ø km/h", v: "14.6" }, { k: "Ø bpm", v: "115" }, { k: "↑ m", v: "37" }],
+  "distance wins over power");
+assert.deepEqual(facts({ powerAvg: 180, powerNorm: 196, avgHr: 138, kcal: 667 }), [
+  { k: "Ø W", v: "180" }, { k: "NP W", v: "196" }, { k: "Ø bpm", v: "138" }, { k: "kcal", v: "667" }]);
+assert.deepEqual(facts(null), []);
+
+// ── zoneBar ──────────────────────────────────────────────────────────────────
+assert.equal(zoneBar({ avgHr: 100 }), null);
+assert.deepEqual(zoneBar(strength), [{ z: 0, label: "under Z1", min: 42 }, { z: 1, label: "Z1", min: 7 }]);
+assert.deepEqual(zoneBar({ zoneMin: [0, 3, 24, 18, 0], underZ1Min: 0 }).map((s) => s.label), ["Z2", "Z3", "Z4"]);
+
+// ── exerciseName ─────────────────────────────────────────────────────────────
+assert.equal(exerciseName("UNKNOWN"), "Not named");
+assert.equal(exerciseName(undefined, undefined), "Not named");
+assert.equal(exerciseName("HIP_RAISE"), "Hip raise");
+assert.equal(exerciseName("PULL_UP"), "Pull-up");
+assert.equal(exerciseName("TRICEPS_EXTENSION"), "Triceps extension");
+assert.equal(exerciseName("BATTLE_ROPE"), "Battle rope", "anything else is prettified");
+assert.equal(exerciseName("HIP_RAISE", "BARBELL_HIP_THRUST_WITH_BENCH"), "Barbell hip thrust with bench",
+  "a subcategory wins over its category");
+assert.equal(exerciseName("PUSH_UP", "PUSH_UP"), "Push-up", "a subcategory that repeats the category reads as it");
+
+// ── fieldRows ────────────────────────────────────────────────────────────────
+const rows = fieldRows({ ...strength, sweatMl: 450, bbDelta: 0, exercises: [{ category: "UNKNOWN" }],
+  more: { steps: 20652, avgStrideLength: 83.95 } });
+assert.deepEqual(rows.slice(0, 3), [
+  { k: "Duration", v: "49:00" }, { k: "Calories", v: "239 kcal" }, { k: "Avg heart rate", v: "101 bpm" }]);
+assert.ok(rows.some((r) => r.k === "Sweat (est.)" && r.v === "450 ml"));
+assert.ok(rows.some((r) => r.k === "Body battery" && r.v === "0"), "bbDelta 0 is a real reading");
+assert.deepEqual(rows.slice(-2), [{ k: "avgStrideLength", v: "83.95" }, { k: "steps", v: "20652" }],
+  "more last, under its Garmin key, sorted");
+for (const r of rows) assert.ok(!["kind", "cockpitKind", "exercises", "zoneMin"].includes(r.k), r.k);
+assert.deepEqual(fieldRows(null), []);
+
+// ── streamTracks ─────────────────────────────────────────────────────────────
+const t = [0, 1, 2];
+assert.deepEqual(streamTracks({ t, hr: [100, 101, 102], extra: { directFooBar: [1, 2, 3] } }).map((x) => x.key),
+  ["hr", "directFooBar"]);
+const tracks = streamTracks({ t, d: [0, 1, 2], lat: [1, 1, 1], lon: [2, 2, 2], bb: [62, 61, 60],
+  v: [2.5, null, 3], kcal: [5, 6, 7], hr: [100, 101, 102], extra: { zeta: [1, 1, 1], alpha: [0, 0, 1] } });
+assert.deepEqual(tracks.map((x) => x.key), ["hr", "v", "kcal", "bb", "alpha", "zeta"],
+  "fixed order, then extra sorted; t, d, lat and lon are not tracks");
+const speed = tracks.find((x) => x.key === "v");
+assert.equal(speed.label, "Speed");
+assert.equal(speed.unit, "km/h");
+assert.deepEqual(speed.values, [9, null, 10.8]);
+assert.equal(tracks.find((x) => x.key === "alpha").label, "alpha");
+assert.equal(tracks.find((x) => x.key === "alpha").unit, "");
+assert.deepEqual(tracks.filter((x) => ["hr", "kcal", "bb"].includes(x.key)).map((x) => x.label),
+  ["Heart rate", "Calories", "Body battery"]);
+assert.deepEqual(streamTracks(null), []);
+
+// ── freshRows ────────────────────────────────────────────────────────────────
+assert.deepEqual(freshRows(undefined, undefined), []);
+assert.deepEqual(freshRows({ sleepScore: 81, sleepHours: 7.4, restingHr: 48, hrvLastNight: 62,
+  hrvStatus: "BALANCED" }, [null, 62, 50, 38, null]), [
+  { k: "Sleep", v: "7.4 h · score 81" }, { k: "HRV", v: "62 ms · balanced" },
+  { k: "Resting HR", v: "48 bpm" }, { k: "Body battery", v: "62 → 38" }]);
+assert.deepEqual(freshRows({ sleepHours: 7.1, restingHr: 49 }, undefined), [
+  { k: "Sleep", v: "7.1 h" }, { k: "Resting HR", v: "49 bpm" }]);
+assert.deepEqual(freshRows(undefined, [null, null]), [], "an all-null bb stream is no reading");
+
+// ── displayName + subtitle ───────────────────────────────────────────────────
+assert.equal(displayName("Leinfelden-Echterdingen Radfahren"), null, "Garmin's place + type name");
+assert.equal(displayName("Indoor Cycling"), null);
+assert.equal(displayName("Schwimmbad"), null);
+assert.equal(displayName("Gaming - VALORANT"), "Gaming - VALORANT");
+assert.equal(displayName("Training 🙂"), "Training 🙂");
+assert.equal(displayName("Zur Oma"), "Zur Oma");
+assert.equal(displayName(""), null);
+assert.equal(subtitle({ startTimeLocal: "2026-12-11 18:05:00", durationS: 2940, name: "Training 🙂" }),
+  "Fri 11 Dec 2026 · 18:05 · 49 min · Training 🙂");
+assert.equal(subtitle({ startTimeLocal: "2026-07-12 09:30:00", durationS: 5400, name: "Stuttgart Radfahren" }),
+  "Sun 12 Jul 2026 · 09:30 · 1 h 30 min");
+
+console.log("test_activity_model: ok");

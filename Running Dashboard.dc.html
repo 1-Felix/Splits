@@ -278,6 +278,8 @@
   .ck-runlink{align-self:flex-start;min-height:32px;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
   .ck--phone .ck-runlink{min-height:44px}
   .ck-runlink:hover,.ck-link:hover{color:var(--accent)}
+  .ck-sslink{display:block;align-self:flex-start;color:inherit;text-decoration:none}
+  .ck-sslink:hover,.ck-sslink:focus-visible{text-decoration:underline;text-underline-offset:3px}
   .ck-runmark{cursor:pointer}
   .ck-yd-x{flex:none;width:24px;height:24px;border:1px solid var(--line);border-radius:var(--r-pill);background:transparent;color:var(--sub);font-family:inherit;cursor:pointer}
   .ck--desk .ck-year{display:grid;grid-template-columns:250px minmax(0,1fr);gap:0 32px;align-items:start}
@@ -425,6 +427,9 @@ class Component extends DCLogic {
     if (hd.state === 'loading') return null;
     if (hd.state === 'slow') body = h('span', { className: 'ck-yd-sub' }, hd.label + '…');
     else if (hd.state === 'offline') body = h('span', { className: 'ck-yd-warn' }, 'Archive offline: ' + hd.label + ' can’t be looked up right now.');
+    else if (hd.state === 'sessions') body = h('span', { className: 'ck-yd-runs' },
+      h('span', { key: 'l', className: 'ck-yd-sub' }, hd.label + ' · ' + hd.sessions.length + ' sessions'),
+      ...hd.sessions.map((s) => h('a', { key: s.id, className: 'heat-run ck-yd-run', href: './activity/' + s.id }, this._model ? this._model.sessionLine(s) : '')));
     else if (!(hd.runs || []).length) body = h('span', { className: 'ck-yd-sub' }, hd.label + ': no archived run.');
     else body = h('span', { className: 'ck-yd-runs' },
       h('span', { key: 'l', className: 'ck-yd-sub' }, hd.label + ' · ' + hd.runs.length + ' runs'),
@@ -471,9 +476,16 @@ class Component extends DCLogic {
       const lines = (c.km > 0 ? [c.km.toFixed(1) + ' km'] : []).concat(sessions.map((s) => md.sessionLine(s)));
       hp.push({ i, x: cx + S / 2, y: cy + S / 2, dots: [], aria,
         lines: [{ t: label, em: false }].concat((lines.length ? lines : ['rest']).map((t, li) => ({ t, em: li === 0 }))) });
-      // only a run day resolves, lazily on activation; no archive, no link
-      drill.push(c.km > 0 && this.state.archiveAvail !== false
-        ? { label: 'view this day →', action: () => this.lookupDay('year', i, c.date, label) } : null);
+      // a run day resolves its runs lazily on activation; a day of sessions
+      // alone knows its activities already (activity-detail) — one opens its
+      // page, several offer a chooser; no archive, or no id, no link
+      const withId = sessions.filter((s) => Number.isInteger(s.id));
+      const archived = this.state.archiveAvail !== false;
+      drill.push(!archived ? null
+        : c.km > 0 ? { label: 'view this day →', action: () => this.lookupDay('year', i, c.date, label) }
+        : withId.length === 1 ? { label: 'view this day →', action: () => { window.location.href = './activity/' + withId[0].id; } }
+        : withId.length > 1 ? { label: 'view this day →', action: () => this.setState({ dayDrill: { from: 'year', key: i, date: c.date, label, state: 'sessions', sessions: withId } }) }
+        : null);
       if (dt.getMonth() !== lastMonth && row <= 1) { lastMonth = dt.getMonth(); months.push({ x: col * P, y: 1, label: M[dt.getMonth()] }); }
     });
     const w = (col + 1) * P + 4, H = TOP + 7 * P;

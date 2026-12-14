@@ -136,12 +136,15 @@ try {
     return r.length === 5 && [...r].every((x) => x.textContent.includes("Strength"));
   }, null, { timeout: 10000 });
   assert.ok(page.url().includes("type=strength_training"), "the type filter is mirrored into the URL");
-  // strength rows are PLAIN: no link, no compare toggle, nothing focusable
+  // strength rows open their own page (activity-detail), but never join a
+  // comparison — /compare is for runs
   const inert = await page.evaluate(() => ({
-    links: document.querySelectorAll(".arch-row a").length,
+    hrefs: [...document.querySelectorAll(".arch-row a")].map((a) => a.getAttribute("href")),
     toggles: document.querySelectorAll(".arch-row .cmp-toggle").length,
   }));
-  assert.deepStrictEqual(inert, { links: 0, toggles: 0 }, "non-run rows carry no controls");
+  assert.strictEqual(inert.toggles, 0, "non-run rows join no comparison");
+  assert.strictEqual(inert.hrefs.length, 5, "every strength row is a link: " + JSON.stringify(inert.hrefs));
+  assert.ok(inert.hrefs.every((h) => /^\.\/activity\/\d+$/.test(h)), "…to its session page: " + JSON.stringify(inert.hrefs));
 
   step = "name search";
   await page.click("button.scope-chip:has-text('Runs')");

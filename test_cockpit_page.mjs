@@ -62,7 +62,11 @@ const TELEMETRY = {
     { date: "2026-07-27", kind: "strength", type: "strength_training", min: 59, hr: 116 },  // Wk 2's planned rest day
     { date: "2026-08-03", kind: "other", type: "hiking", min: 120, hr: null },              // a run day too → split; in the race week
     { date: "2026-08-10", kind: "cross", type: "indoor_cycling", min: 45, hr: 140 },        // run-free (index 362)
-    { date: "2026-08-11", kind: "strength", type: "strength_training", min: 59, hr: 116 },  // a run day too → split
+    { date: "2026-08-11", kind: "strength", type: "strength_training", min: 59, hr: 116, id: 7111 },  // a run day too → split
+    // activity-detail: sessions that name their archived activity
+    { date: "2026-07-23", kind: "other", type: "rowing", min: 20, hr: 130, id: 7061 },       // run-free, two sessions (index 344)
+    { date: "2026-07-23", kind: "other", type: "elliptical", min: 25, hr: 140, id: 7062 },
+    { date: "2026-07-25", kind: "other", type: "elliptical", min: 40, hr: 150, id: 7080 },   // run-free, one session (index 346)
   ],
 };
 TELEMETRY.heatmapKm[364 - 15] = 0;      // 2026-07-28, the missed day
@@ -501,16 +505,19 @@ try {
     await page.locator("#ck-week button.ck-day.is-run[data-tip^='Tue 11 Aug']").click();
     assert.match(await page.innerText("#ck-week .ck-detail"), /5 km · 6:00 \/km · HR 150/, "no archive: a run day still opens what the page holds");
     assert.strictEqual(await page.locator(".ck-link, .ck-runlink").filter({ hasText: "Open run" }).count(), 0, "no archive: no Open run");
+    assert.strictEqual(await page.locator("#ck-week a.ck-sslink").count(), 0, "no archive: a session is no link");
     await ctx.close();
   }
   {
     // the archive faked in the browser: one run on 11 and 12 Aug, two on race day
-    const asked = [];
+    const asked = [], urls = [];
     const archive = async (page) => {
       await page.route("**/api/status", (r) => r.fulfill({ json: { syncing: false, lastSync: null, lastResult: null, ingestFed: false, archive: true } }));
+      await page.route(/\/activity\/\d+$/, (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>activity</title>" }));
       await page.route(/\/api\/archive\/activities\?/, (r) => {
         const from = new URL(r.request().url()).searchParams.get("from");
         asked.push(from);
+        urls.push(r.request().url());
         const runs = { "2026-08-12": [{ activityId: 812, name: "Easy", distanceM: 6000 }],
           "2026-08-11": [{ activityId: 811, name: "Easy", distanceM: 5000 }],
           "2026-08-09": [{ activityId: 901, name: "Lakeside Half", distanceM: 21100 }, { activityId: 902, name: "Cool-down", distanceM: 1500 }] }[from] || [];
@@ -532,6 +539,8 @@ try {
     assert.strictEqual(await tue.getAttribute("aria-expanded"), "true", "a run day's bar opens the run in place");
     const panel = await page.innerText("#ck-week .ck-detail");
     assert.match(panel, /Tue 11 Aug\n+Run · 5 km · 6:00 \/km · HR 150/, "with its line");
+    assert.deepStrictEqual(await page.locator("#ck-week .ck-detail a.ck-sslink").evaluateAll((as) => as.map((a) => a.getAttribute("href"))),
+      ["./activity/7111"], "the day's lift opens its own page");
     assert.ok(await page.locator("#ck-week .ck-detail svg.ck-splits").count(), "and its splits");
     assert.strictEqual(await card(page), null, "the click put the day's card away");
     assert.strictEqual(asked.length, 0, "opening a run day looks nothing up");
@@ -558,6 +567,29 @@ try {
     await page.focus('#ck-year svg[aria-label^="Training days"]');
     await page.keyboard.press("ArrowLeft");
     assert.match(await page.innerText("#ck-year [data-card='heat']"), /Sun 9 Aug/, "the keys walk on across it");
+
+    step = "session links: year, two sessions";
+    await page.keyboard.press("Escape");                    // the keys pinned a card over the cells
+    await yearCell(344).click();
+    await page.locator("#ck-year button.pop-drill").click();
+    await page.waitForSelector("#ck-year .ck-yd-run", { timeout: 5000 });
+    assert.deepStrictEqual(await page.locator("#ck-year .ck-yd-run").evaluateAll((as) => as.map((a) => a.getAttribute("href"))),
+      ["./activity/7062", "./activity/7061"], "a day of two sessions offers both, longest first as everywhere");
+    assert.match(await page.innerText("#ck-year .ck-yd"), /Thu 23 Jul · 2 sessions/);
+    await page.locator("#ck-year .ck-yd-x").click();
+    step = "session links: year, one session";
+    await yearCell(346).click();
+    await page.locator("#ck-year button.pop-drill").click();
+    await page.waitForURL(/\/activity\/7080$/, { timeout: 10000, waitUntil: "commit" });
+    await ctx.close();
+
+    step = "run links: year, a run day with a session";
+    ({ ctx, page } = await openAt(browser, "2026-08-12", WIDE, errs, false, archive));
+    const seen = urls.length;
+    await page.locator("#ck-year rect[data-hb='heat']").nth(363).click();
+    await page.locator("#ck-year button.pop-drill").click();
+    await page.waitForURL(/\/run\/811$/, { timeout: 10000, waitUntil: "commit" });
+    assert.ok(urls.slice(seen).some((u) => u.includes("type=running")), "a run day still looks up its run: " + urls.slice(seen));
     await ctx.close();
 
     step = "run links: race day";

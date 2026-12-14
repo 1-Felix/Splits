@@ -430,11 +430,11 @@ class Component extends DCLogic {
             measure('pace', run && km > 0 && a.durationS ? this.fmtPace(Math.round(a.durationS / km)) : null),
             measure('hr', a.avgHr != null ? String(a.avgHr) : null),
           ],
-          // only run rows carry a link and a compare toggle; other activities
-          // render as plain rows — no focusable no-op controls (spec 4.x)
-          link: run ? [{ href: './run/' + a.activityId, name,
-                         aria: name + ', ' + date + (km != null ? ', ' + km.toFixed(1) + ' km' : '') + '. Open the run.' }] : [],
-          plain: run ? [] : [{ name }],
+          // every row opens its page — a run its run page, anything else its
+          // session page (activity-detail); only runs carry a compare toggle
+          link: [{ href: (run ? './run/' : './activity/') + a.activityId, name,
+                   aria: name + ', ' + date + (km != null ? ', ' + km.toFixed(1) + ' km' : '') + (run ? '. Open the run.' : '. Open the session.') }],
+          plain: [],
           // add-interval-lens: the label is the friendlier read when present
           // (e.g. "5×1 km"); otherwise the bare shape word is still worth a
           // chip, but "steady" carries no news — the type badge already says Run

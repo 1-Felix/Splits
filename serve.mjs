@@ -23,6 +23,7 @@ import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hashPlan, validatePlanText } from "./plan-io.mjs";
 import { validateRunPayload, bankRun, validateRhrPayload, bankRhr } from "./ingest-store.mjs";
+import { isRunType } from "./sport-kinds.js";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const PORT = Number(process.env.PORT) || 8000;
@@ -528,6 +529,22 @@ function getArchiveActivity(db, id) {
       lensVersion = iv.lens_version;
     }
   } catch { /* no run_intervals table in this archive */ }
+  // activity-detail: a session's page shows how fresh that day began — the
+  // day's wellness row, renamed columns, never derived. Runs never get it, so
+  // their response stays byte-identical. SELECT * for the plan card's reason:
+  // a v1 table (no v5 columns) or none at all must not cost the response.
+  let day;
+  if (!isRunType(r.type_key)) {
+    try {
+      const w = db.prepare("SELECT * FROM daily_wellness WHERE date = ?")
+        .get(String(r.start_time_local || "").slice(0, 10));
+      if (w) {
+        const d = {};
+        for (const [key, col] of DAY_COLUMNS) if (w[col] != null) d[key] = w[col];
+        if (Object.keys(d).length) day = d;
+      }
+    } catch { /* no daily_wellness table in this archive */ }
+  }
   return {
     ...archiveSummaryRow(r),
     maxHr: r.max_hr,
@@ -537,8 +554,14 @@ function getArchiveActivity(db, id) {
     bests,
     ...(map ? { map } : {}),
     ...(intervals ? { intervals, lensVersion } : {}),
+    ...(day ? { day } : {}),
   };
 }
+
+const DAY_COLUMNS = [
+  ["sleepScore", "sleep_score"], ["sleepHours", "sleep_hours"], ["restingHr", "resting_hr"],
+  ["hrvLastNight", "hrv_last_night"], ["hrvWeeklyAvg", "hrv_weekly_avg"], ["hrvStatus", "hrv_status"],
+];
 
 async function handleArchive(req, res, pathname, url) {
   if (req.method !== "GET") { json(req, res, 405, { ok: false, error: "use GET" }); return; }
@@ -930,11 +953,12 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    // clean page routes serve their component file directly; /run/:id is the
-    // one parameterised route (run-detail D6) — the page reads its id from
-    // location.pathname, never from the served filename
+    // clean page routes serve their component file directly; /run/:id and
+    // /activity/:id are the parameterised routes (run-detail D6) — each page
+    // reads its id from location.pathname, never from the served filename
     if (PAGES[pathname]) pathname = PAGES[pathname];
     else if (/^\/run\/\d+$/.test(pathname)) pathname = "/run.dc.html";
+    else if (/^\/activity\/\d+$/.test(pathname)) pathname = "/activity.dc.html";
 
     // ── data files come from the volume; everything else from the image ────────
     const baseDir = DATA_FILES.has(pathname) ? DATA_DIR : ROOT;

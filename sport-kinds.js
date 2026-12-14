@@ -10,6 +10,13 @@
 
 export const KINDS = ["strength", "cross", "other"];
 
+// A Garmin typeKey that is a run — the mirror of activity_archive._RUN_TYPE_SQL
+// (contains "run", not "cycling"). Everything else gets /activity/:id.
+export const isRunType = (type) => {
+  const t = String(type || "");
+  return t.includes("run") && !t.includes("cycling");
+};
+
 const FILL = new Map([["strength", "var(--kindStrength)"], ["cross", "var(--kindCross)"], ["other", "var(--kindOther)"]]);
 export const kindFill = (kind) => FILL.get(kind);
 

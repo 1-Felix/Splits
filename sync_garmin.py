@@ -1398,6 +1398,133 @@ GARMIN_DISTILL_VERSION = 1   # fix-distill-parity P2.4: the Garmin mirror of
                              # distilled contract or its inputs change meaning;
                              # runs_missing_distilled then re-lists every
                              # older-stamped run and the pass self-heals.
+SESSION_DISTILL_VERSION = 1  # activity-detail: the session document's contract.
+                             # Bump when a field, its source or the `more`
+                             # ignore rule changes; sessions_missing_distilled
+                             # then re-lists every older-stamped session.
+
+# The session document's named fields: (field, summary key, digits). 0 = int.
+_SESSION_FIELDS = (
+    ("durationS", "duration", 0), ("movingS", "movingDuration", 0),
+    ("kcal", "calories", 0), ("restKcal", "bmrCalories", 0),
+    ("avgHr", "averageHR", 0), ("maxHr", "maxHR", 0),
+    ("teAerobic", "aerobicTrainingEffect", 1), ("teAnaerobic", "anaerobicTrainingEffect", 1),
+    ("load", "activityTrainingLoad", 1),
+    ("modMin", "moderateIntensityMinutes", 0), ("vigMin", "vigorousIntensityMinutes", 0),
+    ("sweatMl", "waterEstimated", 0),
+    ("respAvg", "avgRespirationRate", 1), ("respMin", "minRespirationRate", 1),
+    ("respMax", "maxRespirationRate", 1),
+    ("stressAvg", "avgStress", 0), ("stressMax", "maxStress", 0),
+    ("distanceM", "distance", 0), ("avgSpeed", "averageSpeed", 2), ("maxSpeed", "maxSpeed", 2),
+    ("elevGain", "elevationGain", 0), ("elevLoss", "elevationLoss", 0),
+    ("elevMin", "minElevation", 1), ("elevMax", "maxElevation", 1),
+    ("tempMin", "minTemperature", 1), ("tempMax", "maxTemperature", 1),
+    # the summary's steps/min as Garmin gives it — only the single-sided
+    # *stream* directRunCadence is ever doubled
+    ("stepsAvg", "averageRunningCadenceInStepsPerMinute", 0),
+    ("stepsMax", "maxRunningCadenceInStepsPerMinute", 0),
+    ("bikeCadAvg", "averageBikingCadenceInRevPerMinute", 0),
+    ("bikeCadMax", "maxBikingCadenceInRevPerMinute", 0),
+    ("powerAvg", "avgPower", 0), ("powerMax", "maxPower", 0),
+    ("powerNorm", "normPower", 0), ("power20Min", "max20MinPower", 0),
+    ("tss", "trainingStressScore", 1), ("if", "intensityFactor", 2),
+    ("strokes", "strokes", 0), ("swolf", "averageSwolf", 0),
+    ("strokesPerLength", "avgStrokes", 1), ("lengths", "activeLengths", 0),
+    ("strokeDistM", "avgStrokeDistance", 2),
+    ("sets", "totalSets", 0), ("activeSets", "activeSets", 0), ("reps", "totalReps", 0),
+    ("vo2max", "vO2MaxValue", 0),
+)
+# Summary keys read by something other than _SESSION_FIELDS; with those and
+# the prefixes below they never reach `more`.
+_SESSION_SPECIAL_SOURCES = {"differenceBodyBattery", "trainingEffectLabel", "poolLength",
+                            "summarizedExerciseSets", "lapCount"}
+_SESSION_PREFIX_SOURCES = ("hrTimeInZone_", "powerTimeInZone_", "maxAvgPower_")
+
+
+def _num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _session_more_ignored(key: str) -> bool:
+    """`more` leaves out ids, timestamps and coordinates by NAME, so a field
+    Garmin adds later stays out without a list to maintain."""
+    return (key.endswith(("Id", "Timestamp")) or "Latitude" in key or "Longitude" in key
+            or key.startswith(_SESSION_PREFIX_SOURCES)
+            or key in _SESSION_SPECIAL_SOURCES
+            or any(key == src for _, src, _ in _SESSION_FIELDS))
+
+
+def _minutes_per_zone(summary: dict, prefix: str) -> list | None:
+    """[ceil(seconds/60) for zones 1–5], the run distiller's zone rule; None
+    when Garmin gave no zone time at all."""
+    raw = [summary.get(f"{prefix}{k}") for k in range(1, 6)]
+    if not any(_num(v) for v in raw):
+        return None
+    return [math.ceil(v / 60) if _num(v) else 0 for v in raw]
+
+
+def distill_session(summary: dict | None) -> dict | None:
+    """The session document (activity-detail design): every value Garmin's
+    summary measured, renamed, rounded, never estimated. Absent or zero values
+    are left out — except bbDelta, where 0 is a real reading. `more` carries
+    every other numeric summary field so nothing the watch recorded is hidden."""
+    if not summary:
+        return None
+    doc: dict = {"kind": "session"}
+    kind = session_kind((summary.get("activityType") or {}).get("typeKey"))
+    if kind:
+        doc["cockpitKind"] = kind
+    for field, src, digits in _SESSION_FIELDS:
+        v = summary.get(src)
+        if _num(v) and v != 0:
+            doc[field] = int(round(v)) if digits == 0 else round(v, digits)
+    zones = _minutes_per_zone(summary, "hrTimeInZone_")
+    if zones:
+        doc["zoneMin"] = zones
+        if "durationS" in doc:
+            doc["underZ1Min"] = max(0, round(doc["durationS"] / 60) - sum(zones))
+    label = summary.get("trainingEffectLabel")
+    if isinstance(label, str) and label and label != "UNKNOWN":
+        doc["teLabel"] = label
+    bb = summary.get("differenceBodyBattery")
+    if _num(bb):
+        doc["bbDelta"] = int(round(bb))
+    curve = []
+    for key, v in summary.items():
+        if key.startswith("maxAvgPower_") and key[12:].isdigit() and _num(v) and v:
+            curve.append([int(key[12:]), int(round(v))])
+    if curve:
+        doc["powerCurve"] = sorted(curve)
+    pzones = _minutes_per_zone(summary, "powerTimeInZone_")
+    if pzones:
+        doc["powerZoneMin"] = pzones
+    pool = summary.get("poolLength")
+    if _num(pool) and pool:
+        doc["poolLengthM"] = round(pool / 100, 1)   # centimetres (unitOfPoolLength factor 100)
+    exercises = []
+    for e in summary.get("summarizedExerciseSets") or []:
+        if not isinstance(e, dict):
+            continue
+        ex = {"category": e.get("category") or "UNKNOWN"}
+        if e.get("subCategory"):
+            ex["subCategory"] = e["subCategory"]
+        for k in ("sets", "reps"):
+            if _num(e.get(k)) and e[k]:   # 0 reps = the watch did not count them
+                ex[k] = int(e[k])
+        exercises.append(ex)
+    if exercises:
+        doc["exercises"] = exercises
+    laps = summary.get("lapCount")
+    if _num(laps) and laps > 1:
+        doc["laps"] = int(laps)
+    more = {k: (v if isinstance(v, int) else round(v, 2))
+            for k, v in summary.items()
+            if _num(v) and v != 0 and not _session_more_ignored(k)}
+    if more:
+        doc["more"] = more
+    return doc
+
+
 INTERVAL_FLOOR_DRIFT_GATE = 0.02   # add-interval-lens D6/Task 7b: a banked
                                    # work floor that has moved more than this
                                    # since the last pass makes every stored
@@ -1448,6 +1575,9 @@ def distill_step() -> None:
         distilled = _distill_pass(conn)
         if distilled:
             log(f"✓ distilled {distilled} runs (distill v{GARMIN_DISTILL_VERSION})")
+        sessions = _session_distill_pass(conn)
+        if sessions:
+            log(f"✓ distilled {sessions} sessions (session v{SESSION_DISTILL_VERSION})")
         _record_expectations(conn)  # re-ratchet with the fresh distills counted
     finally:
         conn.close()
@@ -1823,6 +1953,18 @@ def _streams_pass(conn) -> int:
     for aid in activity_archive.runs_missing_streams(conn):
         streams = distill_run_streams(activity_archive.detail_payload(conn, aid))
         if streams and activity_archive.write_streams(conn, aid, streams):
+            done += 1
+    return done
+
+
+def _session_distill_pass(conn) -> int:
+    """Write the session document for every session whose copy is missing or
+    older than SESSION_DISTILL_VERSION. Summary in, no network, idempotent."""
+    done = 0
+    for aid in activity_archive.sessions_missing_distilled(conn, SESSION_DISTILL_VERSION):
+        doc = distill_session(activity_archive.summary_payload(conn, aid))
+        if doc and activity_archive.write_distilled(
+                conn, aid, doc, version=SESSION_DISTILL_VERSION):
             done += 1
     return done
 

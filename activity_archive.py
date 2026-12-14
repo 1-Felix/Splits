@@ -1514,6 +1514,20 @@ def sessions_missing_streams(conn: sqlite3.Connection) -> list:
     return [r[0] for r in rows]
 
 
+def sessions_missing_distilled(conn: sqlite3.Connection, version: int) -> list:
+    """Sessions whose document is missing or below `version`, oldest first.
+    Unlike runs, nothing else makes a session document stale: it is read
+    from the summary alone."""
+    rows = conn.execute(
+        f"""SELECT a.activity_id FROM activities a
+            WHERE a.detail_json IS NOT NULL
+              AND {_SESSION_SQL}
+              AND (a.detail_distilled_json IS NULL OR a.distilled_version IS NULL
+                   OR a.distilled_version < ?)
+            ORDER BY a.start_time_local""", (version,)).fetchall()
+    return [r[0] for r in rows]
+
+
 def sessions_coverage(conn: sqlite3.Connection) -> dict:
     """The sessions line --verify-archive reports: sessions holding raw
     detail, how many have streams, how many have a session document."""

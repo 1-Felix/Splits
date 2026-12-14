@@ -61,6 +61,8 @@ const server = startServer(dataDir);
 
 // the newest fixture run carries the rep document — the run page's widest card
 const RUN_ID = 9101;
+// the fixture's strength session (activity-detail): its exercise table is the widest card
+const SESSION_ID = 9201;
 const ROUTES = [
   ["cockpit", "/", "#ck-strip"],
   ["progress", "/progress", "#sec-charts"],
@@ -68,6 +70,7 @@ const ROUTES = [
   ["compare", "/compare", ".card"],
   ["course", "/course", ".card"],
   ["run", "/run/" + RUN_ID, ".card"],
+  ["activity", "/activity/" + SESSION_ID, ".act-sets"],
 ];
 
 let browser;

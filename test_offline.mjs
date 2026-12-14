@@ -301,10 +301,10 @@ try {
   // else — including any other absolute URL inside a data: URI — still fails.
   const XMLNS = /\sxmlns(:\w+)?=(['"])https?:\/\/[^'"]*\2|%20xmlns(:\w+)?='https?:\/\/[^']*'/g;
   for (const f of ["Running Dashboard.dc.html", "progress.dc.html", "archive.dc.html",
-                   "compare.dc.html", "course.dc.html", "run.dc.html",
+                   "compare.dc.html", "course.dc.html", "run.dc.html", "activity.dc.html",
                    "dashboard.css", "topbar.js", "manifest.webmanifest",
                    "season.js", "season-rules.js", "cockpit-model.js", "cockpit-view.js", "cockpit-marks.js",
-                   "sport-kinds.js"]) {
+                   "sport-kinds.js", "activity-model.js"]) {
     const src = (await readFile(join(ROOT, f), "utf8")).replace(XMLNS, "");
     const m = src.match(/https?:\/\/[^\s"')]+/);
     assert.ok(!m, `${f} must contain no absolute http(s) subresource URL; found: ${m && m[0]}`);

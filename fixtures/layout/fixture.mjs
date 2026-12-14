@@ -289,6 +289,15 @@ const REP_DOC = {
   quality: { workDistM: 5000, workDurS: 1250, zone: "Z4" },
 };
 
+export const SESSION_DOC = {
+  kind: "session", cockpitKind: "strength", durationS: 2940, avgHr: 101, maxHr: 140, kcal: 239,
+  teAerobic: 0.7, load: 9.6, zoneMin: [7, 0, 0, 0, 0], underZ1Min: 42, sets: 18, reps: 162, sweatMl: 450,
+  exercises: [
+    { category: "HIP_RAISE", subCategory: "BARBELL_HIP_THRUST_WITH_BENCH", sets: 1, reps: 10 },
+    { category: "DEADLIFT", subCategory: "SINGLE_LEG_ROMANIAN_DEADLIFT_WITH_DUMBBELL", sets: 9, reps: 63 },
+    { category: "SHRUG", sets: 4, reps: 22 }, { category: "UNKNOWN", sets: 3, reps: 60 }],
+};
+
 export function buildFixtureArchive(dir) {
   const db = new DatabaseSync(join(dir, "activity-archive.db"));
   db.exec(`CREATE TABLE activities (
@@ -326,6 +335,15 @@ export function buildFixtureArchive(dir) {
     JSON.stringify(detailFor(16, 380, 143)), JSON.stringify(streamsFor(2.7, 143)));
   act.run(9103, "2026-07-11 06:45:00", "Fixture Easy Shakeout", 6020, 2280, 138, 150, 166, 30,
     JSON.stringify(detailFor(6, 372, 138)), JSON.stringify(streamsFor(2.9, 138)));
+
+  // a strength session (activity-detail): /activity/:id's widest card is the
+  // exercise table, so the newest session carries one with a long name
+  db.prepare(`INSERT INTO activities (activity_id, start_time_local, type_key, name, duration_s,
+      avg_hr, max_hr, summary_json, detail_json, first_seen_at, updated_at, detail_distilled_json,
+      detail_streams_json)
+    VALUES (9201, '2026-07-16 18:00:00', 'strength_training', 'Fixture Gym Evening', 2940, 101, 140,
+      '{}', '{}', 'x', 'x', ?, ?)`).run(JSON.stringify(SESSION_DOC),
+    JSON.stringify({ t: seq(295, (i) => i * 10), hr: seq(295, (i) => 95 + Math.round(12 * Math.sin(i / 14))) }));
 
   const met = db.prepare(`INSERT INTO run_metrics (activity_id, metrics_version,
       start_time_local, is_treadmill, best_1k_s, best_mile_s, best_5k_s, best_10k_s,

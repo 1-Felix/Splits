@@ -133,6 +133,17 @@ async function resolveRunId() {
   return null;
 }
 
+// /activity/:id (activity-detail): the newest session that is not a run.
+async function resolveSessionId() {
+  try {
+    const r = await fetch(`http://localhost:${PORT}/api/archive/activities?limit=50`);
+    if (!r.ok) return null;
+    const { isRunType } = await import("../sport-kinds.js");
+    return (await r.json()).activities.find((a) => !isRunType(a.type))?.activityId ?? null;
+  } catch { /* archive away */ }
+  return null;
+}
+
 // Track count of a section, or 0 when it is NOT A GRID at this width — the
 // map's own convention. A flex container still reports something for
 // grid-template-columns, so the display value is what decides.
@@ -274,6 +285,7 @@ try {
   } else if (mode === "layout") {
     const compareIds = await resolveCompareIds();
     const runId = await resolveRunId();
+    const sessionId = await resolveSessionId();
     if (!compareIds) check(LIVE, "/compare has two streamed runs to compare");
     if (!runId) check(LIVE, "/run has an archived run to render");
     // responsive-layout: "wide displays use the width they are given" — the
@@ -344,6 +356,8 @@ try {
         ["/course", COURSE, () => document.querySelector(".crs-tbl, .card") || /no course/i.test(document.body.innerText)],
         ...(runId ? [[`/run`, `http://localhost:${PORT}/run/${runId}`,
           () => document.querySelector(".rep-table, .card") || /Archive offline|not available/i.test(document.body.innerText)]] : []),
+        ...(sessionId ? [[`/activity`, `http://localhost:${PORT}/activity/${sessionId}`,
+          () => document.querySelector(".act-title") || /Archive offline|Unknown activity/i.test(document.body.innerText)]] : []),
       ];
       for (const [pgName, url, settled] of deepViews) {
         await page.goto(url, { waitUntil: "domcontentloaded" });
@@ -375,7 +389,8 @@ try {
     const cockpitBar = {};
     for (const [sel, props] of Object.entries(TOPBAR_PARITY)) cockpitBar[sel] = await read(page, sel, props);
     for (const [pgName, url] of [["progress", PROGRESS], ["archive", ARCHIVE], ["compare", COMPARE], ["course", COURSE],
-                                 ...(runId ? [["run", `http://localhost:${PORT}/run/${runId}`]] : [])]) {
+                                 ...(runId ? [["run", `http://localhost:${PORT}/run/${runId}`]] : []),
+                                 ...(sessionId ? [["activity", `http://localhost:${PORT}/activity/${sessionId}`]] : [])]) {
       await page.goto(url, { waitUntil: "domcontentloaded" });
       await page.waitForSelector("header.topbar", { timeout: 15000 });
       for (const [sel, props] of Object.entries(TOPBAR_PARITY)) {

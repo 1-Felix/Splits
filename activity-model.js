@@ -170,6 +170,49 @@ export function freshRows(day, bb) {
   return rows;
 }
 
+// What the session did to the athlete, in Garmin's words and numbers.
+export function effectRows(doc) {
+  if (!doc) return [];
+  const rows = [];
+  const join = (parts) => parts.filter(Boolean).join(" · ");
+  const te = join([has(doc.teAerobic) ? Number(doc.teAerobic).toFixed(1) + " aerobic" : null,
+    has(doc.teAnaerobic) ? Number(doc.teAnaerobic).toFixed(1) + " anaerobic" : null,
+    has(doc.teLabel) ? pretty(doc.teLabel) : null]);
+  if (te) rows.push({ k: "Training effect", v: te });
+  if (has(doc.load)) rows.push({ k: "Load", v: String(doc.load) });
+  const im = join([doc.modMin ? doc.modMin + " moderate" : null, doc.vigMin ? doc.vigMin + " vigorous" : null]);
+  if (im) rows.push({ k: "Intensity minutes", v: im });
+  const kc = join([has(doc.kcal) ? doc.kcal + " kcal" : null, has(doc.restKcal) ? doc.restKcal + " resting" : null]);
+  if (kc) rows.push({ k: "Calories", v: kc });
+  if (has(doc.sweatMl)) rows.push({ k: "Sweat (est.)", v: doc.sweatMl + " ml" });
+  if (has(doc.bbDelta)) rows.push({ k: "Body battery", v: signed(doc.bbDelta) });
+  return rows;
+}
+
+const count = (n, one, many) => (n ? n + " " + (n === 1 ? one : many) : "");
+
+// The strength block: the watch's totals and, when it recorded them, one row
+// per exercise. null when the watch counted nothing.
+export function setsModel(doc) {
+  if (!doc) return null;
+  const ex = Array.isArray(doc.exercises) ? doc.exercises : [];
+  if (!doc.sets && !doc.reps && !ex.length) return null;
+  const totals = [count(doc.sets, "set", "sets"), count(doc.reps, "rep", "reps")].filter(Boolean).join(" · ");
+  return {
+    total: (totals || "Exercises") + " — counted by the watch",
+    rows: ex.map((e) => ({ name: exerciseName(e.category, e.subCategory),
+      sets: count(e.sets, "set", "sets"), reps: count(e.reps, "rep", "reps") })),
+  };
+}
+
+const SWIM = [["poolLengthM", "Pool length", unit("m")], ["lengths", "Lengths", String],
+  ["strokes", "Strokes", String], ["swolf", "Swolf", String],
+  ["strokesPerLength", "Strokes per length", String], ["strokeDistM", "Stroke distance", unit("m")]];
+export function swimRows(doc) {
+  if (!doc) return [];
+  return SWIM.filter(([key]) => has(doc[key])).map(([key, k, fmt]) => ({ k, v: fmt(doc[key]) }));
+}
+
 // Garmin names a session "<place> <type>" ("Stuttgart Radfahren") or just its
 // type ("Indoor Cycling"); such a name says nothing the title does not.
 const GENERIC = ["radfahren", "gehen", "wandern", "laufen", "schwimmen", "freiwasserschwimmen",

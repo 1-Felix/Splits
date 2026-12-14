@@ -3,7 +3,7 @@
 import assert from "node:assert";
 import {
   typeLabel, facts, zoneBar, exerciseName, fieldRows, streamTracks, freshRows,
-  displayName, subtitle,
+  displayName, subtitle, effectRows, setsModel, swimRows,
 } from "./activity-model.js";
 
 // ── typeLabel ────────────────────────────────────────────────────────────────
@@ -100,5 +100,31 @@ assert.equal(subtitle({ startTimeLocal: "2026-12-11 18:05:00", durationS: 2940, 
   "Fri 11 Dec 2026 · 18:05 · 49 min · Training 🙂");
 assert.equal(subtitle({ startTimeLocal: "2026-07-12 09:30:00", durationS: 5400, name: "Stuttgart Radfahren" }),
   "Sun 12 Jul 2026 · 09:30 · 1 h 30 min");
+
+// ── effectRows ───────────────────────────────────────────────────────────────
+assert.deepEqual(effectRows({ teAerobic: 3.7, teAnaerobic: 2.1, teLabel: "AEROBIC_BASE", load: 164.8,
+  modMin: 5, vigMin: 45, kcal: 667, restKcal: 127, sweatMl: 1141, bbDelta: -12 }), [
+  { k: "Training effect", v: "3.7 aerobic · 2.1 anaerobic · Aerobic base" },
+  { k: "Load", v: "164.8" }, { k: "Intensity minutes", v: "5 moderate · 45 vigorous" },
+  { k: "Calories", v: "667 kcal · 127 resting" }, { k: "Sweat (est.)", v: "1141 ml" },
+  { k: "Body battery", v: "−12" }]);
+assert.deepEqual(effectRows({ vigMin: 3, bbDelta: 0 }), [
+  { k: "Intensity minutes", v: "3 vigorous" }, { k: "Body battery", v: "0" }]);
+assert.deepEqual(effectRows(null), []);
+
+// ── setsModel ────────────────────────────────────────────────────────────────
+assert.deepEqual(setsModel(strength), { total: "18 sets · 162 reps — counted by the watch", rows: [] });
+assert.deepEqual(setsModel({ sets: 1, exercises: [{ category: "UNKNOWN", sets: 1 },
+  { category: "SQUAT", subCategory: "GOBLET_SQUAT", sets: 3, reps: 1 }] }), {
+  total: "1 set — counted by the watch", rows: [
+    { name: "Not named", sets: "1 set", reps: "" }, { name: "Goblet squat", sets: "3 sets", reps: "1 rep" }] });
+assert.equal(setsModel({ avgHr: 100 }), null, "nothing counted → no sets block");
+assert.equal(setsModel(null), null);
+
+// ── swimRows ─────────────────────────────────────────────────────────────────
+assert.deepEqual(swimRows({ poolLengthM: 50, lengths: 9, strokes: 115, swolf: 50, strokesPerLength: 12.8 }), [
+  { k: "Pool length", v: "50 m" }, { k: "Lengths", v: "9" }, { k: "Strokes", v: "115" },
+  { k: "Swolf", v: "50" }, { k: "Strokes per length", v: "12.8" }]);
+assert.deepEqual(swimRows({ avgHr: 120 }), []);
 
 console.log("test_activity_model: ok");

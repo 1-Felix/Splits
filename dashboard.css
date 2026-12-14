@@ -496,6 +496,35 @@
 
 .timeline { display: flex; flex-direction: column; gap: 0; }
 
+/* ---- activity page (/activity/:id): one column, the run page's width ----
+   A session's page: what it was, four numbers, heart rate on zones, the
+   type's own block, how fresh the day began, what it did — then everything
+   the watch recorded. Colours: zone ramp for intensity, kind token for the
+   swatch only, series tokens for tracks. */
+.act-titlerow { display: flex; align-items: center; gap: var(--sp-2); }
+.act-swatch   { width: 12px; height: 12px; border-radius: 3px; flex: none; display: inline-block; }
+.act-title    { font-size: var(--fs-xl); font-weight: var(--fw-extrabold); letter-spacing: -.02em; line-height: 1.1; min-width: 0; overflow-wrap: anywhere; }
+.act-sub      { font-size: var(--fs-sm); color: var(--sub); font-weight: var(--fw-medium); margin-top: var(--sp-1); overflow-wrap: anywhere; }
+.act-facts    { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-4); }
+.act-fact-v   { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+.act-fact-k   { font-size: var(--fs-xs); color: var(--sub); font-weight: var(--fw-semibold); margin-top: 1px; }
+.act-note     { margin-top: var(--sp-3); padding: var(--sp-3); border: 1px dashed var(--faint); border-radius: var(--r-md); color: var(--sub); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.act-zbar     { display: flex; height: 14px; border-radius: var(--r-sm); overflow: hidden; gap: 1px; margin: var(--sp-2) 0 var(--sp-1); }
+.act-zbar i   { display: block; min-width: 2px; }
+.act-zlegend  { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); color: var(--sub); font-weight: var(--fw-semibold); }
+.act-zlegend b { color: var(--ink); font-weight: var(--fw-bold); }
+.act-chart    { margin-top: var(--sp-2); }
+.act-trace    { max-width: 420px; }
+.act-sets-total { font-size: var(--fs-sm); color: var(--sub); font-weight: var(--fw-semibold); margin-bottom: var(--sp-2); }
+.act-ex       { display: grid; grid-template-columns: minmax(0, 1fr) auto 64px; gap: var(--sp-3); align-items: baseline; padding: var(--sp-1) 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.act-ex-name  { min-width: 0; overflow-wrap: anywhere; }
+.act-ex-n     { text-align: right; color: var(--sub); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.act-ex-n:last-child { color: var(--ink); }
+.act-dl       { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 var(--sp-6); }
+.act-dl > div { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-1) 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); min-width: 0; }
+.act-dl dt    { color: var(--sub); font-weight: var(--fw-semibold); min-width: 0; overflow-wrap: anywhere; }
+.act-dl dd    { font-weight: var(--fw-bold); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
 /* ============================================================================
    THE PERSISTENT CHROME (mobile-chrome)
 

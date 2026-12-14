@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Served at the parameterised route /activity/:id (one level deep), so relative
+     URLs must resolve from the ROOT — scripts, nav links, and API fetches all
+     go through this base. -->
+<base href="/">
+<!-- React is vendored and pinned to 18.3.1 exactly as on run.dc.html: loaded
+     ahead of support.js so the dc-runtime finds window.React already present. -->
+<script src="./vendor/react.production.min.js"></script>
+<script src="./vendor/react-dom.production.min.js"></script>
+<script src="./support.js"></script>
+<!-- shared topbar behavior (module = deferred): window.SplitsTopbar is set
+     before support.js mounts on DOMContentLoaded — no default-theme flash -->
+<script type="module" src="./topbar.js"></script>
+<title>Activity — SPLITS</title>
+<!-- installable shell (mobile-chrome): crossorigin="use-credentials" sends the
+     SSO cookie, without which the proxy 401s the manifest. -->
+<link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="./vendor/icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="./vendor/icons/apple-touch-180.png">
+<meta name="theme-color" content="#F5F6F2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="./dashboard.css">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg,#F5F6F2)}
+  ::-webkit-scrollbar{height:9px;width:9px}
+  ::-webkit-scrollbar-thumb{background:var(--line);border-radius:var(--r-md)}
+</style>
+</helmet>
+
+<div class="app-root" style="{{ rootStyle }}">
+<div aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">{{ liveText }}</div>
+<div class="page-shell act-page">
+
+  <!-- ===== TOP BAR ===== -->
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:var(--sp-3)">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">SPLITS</span></div>
+      <div class="brand-rule"></div>
+      <div class="topbar-title">Session detail</div>
+    </div>
+    <div class="topbar-actions">
+      <nav aria-label="Pages" style="display:flex;gap:var(--sp-1);align-items:center;padding:var(--sp-1);border:1px solid var(--line);border-radius:var(--r-pill)">
+        <sc-for list="{{ nav }}" as="n" hint-placeholder-count="2">
+          <a href="{{ n.href }}" aria-current="{{ n.aria }}" style="{{ n.style }}">{{ n.label }}</a>
+        </sc-for>
+      </nav>
+      <div style="display:flex;gap:var(--sp-2);align-items:center;padding:var(--sp-1);border:1px solid var(--line);border-radius:var(--r-pill)">
+        <sc-for list="{{ themes }}" as="t" hint-placeholder-count="3">
+          <button onClick="{{ t.pick }}" title="{{ t.name }}" aria-label="{{ t.aria }}" aria-pressed="{{ t.on }}" class="theme-swatch" style="width:22px;height:22px;border-radius:50%;border:2px solid {{ t.ring }};background:{{ t.swatch }};cursor:pointer;padding:0"></button>
+        </sc-for>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== NOT-READY STATES: loading / archive offline / unknown id ===== -->
+  <sc-for list="{{ notReady }}" as="nr" hint-placeholder-count="0">
+    <div class="card" style="margin-bottom:var(--sp-4);border-top-style:{{ nr.border }};border-top-color:{{ nr.rule }}">
+      <div style="font-size:var(--fs-base);font-weight:700;color:{{ nr.color }}">{{ nr.title }}</div>
+      <div style="font-size:var(--fs-sm);color:var(--sub);font-weight:500;margin-top:var(--sp-1);line-height:1.5">{{ nr.body }}</div>
+    </div>
+  </sc-for>
+
+  <sc-for list="{{ page }}" as="pg" hint-placeholder-count="0">
+
+  <!-- ===== HEADER: what it was, when, and four numbers ===== -->
+  <div class="card act-head">
+    <div class="act-titlerow">
+      <sc-for list="{{ pg.swatch }}" as="sw" hint-placeholder-count="0"><i class="act-swatch" style="background:{{ sw.fill }}" aria-hidden="true"></i></sc-for>
+      <h1 class="act-title">{{ pg.title }}</h1>
+    </div>
+    <div class="act-sub">{{ pg.sub }}</div>
+    <sc-for list="{{ pg.facts }}" as="fs" hint-placeholder-count="0">
+      <div class="act-facts">
+        <sc-for list="{{ fs.rows }}" as="f" hint-placeholder-count="4">
+          <div class="act-fact"><div class="act-fact-v figure">{{ f.v }}</div><div class="act-fact-k">{{ f.k }}</div></div>
+        </sc-for>
+      </div>
+    </sc-for>
+    <sc-for list="{{ pg.pending }}" as="pd" hint-placeholder-count="0">
+      <div class="act-note">{{ pd.t }}</div>
+    </sc-for>
+  </div>
+
+  <!-- ===== HEART RATE on the athlete's own zone bands ===== -->
+  <sc-for list="{{ pg.hr }}" as="h" hint-placeholder-count="0">
+    <div class="card" id="act-hr">
+      <div class="card-title">Heart rate</div>
+      <div class="card-sub" style="margin-bottom:var(--sp-2)">{{ h.sub }}</div>
+      {{ h.chart }}
+    </div>
+  </sc-for>
+
+  <!-- ===== TIME IN ZONES, including the time under Z1 ===== -->
+  <sc-for list="{{ pg.zones }}" as="zb" hint-placeholder-count="0">
+    <div class="card" id="act-zones">
+      <div class="card-title">{{ zb.title }}</div>
+      <div class="act-zbar" role="img" aria-label="{{ zb.aria }}">
+        <sc-for list="{{ zb.segs }}" as="s" hint-placeholder-count="3"><i style="flex-grow:{{ s.min }};background:{{ s.color }}"></i></sc-for>
+      </div>
+      <div class="act-zlegend">
+        <sc-for list="{{ zb.segs }}" as="s" hint-placeholder-count="3"><span>{{ s.label }} <b>{{ s.minLabel }}</b></span></sc-for>
+      </div>
+    </div>
+  </sc-for>
+
+  <!-- ===== THE TYPE'S OWN BLOCK: route, sets, power or swim ===== -->
+  <sc-for list="{{ pg.type }}" as="ty" hint-placeholder-count="0">
+    <div class="card" id="act-type">
+      <div class="card-head" style="margin-bottom:var(--sp-2)">
+        <div>
+          <div class="card-title">{{ ty.title }}</div>
+          <div class="card-sub">{{ ty.sub }}</div>
+        </div>
+        <div class="scope-row" style="margin:0">
+          <sc-for list="{{ ty.modes }}" as="tm" hint-placeholder-count="0"><button class="scope-chip" aria-pressed="{{ tm.on }}" onClick="{{ tm.pick }}">{{ tm.label }}</button></sc-for>
+        </div>
+      </div>
+      <sc-for list="{{ ty.trace }}" as="tc" hint-placeholder-count="0"><div class="act-trace">{{ tc.chart }}</div></sc-for>
+      <sc-for list="{{ ty.charts }}" as="c" hint-placeholder-count="0">
+        <div class="act-chart">
+          <div class="label" style="font-size:var(--fs-xs)">{{ c.label }}</div>
+          {{ c.chart }}
+        </div>
+      </sc-for>
+      <sc-for list="{{ ty.sets }}" as="st" hint-placeholder-count="0">
+        <div class="act-sets">
+          <div class="act-sets-total">{{ st.total }}</div>
+          <sc-for list="{{ st.rows }}" as="r" hint-placeholder-count="0">
+            <div class="act-ex"><span class="act-ex-name">{{ r.name }}</span><span class="act-ex-n">{{ r.sets }}</span><span class="act-ex-n">{{ r.reps }}</span></div>
+          </sc-for>
+        </div>
+      </sc-for>
+      <sc-for list="{{ ty.bars }}" as="zb" hint-placeholder-count="0">
+        <div class="act-chart">
+          <div class="label" style="font-size:var(--fs-xs)">{{ zb.title }}</div>
+          <div class="act-zbar" role="img" aria-label="{{ zb.aria }}">
+            <sc-for list="{{ zb.segs }}" as="s" hint-placeholder-count="3"><i style="flex-grow:{{ s.min }};background:{{ s.color }}"></i></sc-for>
+          </div>
+          <div class="act-zlegend">
+            <sc-for list="{{ zb.segs }}" as="s" hint-placeholder-count="3"><span>{{ s.label }} <b>{{ s.minLabel }}</b></span></sc-for>
+          </div>
+        </div>
+      </sc-for>
+      <sc-for list="{{ ty.stats }}" as="sx" hint-placeholder-count="0">
+        <dl class="act-dl">
+          <sc-for list="{{ sx.rows }}" as="r" hint-placeholder-count="3"><div><dt>{{ r.k }}</dt><dd>{{ r.v }}</dd></div></sc-for>
+        </dl>
+      </sc-for>
+    </div>
+  </sc-for>
+
+  <!-- ===== HOW FRESH: that day's sleep, HRV, resting HR, body battery ===== -->
+  <sc-for list="{{ pg.fresh }}" as="fr" hint-placeholder-count="0">
+    <div class="card" id="act-fresh">
+      <div class="card-title" style="margin-bottom:var(--sp-2)">How fresh you were</div>
+      <dl class="act-dl">
+        <sc-for list="{{ fr.rows }}" as="r" hint-placeholder-count="3"><div><dt>{{ r.k }}</dt><dd>{{ r.v }}</dd></div></sc-for>
+      </dl>
+    </div>
+  </sc-for>
+
+  <!-- ===== EFFECT: what the session did ===== -->
+  <sc-for list="{{ pg.effect }}" as="ef" hint-placeholder-count="0">
+    <div class="card" id="act-effect">
+      <div class="card-title" style="margin-bottom:var(--sp-2)">Effect</div>
+      <dl class="act-dl">
+        <sc-for list="{{ ef.rows }}" as="r" hint-placeholder-count="3"><div><dt>{{ r.k }}</dt><dd>{{ r.v }}</dd></div></sc-for>
+      </dl>
+    </div>
+  </sc-for>
+
+  <!-- ===== EVERYTHING THE WATCH RECORDED: every stream, every value ===== -->
+  <sc-for list="{{ pg.all }}" as="al" hint-placeholder-count="0">
+    <div class="card" id="act-all">
+      <div class="card-title">Everything the watch recorded</div>
+      <div class="card-sub" style="margin-bottom:var(--sp-2)">{{ al.sub }}</div>
+      <sc-for list="{{ al.readout }}" as="ro" hint-placeholder-count="0">
+        <div class="{{ ro.cls }}">
+          <sc-for list="{{ ro.cells }}" as="c" hint-placeholder-count="6"><span><span class="ro-k">{{ c.k }}</span> {{ c.v }}</span></sc-for>
+        </div>
+      </sc-for>
+      <sc-for list="{{ al.note }}" as="nt" hint-placeholder-count="0"><div class="act-note" style="margin:0 0 var(--sp-3)">{{ nt.t }}</div></sc-for>
+      <sc-for list="{{ al.tracks }}" as="tk" hint-placeholder-count="0">
+        <div class="act-track">
+          <div class="label act-track-label" style="font-size:var(--fs-xs)">{{ tk.label }}</div>
+          {{ tk.chart }}
+        </div>
+      </sc-for>
+      <sc-for list="{{ al.fields }}" as="fl" hint-placeholder-count="0">
+        <dl class="act-dl act-fields">
+          <sc-for list="{{ fl.rows }}" as="r" hint-placeholder-count="6"><div><dt>{{ r.k }}</dt><dd>{{ r.v }}</dd></div></sc-for>
+        </dl>
+      </sc-for>
+    </div>
+  </sc-for>
+
+  </sc-for>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1100,&quot;height&quot;:1600}}">
+class Component extends DCLogic {
+  // theme + nav come from topbar.js; the id comes from location.pathname,
+  // never from the served filename (as on run.dc.html)
+  state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper',
+            data: null, act: null, streams: null, streamsStatus: 'loading', traceMap: true, cross: null };
+
+  tb() { return window.SplitsTopbar; }
+  chartW() { const t = this.tb(); return t && t.chartCssWidth ? t.chartCssWidth() : null; }
+  setTheme = (name) => { this.tb() && this.tb().persistTheme(name); this.setState({ theme: name }); };
+
+  activityId() {
+    const m = /^\/activity\/(\d+)$/.exec(window.location.pathname);
+    return m ? m[1] : null;
+  }
+
+  // Module URLs resolve against the document, not the runtime's compiled
+  // script: Chromium resolves a bare import() inside it against a stale
+  // origin after a same-site navigation (archive-browser gotcha).
+  load(path) { return import(new URL(path, document.baseURI).href); }
+
+  componentDidMount() {
+    if (this.tb() && this.tb().watchWidth) this._unwatchW = this.tb().watchWidth(this);
+    this.load('./chart-core.js').then((m) => { this._cc = m; this.setState({}); }).catch(() => {});
+    this.load('./chart-view.js').then((m) => { this._cv = m; this.setState({}); }).catch(() => {});
+    this.load('./intensity.js').then((m) => { this._iz = m; this.setState({}); }).catch(() => {});
+    this.load('./activity-model.js').then((m) => { this._am = m; this.setState({}); }).catch(() => {});
+    this.load('./running-data.js').then((m) => { if (m && m.athleteData) this.setState({ data: m.athleteData }); }).catch(() => {});
+    const id = this.activityId();
+    if (!id) { this.setState({ act: { status: 'unknown' } }); return; }
+    Promise.all([
+      fetch('./api/archive/activities/' + id).then((r) => {
+        if (!r.ok) throw new Error(r.status === 503 ? 'offline' : r.status === 404 ? 'unknown' : 'status ' + r.status);
+        return r.json();
+      }),
+      this.load('./sport-kinds.js'),
+    ]).then(([act, sk]) => {
+      // a run opened here (the archive links treadmill and trail runs this
+      // way) belongs on the run page — replace, so Back skips this hop
+      if (sk.isRunType(act.type)) { window.location.replace('./run/' + id); return; }
+      this._sk = sk;
+      this.setState({ act: { status: 'ready', act } });
+    }).catch((err) => this.setState({ act: { status: String((err && err.message) || err) } }));
+    fetch('./api/archive/activities/' + id + '/streams')
+      .then((r) => { if (!r.ok) throw new Error(r.status === 503 ? 'offline' : 'none'); return r.json(); })
+      .then((s) => this.setState({ streams: s, streamsStatus: 'ready' }))
+      .catch((err) => this.setState({ streamsStatus: String((err && err.message) || err) }));
+  }
+
+  // one crosshair through every track of the stack (the run page's pattern):
+  // pointer x in viewBox units → the nearest sample on the shared time axis
+  moveCross = (vbX) => {
+    const cc = this._cc, S = this.state.streams;
+    if (!cc || !S || !this._xScale) return;
+    const c = cc.crosshairAt(this._xScale, S.t, vbX);
+    if (c && c.i !== this.state.cross) this.setState({ cross: c.i });
+  };
+  leaveCross = () => this.setState({ cross: null });
+  crossKey = (e) => {
+    const S = this.state.streams;
+    if (!S || !Array.isArray(S.t)) return;
+    const n = S.t.length;
+    const step = Math.max(1, Math.round(n / 100));
+    const cur = this.state.cross == null ? 0 : this.state.cross;
+    if (e.key === 'ArrowRight') { e.preventDefault && e.preventDefault(); this.setState({ cross: Math.min(n - 1, cur + step) }); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault && e.preventDefault(); this.setState({ cross: Math.max(0, cur - step) }); }
+    else if (e.key === 'Escape') { this.setState({ cross: null }); }
+  };
+
+  // y-domain floors per stream: wide enough that sensor jitter stays small,
+  // narrow enough that a real change reads (unknown streams get the minimum)
+  static SPAN = { hr: 40, v: 5, gap: 5, cad: 20, bcad: 20, scad: 10, pwr: 120, elev: 40, vs: 1,
+                  kcal: 4, bb: 20, resp: 10, stress: 30, temp: 5, res: 5, pc: 10 };
+
+  allBlock(doc, S, xs, cc, cv, am, R) {
+    const tracks = xs ? am.streamTracks(S) : [];
+    const fields = am.fieldRows(doc);
+    if (!tracks.length && !fields.length) return null;
+    const colors = ['var(--series1)', 'var(--series2)', 'var(--series3)', 'var(--series4)'];
+    const num = (v) => (Number.isInteger(v) ? String(v) : (Math.round(v * 10) / 10).toFixed(1));
+    const out = { sub: '', tracks: [], readout: [], note: [], fields: fields.length ? [{ rows: fields }] : [] };
+    if (tracks.length) {
+      this._xScale = cc.sharedXScale(xs, 600, 46, 10, this.chartW());
+      const ci = this.state.cross;
+      const defs = tracks.map((t, i) => {
+        const isInt = t.values.every((v) => v == null || Number.isInteger(v));
+        return {
+          id: 'act-all-' + t.key, h: 76, height: '64px', unit: t.unit || null,
+          ariaLabel: t.label + ' over the session. Arrow keys to move the crosshair.',
+          policy: { minSpan: Component.SPAN[t.key] || 1, tickCount: 3, fmt: isInt ? cc.fmt.int : cc.fmt.n1 },
+          series: [{ key: t.key, name: t.label, color: colors[i % colors.length], values: t.values, width: 1.3 }],
+          hover: { onMove: this.moveCross, onLeave: this.leaveCross, onKey: this.crossKey },
+        };
+      });
+      const specs = cc.multiTrackSpec(defs, { values: xs, fmt: this.minFmt, cssW: this.chartW(),
+        cross: ci != null ? { i: ci } : null });
+      out.tracks = specs.map((spec, i) => ({ label: tracks[i].label, chart: cv.renderChart(spec, R) }));
+      out.sub = tracks.length + (tracks.length === 1 ? ' stream' : ' streams') + ', sample by sample — move along any track to read them all at one moment';
+      if (ci != null && ci < xs.length) {
+        const cells = [{ k: 'at', v: cc.fmt.clock(xs[ci]) }];
+        for (const t of tracks) {
+          const v = t.values[ci];
+          cells.push({ k: t.label, v: v == null ? '—' : num(v) + (t.unit ? ' ' + t.unit : '') });
+        }
+        out.readout = [{ cls: 'chart-readout chart-readout--live', cells }];
+        this._live = cells.map((c) => c.k + ' ' + c.v).join(', ');
+      } else {
+        out.readout = [{ cls: 'chart-readout chart-readout--idle',
+          cells: [{ k: 'at', v: '—' }].concat(tracks.slice(0, 2).map((t) => ({ k: t.label, v: '—' }))) }];
+        this._live = '';
+      }
+    } else if (this.state.streamsStatus === 'offline') {
+      out.note = [{ t: 'Archive offline — the sample streams can’t be loaded right now.' }];
+    } else if (this.state.streamsStatus === 'loading') {
+      out.note = [{ t: 'Loading the sample streams…' }];
+    }
+    return out;
+  }
+
+  // a minutes axis: sessions are read by elapsed time, never by distance
+  minFmt(s) { return Math.round(s / 60) + ' min'; }
+
+  zoneBlock(title, segs) {
+    return {
+      title,
+      aria: title + ': ' + segs.map((s) => s.label + ' ' + s.min + ' min').join(', '),
+      segs: segs.map((s) => ({ min: s.min, label: s.label, minLabel: s.min + '′',
+        color: s.z ? 'var(--z' + s.z + ')' : 'var(--faint)' })),
+    };
+  }
+
+  // the first type block that applies: the route, the sets, the power, the swim
+  typeBlock(act, doc, S, xs, cc, cv, am, R, title) {
+    const has = (c) => Array.isArray(c) && c.some((x) => x != null);
+    const cssW = this.chartW();
+    const pz = doc && Array.isArray(doc.powerZoneMin) ? am.zoneBar({ zoneMin: doc.powerZoneMin, underZ1Min: 0 }) : null;
+    const powerBars = pz && pz.length ? [this.zoneBlock('Time in power zones', pz)] : [];
+    if (S && xs && has(S.lat) && has(S.lon)) {
+      const mapMeta = act.map || null;
+      const proj = mapMeta ? cc.projectTrackMercator(S.lat, S.lon, mapMeta) : cc.projectTrack(S.lat, S.lon, 300, 300);
+      if (proj) {
+        const size = proj.size || 300;
+        const tiles = mapMeta && this.state.traceMap ? cc.tileLayout(mapMeta).map((t) => ({
+          href: 'api/archive/tiles/' + t.z + '/' + t.x + '/' + t.y + '.png', px: t.px, py: t.py,
+        })) : null;
+        const defs = [];
+        if (am.recorded(S.v)) defs.push({ id: 'act-route-speed', label: 'Speed', h: 76, height: '64px',
+          ariaLabel: 'Speed over the session.', policy: { minSpan: 5, tickCount: 3, fmt: cc.fmt.int }, unit: 'km/h',
+          series: [{ key: 'v', name: 'Speed', color: 'var(--series1)', width: 1.3,
+            values: S.v.map((x) => (x == null ? null : Math.round(x * 36) / 10)) }] });
+        if (am.recorded(S.elev)) defs.push({ id: 'act-route-elev', label: 'Elevation', h: 76, height: '64px',
+          ariaLabel: 'Elevation over the session.', policy: { minSpan: 40, tickCount: 3, fmt: cc.fmt.int }, unit: 'm',
+          series: [{ key: 'elev', name: 'Elevation', color: 'var(--series4)', values: S.elev, width: 1.3 }] });
+        const specs = defs.length ? cc.multiTrackSpec(defs, { values: xs, fmt: this.minFmt, cssW }) : [];
+        return {
+          title: mapMeta ? 'The route' : 'The route, as a shape',
+          sub: mapMeta ? 'Basemap © OpenStreetMap contributors — tiles served from this archive'
+                       : 'No basemap yet — a coming sync fetches it',
+          modes: mapMeta ? [
+            { label: 'map', on: String(!!this.state.traceMap), pick: () => this.setState({ traceMap: true }) },
+            { label: 'shape', on: String(!this.state.traceMap), pick: () => this.setState({ traceMap: false }) },
+          ] : [],
+          trace: [{ chart: cv.renderTrace(proj, R, { w: size, h: size, pin: null, tiles, ariaLabel: 'GPS trace of this ' + title.toLowerCase() }) }],
+          charts: specs.map((spec, i) => ({ label: defs[i].label, chart: cv.renderChart(spec, R) })),
+          sets: [], bars: powerBars, stats: [],
+        };
+      }
+    }
+    const sets = am.setsModel(doc);
+    if (sets) {
+      return { title: 'Sets', sub: '', modes: [], trace: [], charts: [], sets: [sets], bars: [], stats: [] };
+    }
+    const hasCurve = doc && Array.isArray(doc.powerCurve) && doc.powerCurve.length > 1;
+    if (hasCurve || powerBars.length) {
+      const dur = (s) => (s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : +(s / 3600).toFixed(1) + ' h');
+      const charts = [];
+      if (hasCurve) {
+        const curve = doc.powerCurve;
+        const spec = cc.buildSpec({
+          id: 'act-power', ariaLabel: 'Best average power for each duration, ' + dur(curve[0][0]) + ' to ' + dur(curve[curve.length - 1][0]) + '.',
+          frame: { w: 600, h: 160, cssW }, height: '150px',
+          x: { kind: 'point', labels: curve.map(([s]) => dur(s)) },
+          y: { policy: { minSpan: 50, tickCount: 4, fmt: cc.fmt.int }, label: 'W' },
+          series: [{ key: 'pc', name: 'Best power', color: 'var(--series1)', values: curve.map(([, w]) => w), marks: ['line', 'dots'], width: 1.6 }],
+          hover: {}, hoverPoints: [],
+        });
+        charts.push({ label: 'Power curve', chart: cv.renderChart(spec, R) });
+      }
+      return { title: 'Power', sub: hasCurve ? 'The best average you held for each duration' : '',
+        modes: [], trace: [], sets: [], stats: [], charts,
+        bars: powerBars };
+    }
+    const swim = am.swimRows(doc);
+    if (swim.length) {
+      return { title: 'Swim', sub: '', modes: [], trace: [], charts: [], sets: [], bars: [], stats: [{ rows: swim }] };
+    }
+    return null;
+  }
+
+  pageModel(act, cc, cv, am, R) {
+    const doc = act.detail && act.detail.kind === 'session' ? act.detail : null;
+    const S = this.state.streamsStatus === 'ready' ? this.state.streams : null;
+    const xs = S && Array.isArray(S.t) && S.t.length > 1 ? S.t : null;
+    const D = this.state.data;
+    const sk = this._sk;
+    const has = (c) => Array.isArray(c) && c.some((x) => x != null);
+    const pg = {};
+    pg.title = am.typeLabel(act.type, doc && doc.cockpitKind);
+    const fill = doc && sk ? sk.kindFill(doc.cockpitKind) : null;
+    pg.swatch = fill ? [{ fill }] : [];
+    pg.sub = am.subtitle(act);
+    const facts = am.facts(doc || { avgHr: act.avgHr, maxHr: act.maxHr }, act.type);
+    pg.facts = facts.length ? [{ rows: facts }] : [];
+    pg.pending = act.detail ? [] : [{ t: 'This session isn’t processed yet — the next sync adds its details.' }];
+
+    // heart rate on the watch's own zone edges — the same edges Garmin's
+    // time-in-zones uses, so the curve and the bar below cannot disagree
+    pg.hr = [];
+    if (xs && am.recorded(S.hr)) {
+      const floors = this._iz ? this._iz.zoneFloors(D) : null;
+      const top = (D && D.profile && D.profile.maxHR) || (floors ? floors[4] + 15 : null);
+      const spans = floors ? floors.map((lo, k) => ({
+        lo, hi: k < 4 ? floors[k + 1] : top, color: 'var(--z' + (k + 1) + ')', opacity: 0.16,
+      })) : [];
+      const [spec] = cc.multiTrackSpec([{ id: 'act-hr-track', h: 120, height: '108px',
+        ariaLabel: 'Heart rate over the whole session' + (floors ? ', on your zone bands' : '') + '.',
+        policy: { minSpan: 40, tickCount: 4, fmt: cc.fmt.int }, unit: 'bpm', spans,
+        series: [{ key: 'hr', name: 'HR', color: 'var(--series2)', values: S.hr, width: 1.6 }] }],
+        { values: xs, fmt: this.minFmt, cssW: this.chartW() });
+      pg.hr = [{ sub: 'The whole session, sample by sample' + (floors ? ' — bands are your zones' : ''),
+                 chart: cv.renderChart(spec, R) }];
+    }
+
+    const zb = am.zoneBar(doc);
+    pg.zones = zb && zb.length ? [this.zoneBlock('Time in zones', zb)] : [];
+
+    const type = this.typeBlock(act, doc, S, xs, cc, cv, am, R, pg.title);
+    pg.type = type ? [type] : [];
+
+    const fresh = am.freshRows(act.day, S && S.bb);
+    pg.fresh = fresh.length ? [{ rows: fresh }] : [];
+    const effect = am.effectRows(doc);
+    pg.effect = effect.length ? [{ rows: effect }] : [];
+
+    const all = this.allBlock(doc, S, xs, cc, cv, am, R);
+    pg.all = all ? [all] : [];
+    return pg;
+  }
+
+  renderVals() {
+    const tv = (this.tb() ? this.tb().THEMES : {})[this.state.theme] || {}; const rootStyle = {};
+    for (const k in tv) rootStyle['--' + k] = tv[k];
+    Object.assign(rootStyle, { background:'var(--bg)', color:'var(--ink)', fontFamily:"'Archivo', system-ui, sans-serif" });
+    const themes = this.tb() ? this.tb().themePicker(this.state.theme, this.setTheme) : [];
+    const nav = this.tb() ? this.tb().navModel('activity') : [];
+    const cc = this._cc, cv = this._cv, am = this._am, R = window.React;
+
+    let notReady = [];
+    let page = [];
+    this._live = '';
+    const st = this.state.act;
+    // a not-ready state is not data: its rule is dashed, and nothing is red
+    if (!st || st.status === 'loading') {
+      notReady = [{ title: 'Loading activity…', body: 'Fetching this session from the archive.', color: 'var(--sub)', rule: 'var(--faint)', border: 'dashed' }];
+    } else if (st.status === 'offline') {
+      notReady = [{ title: 'Archive offline', body: 'This session lives in the activity archive, which isn’t reachable right now. The rest of SPLITS keeps working — try again once the archive volume is back.', color: 'var(--ink)', rule: 'var(--faint)', border: 'dashed' }];
+    } else if (st.status !== 'ready') {
+      notReady = [{ title: 'Unknown activity', body: 'No archived activity has this id. The archive, the year grid and the week link here from their own pages.', color: 'var(--ink)', rule: 'var(--faint)', border: 'dashed' }];
+    } else if (cc && cv && am && R) {
+      page = [this.pageModel(st.act, cc, cv, am, R)];
+    } else {
+      notReady = [{ title: 'Loading…', body: 'Preparing the chart engine.', color: 'var(--sub)', rule: 'var(--faint)', border: 'dashed' }];
+    }
+    return { rootStyle, themes, nav, notReady, page, liveText: this._live };
+  }
+}
+</script>
+</body>
+</html>

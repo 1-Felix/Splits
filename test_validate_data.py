@@ -130,3 +130,12 @@ def test_other_sessions_are_optional_and_shaped():
     for entry in bad:
         assert _errors(today="2026-12-03", otherSessions=[entry]) != [], entry
     assert _errors(today="2026-12-03", otherSessions={"date": "2026-12-01"}) != [], "must be a list"
+
+
+def test_other_sessions_may_name_their_activity():
+    ok = {"date": "2026-12-01", "kind": "strength", "type": "strength_training", "min": 59, "hr": 116}
+    assert _errors(today="2026-12-03", otherSessions=[{**ok, "id": 5}]) == []
+    assert _errors(today="2026-12-03", otherSessions=[ok]) == [], "old telemetry without ids"
+    for bad in ("5", True, 0, -3, 5.0, None):
+        assert _errors(today="2026-12-03", otherSessions=[{**ok, "id": bad}]) != [], bad
+    assert _errors(today="2026-12-03", otherSessions=[{**ok, "id": 5, "foo": 1}]) != []

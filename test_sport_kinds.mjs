@@ -2,7 +2,7 @@
 // each kind's label and fill, a session's card line, and the per-day index
 // that skips anything malformed.
 import assert from "node:assert";
-import { KINDS, kindFill, sessionLabel, sessionLine, sessionsByDate } from "./sport-kinds.js";
+import { KINDS, isRunType, kindFill, sessionLabel, sessionLine, sessionsByDate } from "./sport-kinds.js";
 
 const S = (date, kind, min, type, hr = 120) => ({ date, kind, type, min, hr });
 
@@ -54,5 +54,19 @@ assert.deepEqual(idx.get("2026-12-01").map((s) => [s.kind, s.min]), [["cross", 4
 assert.equal(idx.get("2026-11-02")[0].hr, null);
 assert.equal(sessionsByDate(undefined, "2026-11-02", "2026-12-03").size, 0, "absent is empty");
 assert.equal(sessionsByDate({ date: "2026-12-01" }, "2026-11-02", "2026-12-03").size, 0, "not a list is empty");
+
+// activity-detail: a session that names its activity keeps the id; one
+// without an id gets no key, and a malformed id costs the entry
+const withId = sessionsByDate([{ date: "2026-12-11", kind: "other", type: "elliptical", min: 45, hr: 155, id: 77 }], "2026-12-01", "2026-12-31");
+assert.equal(withId.get("2026-12-11")[0].id, 77);
+const noId = sessionsByDate([S("2026-12-11", "other", 45, "elliptical", 155)], "2026-12-01", "2026-12-31");
+assert.ok(!("id" in noId.get("2026-12-11")[0]), "no id, no key");
+assert.equal(sessionsByDate([{ ...S("2026-12-11", "other", 45, "elliptical"), id: "77" }], "2026-12-01", "2026-12-31").size, 0);
+
+// isRunType mirrors activity_archive._RUN_TYPE_SQL: contains "run", not "cycling"
+for (const t of ["running", "treadmill_running", "trail_running"]) assert.equal(isRunType(t), true, t);
+for (const t of ["cycling", "indoor_cycling", "strength_training", "elliptical", undefined, null, ""]) {
+  assert.equal(isRunType(t), false, String(t));
+}
 
 console.log("test_sport_kinds: ok");

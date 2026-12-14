@@ -57,13 +57,26 @@ def test_other_sessions_in_the_window(sg):
         act("2026-10-21", "multi_sport", 4920),
         act("2026-10-21", "cycling", 1740, 115, parentId=99),     # a multisport leg: never double-counted
     ])
-    assert out == [
+    assert [{k: v for k, v in s.items() if k != "id"} for s in out] == [
         {"date": "2025-10-22", "kind": "other", "type": "hiking", "min": 120, "hr": None},
         {"date": "2026-10-19", "kind": "cross", "type": "indoor_cycling", "min": 49, "hr": 153},
         {"date": "2026-10-20", "kind": "strength", "type": "strength_training", "min": 59, "hr": 116},
         {"date": "2026-10-21", "kind": "other", "type": "multi_sport", "min": 82, "hr": None},
     ]
-    assert [list(s) for s in out] == [["date", "kind", "type", "min", "hr"]] * 4
+    assert [list(s) for s in out] == [["date", "kind", "type", "min", "hr", "id"]] * 4
+
+
+def test_each_session_names_its_activity(sg):
+    """activity-detail: the cockpit links a session straight to its page."""
+    out = sg.fetch_other_sessions([
+        {**act("2026-10-20", "strength_training", 3540, 116), "activityId": 21_700_000_001},
+        {**act("2026-10-19", "indoor_cycling", 2929.2), "activityId": None},
+        {**act("2026-10-18", "elliptical", 2700), "activityId": True},
+        {**act("2026-10-17", "strength_training", 1800), "activityId": 5, "splitsShelf": True},
+    ])
+    assert [s.get("id") for s in out] == [None, None, None, 21700000001]
+    assert all("id" not in s for s in out[:3]), "no int id, no key"
+    # a Health Connect shelf session has no session document, so no page
 
 
 def test_a_runs_only_history_adds_nothing(sg):

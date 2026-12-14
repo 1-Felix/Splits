@@ -141,6 +141,17 @@ function makeArchive(dir) {
     6000.0, 2100.0, 151, 160, 167.0, 0.0, raw, raw, null, null);
   ins.run(15, "2025-03-30 10:00:00", "running", "Unanalysed Sunday",
     5000.0, 1800.0, 139, 149, 164.0, 20.0, raw, raw, null, null);
+  // activity-detail: that day's sleep and HRV ride beside a session. raw_json
+  // carries the marker so a leak of the whole row would show.
+  db.exec(`CREATE TABLE daily_wellness (
+    date TEXT PRIMARY KEY, resting_hr INTEGER, hrv INTEGER, sleep_hours REAL,
+    raw_json TEXT NOT NULL, updated_at TEXT NOT NULL, sleep_score INTEGER,
+    hrv_last_night INTEGER, hrv_weekly_avg INTEGER, hrv_status TEXT)`);
+  const wel = db.prepare(`INSERT INTO daily_wellness (date, resting_hr, hrv, sleep_hours,
+    raw_json, updated_at, sleep_score, hrv_last_night, hrv_weekly_avg, hrv_status)
+    VALUES (?, ?, ?, ?, ?, 'x', ?, ?, ?, ?)`);
+  wel.run("2025-06-01", 48, 60, 7.4, raw, 81, 62, 58, "BALANCED");
+  wel.run("2025-03-10", 50, 55, 6.9, raw, 70, 55, 57, "BALANCED");
   db.exec(`CREATE TABLE run_metrics (
     activity_id      INTEGER PRIMARY KEY REFERENCES activities(activity_id),
     metrics_version  INTEGER NOT NULL,
@@ -292,12 +303,39 @@ function makeBareArchive(dir) {
   db.close();
 }
 
+// activity-detail (Review Focus 4): serve opens the archive read-only and
+// never migrates — a v1 wellness table or none at all must still answer 200.
+function makeSessionArchive(dir, wellness) {
+  const db = new DatabaseSync(join(dir, "activity-archive.db"));
+  db.exec(`CREATE TABLE activities (
+    activity_id INTEGER PRIMARY KEY, start_time_local TEXT NOT NULL, type_key TEXT,
+    name TEXT, distance_m REAL, duration_s REAL, avg_hr INTEGER, max_hr INTEGER,
+    avg_cadence REAL, elevation_gain_m REAL, summary_json TEXT NOT NULL,
+    detail_json TEXT, detail_fetched_at TEXT, first_seen_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL, detail_distilled_json TEXT)`);
+  const ins = db.prepare(`INSERT INTO activities (activity_id, start_time_local, type_key,
+      name, duration_s, avg_hr, max_hr, summary_json, first_seen_at, updated_at)
+    VALUES (?, ?, ?, 'Gym', 3600.0, 110, 140, '{}', 'x', 'x')`);
+  ins.run(30, "2025-06-01 18:00:00", "strength_training");
+  ins.run(31, "2025-06-02 18:00:00", "strength_training");
+  if (wellness) {
+    db.exec(`CREATE TABLE daily_wellness (date TEXT PRIMARY KEY, resting_hr INTEGER,
+      hrv INTEGER, sleep_hours REAL, raw_json TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+    db.prepare(`INSERT INTO daily_wellness VALUES ('2025-06-01', 49, 61, 7.1, '{}', 'x')`).run();
+  }
+  db.close();
+}
+
 const dataDir = await mkdtemp(join(tmpdir(), "splits-archive-test-"));
 const emptyDir = await mkdtemp(join(tmpdir(), "splits-archive-empty-"));
 const bareDir = await mkdtemp(join(tmpdir(), "splits-archive-bare-"));
 const brokenDir = await mkdtemp(join(tmpdir(), "splits-archive-broken-"));
 makeArchive(dataDir);
 makeBareArchive(bareDir);
+const v1Dir = await mkdtemp(join(tmpdir(), "splits-archive-v1-"));
+const noWellDir = await mkdtemp(join(tmpdir(), "splits-archive-nowell-"));
+makeSessionArchive(v1Dir, true);
+makeSessionArchive(noWellDir, false);
 // provisioned-but-unusable: the file exists, SQLite can't read it → 503
 await writeFile(join(brokenDir, "activity-archive.db"), "this is not a database");
 const dbPath = join(dataDir, "activity-archive.db");
@@ -309,12 +347,17 @@ const Bmissing = "http://localhost:" + (PORT + 1); // no archive anywhere → 50
 const Boverride = "http://localhost:" + (PORT + 2); // SPLITS_ARCHIVE_DIR override
 const Bbare = "http://localhost:" + (PORT + 3);    // pre-metrics archive (no run_metrics table)
 const Bbroken = "http://localhost:" + (PORT + 4);  // corrupt archive file → 503
+const PORT_SESSIONS = 8196 + (Number(process.env.SPLITS_TEST_PORT_OFFSET) || 0);
+const Bv1 = "http://localhost:" + PORT_SESSIONS;          // v1-only daily_wellness
+const BnoWell = "http://localhost:" + (PORT_SESSIONS + 1); // no daily_wellness table
 
 const server = startServer(PORT, { SPLITS_DATA_DIR: dataDir });
 const serverMissing = startServer(PORT + 1, { SPLITS_DATA_DIR: emptyDir });
 const serverOverride = startServer(PORT + 2, { SPLITS_DATA_DIR: emptyDir, SPLITS_ARCHIVE_DIR: dataDir });
 const serverBare = startServer(PORT + 3, { SPLITS_DATA_DIR: bareDir });
 const serverBroken = startServer(PORT + 4, { SPLITS_DATA_DIR: brokenDir });
+const serverV1 = startServer(PORT_SESSIONS, { SPLITS_DATA_DIR: v1Dir });
+const serverNoWell = startServer(PORT_SESSIONS + 1, { SPLITS_DATA_DIR: noWellDir });
 
 const list = (base, qs = "") => fetch(base + "/api/archive/activities" + qs);
 const byId = (base, id) => fetch(base + "/api/archive/activities/" + id);
@@ -341,6 +384,8 @@ try {
   await waitReady(Boverride, serverOverride.errRef);
   await waitReady(Bbare, serverBare.errRef);
   await waitReady(Bbroken, serverBroken.errRef);
+  await waitReady(Bv1, serverV1.errRef);
+  await waitReady(BnoWell, serverNoWell.errRef);
 
   // ── listing: newest-first promoted rows ────────────────────────────────────
   const all = await (await list(B)).json();
@@ -424,6 +469,25 @@ try {
   assert.strictEqual((await undistilled.json()).detail, null, "undistilled run → null detail");
   const strength = await (await byId(B, 30)).json();
   assert.strictEqual(strength.detail, null, "non-run → null detail");
+
+  // ── activity-detail: a session carries that day's sleep and HRV ───────────
+  assert.deepStrictEqual(strength.day, { sleepScore: 81, sleepHours: 7.4, restingHr: 48,
+    hrvLastNight: 62, hrvWeeklyAvg: 58, hrvStatus: "BALANCED" },
+    "the day's wellness row, renamed columns, nothing derived");
+  const runOnWellnessDay = await (await byId(B, 10)).json();
+  assert.ok(!("day" in runOnWellnessDay), "a run response never gains day");
+  const v1 = await byId(Bv1, 30);
+  assert.strictEqual(v1.status, 200, "a v1 wellness table still serves");
+  assert.deepStrictEqual((await v1.json()).day, { restingHr: 49, sleepHours: 7.1 },
+    "missing v5 columns are absent, not null");
+  assert.ok(!("day" in await (await byId(Bv1, 31)).json()), "no wellness row → no day");
+  const noWell = await byId(BnoWell, 30);
+  assert.strictEqual(noWell.status, 200, "no daily_wellness table still serves");
+  assert.ok(!("day" in await noWell.json()), "no table → no day");
+  const page = await fetch(B + "/activity/30");
+  assert.strictEqual(page.status, 200, "/activity/:id is routed");
+  assert.match(page.headers.get("content-type") || "", /text\/html/);
+  assert.ok((await page.text()).includes("<title>Activity"), "the session page is served");
 
   // ── interval lens (add-interval-lens): the stored document, verbatim ──────
   const repRun = await (await byId(B, REP_RUN_ID)).json();
@@ -695,6 +759,10 @@ try {
   serverOverride.kill();
   serverBare.kill();
   serverBroken.kill();
+  serverV1.kill();
+  serverNoWell.kill();
+  await rm(v1Dir, { recursive: true, force: true }).catch(() => {});
+  await rm(noWellDir, { recursive: true, force: true }).catch(() => {});
   await rm(dataDir, { recursive: true, force: true }).catch(() => {});
   await rm(emptyDir, { recursive: true, force: true }).catch(() => {});
   await rm(bareDir, { recursive: true, force: true }).catch(() => {});

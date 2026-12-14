@@ -82,9 +82,14 @@ export function renderCockpit(R, m, o) {
     const rs = runsOn(date);
     return rs.length ? rs.map((r) => peek(r, W, from, true)) : [runLink(from, date, label)];
   };
-  // a day's other sessions, one line each, for a phone that has no hover card
-  const sessionLines = (list) => (list || []).map((s, i) => h("p", { key: "ss" + i, className: "ck-dt-line ck-num" },
-    h("i", { className: "ck-yr-sw", style: { background: kindFill(s.kind) } }), sessionLine(s)));
+  // a day's other sessions, one line each, for a phone that has no hover card;
+  // one that names its archived activity opens that activity's page
+  const sessionLines = (list) => (list || []).map((s, i) => {
+    const kids = [h("i", { key: "sw", className: "ck-yr-sw", style: { background: kindFill(s.kind) } }), sessionLine(s)];
+    return Number.isInteger(s.id) && o.archive
+      ? h("a", { key: "ss" + i, href: "./activity/" + s.id, className: "ck-dt-line ck-num ck-sslink" }, ...kids)
+      : h("p", { key: "ss" + i, className: "ck-dt-line ck-num" }, ...kids);
+  });
   const runDetail = (key, d, W, from) => h("div", { key: "dt", id: "ck-dt-" + key.replace(/[^\w-]/g, ""), className: "ck-detail" },
     h("p", { className: "ck-dt-head" }, d.label), ...runsIn(d.date, d.label, W, from), ...sessionLines(d.sessions));
   const detail = (key, det, head, run, W, sessions) => {

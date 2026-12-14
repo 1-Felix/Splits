@@ -343,7 +343,8 @@ def test_build_data_carries_other_sessions_after_the_heatmap(t3):
     keys = list(data)
     assert keys[keys.index("heatmapKm") + 1] == "otherSessions"
     assert data["otherSessions"] == [
-        {"date": "2026-10-20", "kind": "strength", "type": "strength_training", "min": 59, "hr": 116}], "shelf runs add nothing"
+        {"date": "2026-10-20", "kind": "strength", "type": "strength_training", "min": 59, "hr": 116,
+         "id": 77}], "shelf runs add nothing"
     sg.validate(data)
 
 

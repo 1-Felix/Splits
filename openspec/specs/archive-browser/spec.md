@@ -82,20 +82,21 @@ explicit empty state, never a blank or broken list.
 - **THEN** the page renders an explicit "no matches" state and the filters
   remain usable
 
-### Requirement: Run rows navigate to the run's page; other rows are not interactive
+### Requirement: Every row opens its activity's page
 
 Rows for running activities SHALL navigate to that run's `/run/<activityId>`
-page when activated. Rows for non-run activities SHALL render as plain,
-non-interactive rows — no focusable controls that do nothing.
+page when activated. Rows for every other activity SHALL navigate to that
+activity's `/activity/<activityId>` page. Only run rows SHALL carry the
+comparison control.
 
 #### Scenario: Opening an archived run
 - **WHEN** the viewer activates a run row
 - **THEN** the browser navigates to that run's page
 
-#### Scenario: A strength session is a plain row
-- **WHEN** the list shows a non-run activity
-- **THEN** its row is not focusable as a control and activating it does
-  nothing
+#### Scenario: Opening a strength session
+- **WHEN** the viewer activates a strength session's row
+- **THEN** the browser navigates to `/activity/<activityId>`, and the row
+  offers no comparison toggle
 
 ### Requirement: The archive page degrades honestly when the archive is unreachable
 

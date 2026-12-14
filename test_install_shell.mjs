@@ -47,8 +47,8 @@ try {
   await waitReady(server.errRef);
 
   const pages = (await readdir(ROOT)).filter((f) => /\.dc\.html$/.test(f)).sort();
-  // /run/:id is the one nested route; its <base href="/"> must keep the manifest at the root
-  const paths = [...pages.map((f) => "/" + encodeURIComponent(f)), "/run/1"];
+  // /run/:id and /activity/:id are the nested routes; their <base href="/"> must keep the manifest at the root
+  const paths = [...pages.map((f) => "/" + encodeURIComponent(f)), "/run/1", "/activity/1"];
   assert.ok(paths.length >= 7, "six pages plus /run/1; found " + JSON.stringify(paths));
 
   browser = await chromium.launch();

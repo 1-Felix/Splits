@@ -422,3 +422,95 @@ pruning cannot inflate the scored count past the population of streamed runs.
 - **WHEN** a `run_intervals` row exists whose activity row has been pruned
 - **THEN** interval coverage does not count it, and `scored` cannot exceed the
   number of streamed runs
+
+### Requirement: Session sample streams are stored like run streams
+Every archived activity that is not a run and not a shelf row SHALL gain a
+stored sample stream in `activities.detail_streams_json`, distilled from its
+stored raw payload by a pure distiller: the run stream's columns plus every
+further numeric Garmin metric the payload carries (calories, body battery,
+respiration, stress, temperature, resistance, bike and swim cadence, vertical
+speed), and any metric it does not know under `extra` keyed by Garmin's own
+name. Non-numeric samples SHALL be stored as null and a column with no value
+SHALL be dropped. A run's stored stream SHALL be untouched by this pass.
+
+#### Scenario: A lift gains its stream
+- **WHEN** the sync archives a strength session's raw detail
+- **THEN** the same sync stores its stream, with heart rate per sample
+
+#### Scenario: An unknown metric is kept
+- **WHEN** a session's payload carries a metric the distiller does not name
+- **THEN** its stream carries that column under `extra` with Garmin's key
+
+#### Scenario: Runs are not restreamed
+- **WHEN** the session stream pass runs over an archive holding runs
+- **THEN** every run's stored stream is byte-identical to before
+
+### Requirement: Every session has a stored session document
+Every archived activity that is not a run and not a shelf row SHALL gain a
+distilled session document (`kind: "session"`) from its stored summary, with
+a recorded version, recomputed when the version changes. A field SHALL be
+present only when Garmin recorded a non-zero number for it (`bbDelta` keeps
+0); it carries the cockpit's kind, the time in each heart-rate zone and under
+the first (only when heart rate was recorded), the training effect, the power curve and power zones, the pool
+length in metres, the exercises the watch counted (sets and reps only when
+non-zero; an unnamed exercise as `UNKNOWN`), the laps when more than one, and
+every remaining numeric summary measurement under `more`. Identifiers,
+timestamps and coordinates SHALL NOT be copied.
+
+#### Scenario: A lift's document
+- **WHEN** a strength session's summary counts 18 sets and 162 reps over two
+  named exercises and one unnamed
+- **THEN** its document carries `sets: 18`, `reps: 162` and three exercises,
+  the unnamed one as `UNKNOWN`
+
+#### Scenario: Absent is absent
+- **WHEN** a summary records no power
+- **THEN** the document carries no power field, not a zero
+
+#### Scenario: No strap, no zones
+- **WHEN** a ride's summary has no average heart rate and 0 seconds in every
+  zone
+- **THEN** its document carries no zones and no time under the first
+
+#### Scenario: A type edited in Garmin
+- **WHEN** an activity that was distilled as a session is re-typed to a run, or
+  the other way round
+- **THEN** the next distil pass rewrites its document as the new type's
+
+#### Scenario: Recomputed on a version change
+- **WHEN** the session document version is raised
+- **THEN** the next distil pass rewrites every session's document and no
+  run's detail
+
+### Requirement: Sessions with GPS get a map
+The map pass SHALL fetch map records for sessions with GPS in their stream as
+it does for runs, within the same per-run budget, runs first.
+
+#### Scenario: A ride gains its map
+- **WHEN** an outdoor ride's stream carries coordinates and the budget allows
+- **THEN** the ride gains a stored map record and its tiles
+
+#### Scenario: Runs come first
+- **WHEN** the budget is smaller than the runs and sessions waiting for maps
+- **THEN** every waiting run is mapped before any session
+
+### Requirement: Session coverage is reported
+The archive verification mode SHALL report, beside the run coverage, the
+sessions holding raw detail, the sessions holding a stream, the sessions
+holding a session document, and the GPS sessions holding a map. Run coverage
+figures SHALL count runs only.
+
+#### Scenario: Verification after a sync
+- **WHEN** verification runs after a sync that streamed and distilled every
+  session
+- **THEN** it reports equal session streamed, detailed and document counts,
+  and the run map count is unchanged by mapped sessions
+
+### Requirement: Course calibration reads runs only
+The course lens's calibration SHALL mine only runs' stored streams. A session
+stream SHALL never enter the calibration.
+
+#### Scenario: A ride's grade data stays out
+- **WHEN** an archived ride holds a stream with speed, grade-adjusted speed and
+  elevation
+- **THEN** the calibration's observations are the same as without that ride

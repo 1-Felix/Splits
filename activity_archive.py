@@ -1421,11 +1421,14 @@ def runs_missing_distilled(conn: sqlite3.Connection,
                            AND a.distilled_at IS NOT NULL
                            AND w.fetched_at > a.distilled_at)"""
         args = (version,)
+    # activity-detail: an activity re-typed to a run in Garmin still holds
+    # the session document it got as a session; that is no run copy
     rows = conn.execute(
         f"""SELECT a.activity_id FROM activities a
             WHERE a.detail_json IS NOT NULL
               AND {_RUN_TYPE_SQL}
-              AND (a.detail_distilled_json IS NULL{stale})
+              AND (a.detail_distilled_json IS NULL
+                   OR json_extract(a.detail_distilled_json, '$.kind') = 'session'{stale})
             ORDER BY a.start_time_local""", args).fetchall()
     return [r[0] for r in rows]
 
@@ -1495,6 +1498,51 @@ def streams_coverage(conn: sqlite3.Connection) -> dict:
         f"WHERE a.detail_streams_json IS NOT NULL AND {_RUN_TYPE_SQL}").fetchone()[0]
     return {"detailed_runs": detailed_runs, "streamed": streamed,
             "missing": detailed_runs - streamed}
+
+
+# A session is every Garmin activity that is not a run (activity-detail
+# design): an untyped row counts too, and Health Connect shelf rows never do.
+_SESSION_SQL = f"NOT COALESCE({_RUN_TYPE_SQL}, 0) AND NOT ({shelf_clause('a')})"
+
+
+def sessions_missing_streams(conn: sqlite3.Connection) -> list:
+    """runs_missing_streams for sessions: raw detail, no stream columns,
+    oldest first."""
+    rows = conn.execute(
+        f"""SELECT a.activity_id FROM activities a
+            WHERE a.detail_json IS NOT NULL
+              AND a.detail_streams_json IS NULL
+              AND {_SESSION_SQL}
+            ORDER BY a.start_time_local""").fetchall()
+    return [r[0] for r in rows]
+
+
+def sessions_missing_distilled(conn: sqlite3.Connection, version: int) -> list:
+    """Sessions whose document is missing, below `version`, or not a session
+    document (a run re-typed in Garmin keeps its run copy), oldest first.
+    Unlike runs, nothing else makes a session document stale: it is read
+    from the summary alone."""
+    rows = conn.execute(
+        f"""SELECT a.activity_id FROM activities a
+            WHERE a.detail_json IS NOT NULL
+              AND {_SESSION_SQL}
+              AND (a.detail_distilled_json IS NULL OR a.distilled_version IS NULL
+                   OR a.distilled_version < ?
+                   OR json_extract(a.detail_distilled_json, '$.kind') IS NOT 'session')
+            ORDER BY a.start_time_local""", (version,)).fetchall()
+    return [r[0] for r in rows]
+
+
+def sessions_coverage(conn: sqlite3.Connection) -> dict:
+    """The sessions line --verify-archive reports: sessions holding raw
+    detail, how many have streams, how many have a session document."""
+    detailed, streamed, distilled = conn.execute(
+        f"""SELECT COUNT(*),
+                   COALESCE(SUM(a.detail_streams_json IS NOT NULL), 0),
+                   COALESCE(SUM(json_extract(a.detail_distilled_json, '$.kind') = 'session'), 0)
+            FROM activities a
+            WHERE a.detail_json IS NOT NULL AND {_SESSION_SQL}""").fetchone()
+    return {"detailed": detailed, "streamed": streamed, "distilled": distilled}
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1639,6 +1687,20 @@ def runs_missing_maps(conn: sqlite3.Connection) -> list:
     return [r[0] for r in rows]
 
 
+def sessions_missing_maps(conn: sqlite3.Connection) -> list:
+    """runs_missing_maps for sessions (a ride, a hike): GPS streams, no map
+    row, oldest first. The map step works it after the run list."""
+    rows = conn.execute(
+        f"""SELECT a.activity_id FROM activities a
+            LEFT JOIN activity_maps m ON m.activity_id = a.activity_id
+            WHERE a.detail_streams_json IS NOT NULL
+              AND a.detail_streams_json LIKE '%"lat":%'
+              AND m.activity_id IS NULL
+              AND {_SESSION_SQL}
+            ORDER BY a.start_time_local""").fetchall()
+    return [r[0] for r in rows]
+
+
 def streams_payload(conn: sqlite3.Connection, activity_id):
     """The parsed columnar streams for one activity, or None — the map step
     needs the lat/lon columns. Fetched one at a time, like detail_payload."""
@@ -1657,10 +1719,25 @@ def maps_coverage(conn: sqlite3.Connection) -> dict:
             WHERE a.detail_streams_json IS NOT NULL
               AND a.detail_streams_json LIKE '%"lat":%'
               AND {_RUN_TYPE_SQL}""").fetchone()[0]
-    mapped = conn.execute("SELECT COUNT(*) FROM activity_maps").fetchone()[0]
+    mapped = conn.execute(
+        f"""SELECT COUNT(*) FROM activity_maps m
+            JOIN activities a ON a.activity_id = m.activity_id
+            WHERE {_RUN_TYPE_SQL}""").fetchone()[0]
+    # sessions (activity-detail) on their own line, so the run count above
+    # keeps meaning what it always meant
+    streamed_sessions = conn.execute(
+        f"""SELECT COUNT(*) FROM activities a
+            WHERE a.detail_streams_json IS NOT NULL
+              AND a.detail_streams_json LIKE '%"lat":%'
+              AND {_SESSION_SQL}""").fetchone()[0]
+    mapped_sessions = conn.execute(
+        f"""SELECT COUNT(*) FROM activity_maps m
+            JOIN activities a ON a.activity_id = m.activity_id
+            WHERE {_SESSION_SQL}""").fetchone()[0]
     tiles, tile_bytes = conn.execute(
         "SELECT COUNT(*), COALESCE(SUM(LENGTH(png)), 0) FROM map_tiles").fetchone()
     return {"streamed_runs": streamed_runs, "mapped": mapped,
+            "streamed_sessions": streamed_sessions, "mapped_sessions": mapped_sessions,
             "tiles": tiles, "tile_bytes": tile_bytes}
 
 

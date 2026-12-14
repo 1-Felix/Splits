@@ -35,8 +35,11 @@ The page SHALL render, top to bottom and each only when it has something to
 show: the header with up to four facts (distance, speed and climb for a
 session outdoors; power for one with a power meter, indoors too; heart rate,
 calories and training effect otherwise); the heart-rate track over the session on the
-athlete's own zone bands; the time in each zone including the time under the
-first; the type's own block — the route on its stored basemap with speed and
+zone bands Garmin counted that session's time in zones on, with a crosshair
+whose readout names the moment, the heart rate and its zone; the time in each
+zone including the time below the first ("below zones", never a second "Z1"),
+where hovering or tapping a zone names the heart rate it covers and its
+minutes; the type's own block — the route on its stored basemap with speed and
 elevation, else the sets and reps the watch counted with one row per exercise,
 else the power curve and the time in power zones, else the swim figures; how
 fresh the athlete was that day (sleep, HRV, resting heart rate, body battery);
@@ -79,6 +82,22 @@ empty card. A card with nothing to show SHALL not render.
 - **WHEN** a ride's heart-rate stream holds nothing but 0
 - **THEN** there is no heart-rate card, no time in zones and no heart-rate
   track: a stream of zeros is no sensor, not a reading
+
+#### Scenario: The bands are the session's own
+- **WHEN** a strength session was counted on the watch's default zones (Z1
+  from 115 bpm) while the athlete's runs use the running zones (Z1 from 117)
+- **THEN** the heart-rate card's bands start at 115, and the Z1 chip reads
+  "Z1 · 115–141 bpm · 7′"
+
+#### Scenario: No edges, no bands
+- **WHEN** Garmin's zone edges for the session have not been fetched yet
+- **THEN** the heart-rate track draws without bands and claims none, and a
+  zone reads its name and minutes only
+
+#### Scenario: Reading the heart rate
+- **WHEN** the viewer moves along the heart-rate track
+- **THEN** its readout names the moment, the heart rate and the zone it falls
+  in, and the stack below shows the same moment without a second live readout
 
 #### Scenario: Minutes of nothing
 - **WHEN** a zone holds 0 minutes

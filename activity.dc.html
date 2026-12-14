@@ -96,6 +96,11 @@
     <div class="card" id="act-hr">
       <div class="card-title">Heart rate</div>
       <div class="card-sub" style="margin-bottom:var(--sp-2)">{{ h.sub }}</div>
+      <sc-for list="{{ h.readout }}" as="ro" hint-placeholder-count="0">
+        <div class="{{ ro.cls }}">
+          <sc-for list="{{ ro.cells }}" as="c" hint-placeholder-count="3"><span><span class="ro-k">{{ c.k }}</span> {{ c.v }}</span></sc-for>
+        </div>
+      </sc-for>
       {{ h.chart }}
     </div>
   </sc-for>
@@ -105,11 +110,12 @@
     <div class="card" id="act-zones">
       <div class="card-title">{{ zb.title }}</div>
       <div class="act-zbar" role="img" aria-label="{{ zb.aria }}">
-        <sc-for list="{{ zb.segs }}" as="s" hint-placeholder-count="3"><i style="flex-grow:{{ s.min }};background:{{ s.color }}"></i></sc-for>
+        <sc-for list="{{ zb.segs }}" as="s" hint-placeholder-count="3"><i class="{{ s.dim }}" style="flex-grow:{{ s.min }};background:{{ s.color }}" onMouseEnter="{{ s.pick }}" onMouseLeave="{{ s.drop }}" onClick="{{ s.pick }}"></i></sc-for>
       </div>
       <div class="act-zlegend">
-        <sc-for list="{{ zb.segs }}" as="s" hint-placeholder-count="3"><span>{{ s.label }} <b>{{ s.minLabel }}</b></span></sc-for>
+        <sc-for list="{{ zb.segs }}" as="s" hint-placeholder-count="3"><button type="button" class="{{ s.chip }}" aria-pressed="{{ s.on }}" onMouseEnter="{{ s.pick }}" onMouseLeave="{{ s.drop }}" onFocus="{{ s.pick }}" onBlur="{{ s.drop }}" onClick="{{ s.pick }}">{{ s.label }} <b>{{ s.minLabel }}</b></button></sc-for>
       </div>
+      <div class="act-zread" aria-live="polite">{{ zb.read }}</div>
     </div>
   </sc-for>
 
@@ -144,11 +150,12 @@
         <div class="act-chart">
           <div class="label" style="font-size:var(--fs-xs)">{{ zb.title }}</div>
           <div class="act-zbar" role="img" aria-label="{{ zb.aria }}">
-            <sc-for list="{{ zb.segs }}" as="s" hint-placeholder-count="3"><i style="flex-grow:{{ s.min }};background:{{ s.color }}"></i></sc-for>
+            <sc-for list="{{ zb.segs }}" as="s" hint-placeholder-count="3"><i class="{{ s.dim }}" style="flex-grow:{{ s.min }};background:{{ s.color }}" onMouseEnter="{{ s.pick }}" onMouseLeave="{{ s.drop }}" onClick="{{ s.pick }}"></i></sc-for>
           </div>
           <div class="act-zlegend">
-            <sc-for list="{{ zb.segs }}" as="s" hint-placeholder-count="3"><span>{{ s.label }} <b>{{ s.minLabel }}</b></span></sc-for>
+            <sc-for list="{{ zb.segs }}" as="s" hint-placeholder-count="3"><button type="button" class="{{ s.chip }}" aria-pressed="{{ s.on }}" onMouseEnter="{{ s.pick }}" onMouseLeave="{{ s.drop }}" onFocus="{{ s.pick }}" onBlur="{{ s.drop }}" onClick="{{ s.pick }}">{{ s.label }} <b>{{ s.minLabel }}</b></button></sc-for>
           </div>
+          <div class="act-zread" aria-live="polite">{{ zb.read }}</div>
         </div>
       </sc-for>
       <sc-for list="{{ ty.stats }}" as="sx" hint-placeholder-count="0">
@@ -214,7 +221,7 @@ class Component extends DCLogic {
   // theme + nav come from topbar.js; the id comes from location.pathname,
   // never from the served filename (as on run.dc.html)
   state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper',
-            data: null, act: null, streams: null, streamsStatus: 'loading', traceMap: true, cross: null };
+            data: null, act: null, streams: null, streamsStatus: 'loading', traceMap: true, cross: null, crossSrc: null, zone: null };
 
   tb() { return window.SplitsTopbar; }
   chartW() { const t = this.tb(); return t && t.chartCssWidth ? t.chartCssWidth() : null; }
@@ -234,7 +241,6 @@ class Component extends DCLogic {
     if (this.tb() && this.tb().watchWidth) this._unwatchW = this.tb().watchWidth(this);
     this.load('./chart-core.js').then((m) => { this._cc = m; this.setState({}); }).catch(() => {});
     this.load('./chart-view.js').then((m) => { this._cv = m; this.setState({}); }).catch(() => {});
-    this.load('./intensity.js').then((m) => { this._iz = m; this.setState({}); }).catch(() => {});
     this.load('./activity-model.js').then((m) => { this._am = m; this.setState({}); }).catch(() => {});
     this.load('./running-data.js').then((m) => { if (m && m.athleteData) this.setState({ data: m.athleteData }); }).catch(() => {});
     const id = this.activityId();
@@ -258,24 +264,33 @@ class Component extends DCLogic {
       .catch((err) => this.setState({ streamsStatus: String((err && err.message) || err) }));
   }
 
-  // one crosshair through every track of the stack (the run page's pattern):
-  // pointer x in viewBox units → the nearest sample on the shared time axis
-  moveCross = (vbX) => {
+  // one crosshair through every chart of the page (the run page's pattern):
+  // pointer x in viewBox units → the nearest sample on the shared time axis.
+  // `src` is the card the pointer is in — only that card's readout goes live,
+  // so a phone never stacks two reading bars on its floor.
+  crossOn(src) {
+    this._hov = this._hov || {};
+    if (!this._hov[src]) this._hov[src] = {
+      onMove: (vbX) => this.moveCross(vbX, src), onLeave: this.leaveCross, onKey: (e) => this.crossKey(e, src),
+    };
+    return this._hov[src];
+  }
+  moveCross = (vbX, src) => {
     const cc = this._cc, S = this.state.streams;
     if (!cc || !S || !this._xScale) return;
     const c = cc.crosshairAt(this._xScale, S.t, vbX);
-    if (c && c.i !== this.state.cross) this.setState({ cross: c.i });
+    if (c && (c.i !== this.state.cross || src !== this.state.crossSrc)) this.setState({ cross: c.i, crossSrc: src });
   };
-  leaveCross = () => this.setState({ cross: null });
-  crossKey = (e) => {
+  leaveCross = () => this.setState({ cross: null, crossSrc: null });
+  crossKey = (e, src) => {
     const S = this.state.streams;
     if (!S || !Array.isArray(S.t)) return;
     const n = S.t.length;
     const step = Math.max(1, Math.round(n / 100));
     const cur = this.state.cross == null ? 0 : this.state.cross;
-    if (e.key === 'ArrowRight') { e.preventDefault && e.preventDefault(); this.setState({ cross: Math.min(n - 1, cur + step) }); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault && e.preventDefault(); this.setState({ cross: Math.max(0, cur - step) }); }
-    else if (e.key === 'Escape') { this.setState({ cross: null }); }
+    if (e.key === 'ArrowRight') { e.preventDefault && e.preventDefault(); this.setState({ cross: Math.min(n - 1, cur + step), crossSrc: src }); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault && e.preventDefault(); this.setState({ cross: Math.max(0, cur - step), crossSrc: src }); }
+    else if (e.key === 'Escape') { this.setState({ cross: null, crossSrc: null }); }
   };
 
   // y-domain floors per stream: wide enough that sensor jitter stays small,
@@ -300,17 +315,18 @@ class Component extends DCLogic {
           ariaLabel: t.label + ' over the session. Arrow keys to move the crosshair.',
           policy: { minSpan: Component.SPAN[t.key] || 1, tickCount: 3, fmt: isInt ? cc.fmt.int : cc.fmt.n1 },
           series: [{ key: t.key, name: t.label, color: colors[i % colors.length], values: t.values, width: 1.3 }],
-          hover: { onMove: this.moveCross, onLeave: this.leaveCross, onKey: this.crossKey },
+          hover: this.crossOn('all'),
         };
       });
       const specs = cc.multiTrackSpec(defs, { values: xs, fmt: this.minFmt, cssW: this.chartW(),
         cross: ci != null ? { i: ci } : null });
       out.tracks = specs.map((spec, i) => ({ label: tracks[i].label, chart: cv.renderChart(spec, R) }));
       out.sub = tracks.length + (tracks.length === 1 ? ' stream' : ' streams') + ', sample by sample — move along any track to read them all at one moment';
-      if (ci != null && ci < xs.length) {
-        const cells = [{ k: 'at', v: cc.fmt.clock(xs[ci]) }];
+      const live = this.state.crossSrc === 'all' ? ci : null;
+      if (live != null && live < xs.length) {
+        const cells = [{ k: 'at', v: cc.fmt.clock(xs[live]) }];
         for (const t of tracks) {
-          const v = t.values[ci];
+          const v = t.values[live];
           cells.push({ k: t.label, v: v == null ? '—' : num(v) + (t.unit ? ' ' + t.unit : '') });
         }
         out.readout = [{ cls: 'chart-readout chart-readout--live', cells }];
@@ -318,7 +334,6 @@ class Component extends DCLogic {
       } else {
         out.readout = [{ cls: 'chart-readout chart-readout--idle',
           cells: [{ k: 'at', v: '—' }].concat(tracks.slice(0, 2).map((t) => ({ k: t.label, v: '—' }))) }];
-        this._live = '';
       }
     } else if (this.state.streamsStatus === 'offline') {
       out.note = [{ t: 'Archive offline — the sample streams can’t be loaded right now.' }];
@@ -332,11 +347,20 @@ class Component extends DCLogic {
   minFmt(s) { return Math.round(s / 60) + ' min'; }
 
   zoneBlock(title, segs) {
+    const z = this.state.zone, hz = z && z.t === title ? z.i : null;
+    const drop = () => this.setState({ zone: null });
+    const cur = hz != null ? segs[hz] : null;
     return {
       title,
-      aria: title + ': ' + segs.map((s) => s.label + ' ' + s.min + ' min').join(', '),
-      segs: segs.map((s) => ({ min: s.min, label: s.label, minLabel: s.min + '′',
-        color: s.z ? 'var(--z' + s.z + ')' : 'var(--faint)' })),
+      aria: title + ': ' + segs.map((s) => s.label + (s.range ? ' (' + s.range + ')' : '') + ' ' + s.min + ' min').join(', '),
+      segs: segs.map((s, i) => {
+        const dim = hz != null && hz !== i ? 'is-dim' : '';
+        return { min: s.min, label: s.label, minLabel: s.min + '′',
+          color: s.z ? 'var(--z' + s.z + ')' : 'var(--faint)',
+          dim, chip: 'act-zchip ' + dim, on: String(hz === i),
+          pick: () => { if (hz !== i) this.setState({ zone: { t: title, i } }); }, drop };
+      }),
+      read: cur ? [cur.label, cur.range, cur.min + '′'].filter(Boolean).join(' · ') : '',
     };
   }
 
@@ -424,22 +448,37 @@ class Component extends DCLogic {
     pg.facts = facts.length ? [{ rows: facts }] : [];
     pg.pending = act.detail ? [] : [{ t: 'This session isn’t processed yet — the next sync adds its details.' }];
 
-    // heart rate on the watch's own zone edges — the same edges Garmin's
-    // time-in-zones uses, so the curve and the bar below cannot disagree
+    // heart rate on the edges Garmin counted THIS session's time in zones on
+    // (its sport's zone set, as set that day), so the bands and the bar below
+    // cannot disagree. Without them there are no bands: another sport's zones
+    // would draw edges this session was never counted on.
     pg.hr = [];
     if (xs && am.recorded(S.hr)) {
-      const floors = this._iz ? this._iz.zoneFloors(D) : null;
-      const top = (D && D.profile && D.profile.maxHR) || (floors ? floors[4] + 15 : null);
-      const spans = floors ? floors.map((lo, k) => ({
-        lo, hi: k < 4 ? floors[k + 1] : top, color: 'var(--z' + (k + 1) + ')', opacity: 0.16,
-      })) : [];
+      this._xScale = cc.sharedXScale(xs, 600, 46, 10, this.chartW());
+      const zs = am.zoneSpans(doc, D && D.profile && D.profile.maxHR);
+      const spans = zs ? zs.map((b) => ({ lo: b.lo, hi: b.hi, color: 'var(--z' + b.z + ')', opacity: 0.16 })) : [];
+      const ci = this.state.cross;
       const [spec] = cc.multiTrackSpec([{ id: 'act-hr-track', h: 120, height: '108px',
-        ariaLabel: 'Heart rate over the whole session' + (floors ? ', on your zone bands' : '') + '.',
+        ariaLabel: 'Heart rate over the whole session' + (zs ? ', on the zones Garmin counted it on' : '')
+          + '. Arrow keys to move the crosshair.',
         policy: { minSpan: 40, tickCount: 4, fmt: cc.fmt.int }, unit: 'bpm', spans,
-        series: [{ key: 'hr', name: 'HR', color: 'var(--series2)', values: S.hr, width: 1.6 }] }],
-        { values: xs, fmt: this.minFmt, cssW: this.chartW() });
-      pg.hr = [{ sub: 'The whole session, sample by sample' + (floors ? ' — bands are your zones' : ''),
-                 chart: cv.renderChart(spec, R) }];
+        series: [{ key: 'hr', name: 'HR', color: 'var(--series2)', values: S.hr, width: 1.6 }],
+        hover: this.crossOn('hr') }],
+        { values: xs, fmt: this.minFmt, cssW: this.chartW(), cross: ci != null ? { i: ci } : null });
+      const live = this.state.crossSrc === 'hr' ? ci : null;
+      let readout;
+      if (live != null && live < xs.length) {
+        const v = S.hr[live];
+        const cells = [{ k: 'at', v: cc.fmt.clock(xs[live]) }, { k: 'HR', v: v == null ? '—' : Math.round(v) + ' bpm' }];
+        const zn = am.zoneOf(v, doc && doc.zoneLo);
+        if (zn) cells.push({ k: 'zone', v: zn });
+        readout = { cls: 'chart-readout chart-readout--live', cells };
+        this._live = cells.map((c) => c.k + ' ' + c.v).join(', ');
+      } else {
+        readout = { cls: 'chart-readout chart-readout--idle', cells: [{ k: 'at', v: '—' }, { k: 'HR', v: '—' }] };
+      }
+      pg.hr = [{ sub: 'The whole session, sample by sample' + (zs ? ' — bands are the zones Garmin counted this session on' : ''),
+                 chart: cv.renderChart(spec, R), readout: [readout] }];
     }
 
     const zb = am.zoneBar(doc);

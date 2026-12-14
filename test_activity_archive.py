@@ -1446,7 +1446,9 @@ def test_schema_v11_tables_exist():
     assert "planned_s" in comp, "schema v15 (honest-compliance)"
     assert "actual_s" in comp, "schema v15 (honest-compliance)"
     assert "data_exclusions" in names, "schema v16 (season-cockpit)"
-    assert arch.get_meta(conn, "schema_version") == "16"
+    acts = {r[1] for r in conn.execute("PRAGMA table_info(activities)")}
+    assert {"hr_zones_json", "hr_zones_fetched_at"} <= acts, "schema v17 (activity zones)"
+    assert arch.get_meta(conn, "schema_version") == "17"
     conn.close()
 
 
@@ -1507,7 +1509,7 @@ def test_v11_migration_recovers_from_interrupted_alter():
     assert "laps_fetched_at" in cols, \
         "each v11 column must be guarded independently (like v5/v7), or a " \
         "mid-migration crash permanently loses laps_fetched_at"
-    assert arch.get_meta(reopened, "schema_version") == "16"
+    assert arch.get_meta(reopened, "schema_version") == "17"
     reopened.close()
 
 

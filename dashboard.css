@@ -513,6 +513,14 @@
 .act-zbar i   { display: block; min-width: 2px; }
 .act-zlegend  { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); color: var(--sub); font-weight: var(--fw-semibold); }
 .act-zlegend b { color: var(--ink); font-weight: var(--fw-bold); }
+.act-zchip    { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: default; }
+.act-zchip[aria-pressed="true"] { color: var(--ink); }
+.act-zbar i.is-dim, .act-zchip.is-dim { opacity: .35; }
+.act-zread    { min-height: 1.5em; margin-top: var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--ink); }
+@media (max-width: 700px) {
+  /* a zone is read by tapping its chip: a thumb's target, not a word's */
+  .act-zchip  { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+}
 .act-chart    { margin-top: var(--sp-2); }
 .act-trace    { max-width: 420px; }
 .act-sets-total { font-size: var(--fs-sm); color: var(--sub); font-weight: var(--fw-semibold); margin-bottom: var(--sp-2); }

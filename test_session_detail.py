@@ -157,10 +157,11 @@ def test_sessions_coverage_counts(sg, conn):
     ])
     for aid in (1, 2, 3, 4):
         arch.write_detail(conn, aid, _session_detail())
-    assert arch.sessions_coverage(conn) == {"detailed": 2, "streamed": 0, "distilled": 0}
+    assert arch.sessions_coverage(conn) == {"detailed": 2, "streamed": 0, "distilled": 0, "zoned": 0}
     sg._session_streams_pass(conn)
     arch.write_distilled(conn, 3, {"kind": "session", "kcal": 300}, version=1)
-    assert arch.sessions_coverage(conn) == {"detailed": 2, "streamed": 2, "distilled": 1}
+    arch.write_hr_zones(conn, 2, _EDGES)
+    assert arch.sessions_coverage(conn) == {"detailed": 2, "streamed": 2, "distilled": 1, "zoned": 1}
 
 
 # ── Task 2: the session document ──────────────────────────────────────────────
@@ -420,11 +421,11 @@ def test_session_passes_survive_one_bad_payload(sg, conn, monkeypatch):
     real_streams, real_doc = sg.distill_session_streams, sg.distill_session
     calls = {"s": 0, "d": 0}
     def bad_once(fn, key):
-        def wrapped(x):
+        def wrapped(*a, **k):
             calls[key] += 1
             if calls[key] == 1:
                 raise TypeError("odd payload")
-            return fn(x)
+            return fn(*a, **k)
         return wrapped
     monkeypatch.setattr(sg, "distill_session_streams", bad_once(real_streams, "s"))
     monkeypatch.setattr(sg, "distill_session", bad_once(real_doc, "d"))
@@ -434,3 +435,99 @@ def test_session_passes_survive_one_bad_payload(sg, conn, monkeypatch):
     assert sg._session_distill_pass(conn) == 1
     assert _row(conn, 2, "detail_streams_json") is not None
     assert len(warned) == 2 and all("odd payload" in w for w in warned)
+
+
+# ── zone edges: the edges Garmin itself used for this session ─────────────────
+# A watch keeps one zone set per sport (strength reads the default set, a run
+# the running set) and the athlete's settings drift, so only the activity's
+# own hrTimeInZones rows say which edges its time-in-zones was counted on.
+_EDGES = [{"zoneNumber": z, "secsInZone": secs, "zoneLowBoundary": lo}
+          for z, secs, lo in ((1, 432.0, 115), (2, 0.0, 142), (3, 0.0, 158),
+                              (4, 0.0, 168), (5, 0.0, 177))]
+
+
+class _ZoneClient:
+    def __init__(self, rows=None, fail=()):
+        self.asked, self.fail = [], set(fail)
+        self.rows = _EDGES if rows is None else rows
+
+    def get_activity_hr_in_timezones(self, aid):
+        self.asked.append(int(aid))
+        if int(aid) in self.fail:
+            raise RuntimeError("Garmin hiccup")
+        return self.rows
+
+
+class _SyncClient(_ZoneClient):
+    def get_activity_details(self, aid, maxchart=2000, maxpoly=0):
+        return _session_detail()
+
+
+def test_schema_17_adds_the_zone_columns(sg, conn):
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(activities)")}
+    assert {"hr_zones_json", "hr_zones_fetched_at"} <= cols
+    assert sg.activity_archive.SCHEMA_VERSION == 17
+
+
+def test_session_doc_carries_garmins_zone_edges(sg):
+    doc = sg.distill_session(_strength_summary(), hr_zones=_EDGES)
+    assert doc["zoneLo"] == [115, 142, 158, 168, 177]
+    assert "zoneLo" not in sg.distill_session(_strength_summary()), "no edges fetched, none invented"
+    no_strap = sg.distill_session(_strength_summary(averageHR=None, hrTimeInZone_1=0.0), hr_zones=_EDGES)
+    assert "zoneLo" not in no_strap, "edges without heart rate describe nothing"
+    assert "zoneLo" not in sg.distill_session(_strength_summary(), hr_zones=_EDGES[:4]), "all five or none"
+
+
+def test_zone_pass_asks_for_heart_rate_sessions_newest_first(sg, conn):
+    arch = sg.activity_archive
+    arch.upsert_activities(conn, [
+        _strength_summary(activityId=1, startTimeLocal="2026-07-01 18:00:00"),
+        _strength_summary(activityId=2, startTimeLocal="2026-07-03 18:00:00"),
+        _strength_summary(activityId=3, startTimeLocal="2026-07-02 18:00:00", averageHR=None),
+        _act(4, "running", "2026-07-04 08:00:00", averageHR=150.0),
+        _strength_summary(activityId=5, startTimeLocal="2026-07-05 18:00:00", sessionUid="hc-1"),
+    ])
+    client = _ZoneClient()
+    assert sg._session_zones_pass(client, conn, limit=1) == 1
+    assert client.asked == [2], "newest first, inside the budget"
+    assert sg._session_zones_pass(client, conn) == 1
+    assert client.asked == [2, 1], "no strap, a run and a shelf row are never asked"
+    assert sg._session_zones_pass(client, conn) == 0, "write-once: never asked twice"
+    assert json.loads(_row(conn, 1, "hr_zones_json"))[0]["zoneLowBoundary"] == 115
+    assert _row(conn, 1, "hr_zones_fetched_at")
+
+
+def test_zone_pass_banks_no_miss_and_survives_a_failure(sg, conn, monkeypatch):
+    arch = sg.activity_archive
+    arch.upsert_activities(conn, [
+        _strength_summary(activityId=1, startTimeLocal="2026-07-01 18:00:00"),
+        _strength_summary(activityId=2, startTimeLocal="2026-07-02 18:00:00")])
+    monkeypatch.setattr(sg, "warn", lambda m: None)
+    assert sg._session_zones_pass(_ZoneClient(fail={2}), conn) == 1, "one failure never stops the pass"
+    assert _row(conn, 2, "hr_zones_json") is None, "a failed fetch is not banked"
+    assert sg._session_zones_pass(_ZoneClient(rows=[]), conn) == 0, "an empty answer is not banked"
+    assert _row(conn, 2, "hr_zones_json") is None
+
+
+def test_zone_edges_landing_redistil_the_session(sg, conn):
+    arch = sg.activity_archive
+    arch.upsert_activities(conn, [_strength_summary(activityId=1, startTimeLocal="2026-07-01 18:00:00")])
+    arch.write_detail(conn, 1, _session_detail())
+    assert sg._session_distill_pass(conn) == 1
+    assert "zoneLo" not in json.loads(_row(conn, 1, "detail_distilled_json"))
+    conn.execute("UPDATE activities SET distilled_at = '2000-01-01T00:00:00+00:00'")  # doc predates the edges
+    conn.commit()
+    assert sg._session_zones_pass(_ZoneClient(), conn) == 1
+    assert arch.sessions_missing_distilled(conn, sg.SESSION_DISTILL_VERSION) == [1]
+    assert sg._session_distill_pass(conn) == 1
+    assert json.loads(_row(conn, 1, "detail_distilled_json"))["zoneLo"] == [115, 142, 158, 168, 177]
+    assert sg._session_distill_pass(conn) == 0, "a document newer than its edges stays"
+
+
+def test_archive_step_fetches_zone_edges_within_the_nightly_budget(sg, monkeypatch):
+    monkeypatch.setattr(sg, "ZONES_PER_SYNC", 1)
+    client = _SyncClient()
+    sg.archive_step(client, [
+        _strength_summary(activityId=1, startTimeLocal="2026-07-01 18:00:00"),
+        _strength_summary(activityId=2, startTimeLocal="2026-07-02 18:00:00")])
+    assert client.asked == [2]

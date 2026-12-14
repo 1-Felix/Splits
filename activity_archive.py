@@ -45,7 +45,7 @@ import urllib.request
 from pathlib import Path
 
 DB_NAME = "activity-archive.db"
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 
 # Raw-first schema: summary_json / detail_json / raw_json carry everything
 # Garmin returned; the columns are just an index over them (design D2/D9).
@@ -426,6 +426,22 @@ def _apply_schema_v15(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE plan_compliance ADD COLUMN {name} INTEGER")
 
 
+# v17 (activity zones): the edges Garmin counted a session's time-in-zones on.
+# A watch keeps one zone set per sport and the athlete's settings drift, so
+# only the activity's own hrTimeInZones rows name them — fetched once, RAW.
+_ACTIVITIES_V17_COLUMNS = (
+    ("hr_zones_json", "TEXT"),
+    ("hr_zones_fetched_at", "TEXT"),
+)
+
+
+def _apply_schema_v17(conn: sqlite3.Connection) -> None:
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(activities)")}
+    for name, decl in _ACTIVITIES_V17_COLUMNS:
+        if name not in cols:
+            conn.execute(f"ALTER TABLE activities ADD COLUMN {name} {decl}")
+
+
 def _now() -> str:
     return dt.datetime.now().astimezone().isoformat(timespec="seconds")
 
@@ -471,7 +487,8 @@ def _open(db: Path) -> sqlite3.Connection:
         _apply_schema_v14(conn)
         _apply_schema_v15(conn)
         conn.executescript(SCHEMA_V16_SQL)
-        # Forward-only migration: v1→…→v16 is purely additive (CREATE IF
+        _apply_schema_v17(conn)
+        # Forward-only migration: v1→…→v17 is purely additive (CREATE IF
         # NOT EXISTS / guarded ALTER above), so "migrating" is just stamping
         # the version. Never downgrade.
         current = get_meta(conn, "schema_version")
@@ -775,6 +792,27 @@ def runs_missing_laps(conn: sqlite3.Connection, limit: int | None = None) -> lis
     rows = (conn.execute(sql + " LIMIT ?", (limit,)).fetchall()
             if limit is not None else conn.execute(sql).fetchall())
     return [r[0] for r in rows]
+
+
+def write_hr_zones(conn: sqlite3.Connection, activity_id, payload) -> bool:
+    """Store a session's RAW hrTimeInZones rows, write-once — same rule as
+    write_laps: an empty or failed fetch is refused, never banked."""
+    if not payload:
+        return False
+    cur = conn.execute(
+        "UPDATE activities SET hr_zones_json = ?, hr_zones_fetched_at = ? "
+        "WHERE activity_id = ? AND hr_zones_json IS NULL",
+        (json.dumps(payload, ensure_ascii=False), _now(), activity_id),
+    )
+    conn.commit()
+    return cur.rowcount == 1
+
+
+def hr_zones_payload(conn: sqlite3.Connection, activity_id):
+    row = conn.execute(
+        "SELECT hr_zones_json FROM activities WHERE activity_id = ?",
+        (activity_id,)).fetchone()
+    return json.loads(row[0]) if row and row[0] else None
 
 
 def write_workout(conn: sqlite3.Connection, workout_id, payload,
@@ -1518,31 +1556,45 @@ def sessions_missing_streams(conn: sqlite3.Connection) -> list:
 
 
 def sessions_missing_distilled(conn: sqlite3.Connection, version: int) -> list:
-    """Sessions whose document is missing, below `version`, or not a session
-    document (a run re-typed in Garmin keeps its run copy), oldest first.
-    Unlike runs, nothing else makes a session document stale: it is read
-    from the summary alone."""
+    """Sessions whose document is missing, below `version`, not a session
+    document (a run re-typed in Garmin keeps its run copy), or older than the
+    zone edges that landed for it since, oldest first."""
     rows = conn.execute(
         f"""SELECT a.activity_id FROM activities a
             WHERE a.detail_json IS NOT NULL
               AND {_SESSION_SQL}
               AND (a.detail_distilled_json IS NULL OR a.distilled_version IS NULL
                    OR a.distilled_version < ?
-                   OR json_extract(a.detail_distilled_json, '$.kind') IS NOT 'session')
+                   OR json_extract(a.detail_distilled_json, '$.kind') IS NOT 'session'
+                   OR a.hr_zones_fetched_at > a.distilled_at)
             ORDER BY a.start_time_local""", (version,)).fetchall()
     return [r[0] for r in rows]
 
 
 def sessions_coverage(conn: sqlite3.Connection) -> dict:
     """The sessions line --verify-archive reports: sessions holding raw
-    detail, how many have streams, how many have a session document."""
-    detailed, streamed, distilled = conn.execute(
+    detail, how many have streams, a session document, Garmin's zone edges."""
+    detailed, streamed, distilled, zoned = conn.execute(
         f"""SELECT COUNT(*),
                    COALESCE(SUM(a.detail_streams_json IS NOT NULL), 0),
-                   COALESCE(SUM(json_extract(a.detail_distilled_json, '$.kind') = 'session'), 0)
+                   COALESCE(SUM(json_extract(a.detail_distilled_json, '$.kind') = 'session'), 0),
+                   COALESCE(SUM(a.hr_zones_json IS NOT NULL), 0)
             FROM activities a
             WHERE a.detail_json IS NOT NULL AND {_SESSION_SQL}""").fetchone()
-    return {"detailed": detailed, "streamed": streamed, "distilled": distilled}
+    return {"detailed": detailed, "streamed": streamed, "distilled": distilled, "zoned": zoned}
+
+
+def sessions_missing_hr_zones(conn: sqlite3.Connection, limit: int | None = None) -> list:
+    """Sessions that recorded heart rate but whose zone edges were never
+    fetched, newest first — the page opened next is the first one fixed.
+    A strapless session has no time in zones, so it never costs a request."""
+    sql = f"""SELECT a.activity_id FROM activities a
+              WHERE a.hr_zones_json IS NULL AND {_SESSION_SQL}
+                AND json_extract(a.summary_json, '$.averageHR') > 0
+              ORDER BY a.start_time_local DESC"""
+    rows = (conn.execute(sql + " LIMIT ?", (limit,)).fetchall()
+            if limit is not None else conn.execute(sql).fetchall())
+    return [r[0] for r in rows]
 
 
 # ──────────────────────────────────────────────────────────────────────────────

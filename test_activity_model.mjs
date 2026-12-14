@@ -3,7 +3,7 @@
 import assert from "node:assert";
 import {
   typeLabel, facts, zoneBar, exerciseName, fieldRows, streamTracks, freshRows,
-  displayName, subtitle, effectRows, setsModel, swimRows, recorded,
+  displayName, subtitle, effectRows, setsModel, swimRows, recorded, zoneSpans, zoneOf,
 } from "./activity-model.js";
 
 // ── typeLabel ────────────────────────────────────────────────────────────────
@@ -41,8 +41,27 @@ assert.equal(facts({ distanceM: 7076, avgSpeed: 4.06, powerAvg: 150 }, "cycling"
 
 // ── zoneBar ──────────────────────────────────────────────────────────────────
 assert.equal(zoneBar({ avgHr: 100 }), null);
-assert.deepEqual(zoneBar(strength), [{ z: 0, label: "under Z1", min: 42 }, { z: 1, label: "Z1", min: 7 }]);
+assert.deepEqual(zoneBar(strength), [
+  { z: 0, label: "below zones", min: 42, range: null }, { z: 1, label: "Z1", min: 7, range: null }],
+  "the time under Z1 is not a second Z1");
 assert.deepEqual(zoneBar({ zoneMin: [0, 3, 24, 18, 0], underZ1Min: 0 }).map((s) => s.label), ["Z2", "Z3", "Z4"]);
+const edged = { ...strength, zoneMin: [7, 2, 1, 1, 1], zoneLo: [115, 142, 158, 168, 177] };
+assert.deepEqual(zoneBar(edged).map((s) => s.range), [
+  "under 115 bpm", "115–141 bpm", "142–157 bpm", "158–167 bpm", "168–176 bpm", "177+ bpm"],
+  "each segment names the bpm Garmin counted it on");
+
+// ── zoneSpans / zoneOf: the bands and the zone of one reading ────────────────
+assert.equal(zoneSpans(strength, 197), null, "no edges from Garmin, no bands");
+assert.deepEqual(zoneSpans(edged, 197), [
+  { z: 1, lo: 115, hi: 142 }, { z: 2, lo: 142, hi: 158 }, { z: 3, lo: 158, hi: 168 },
+  { z: 4, lo: 168, hi: 177 }, { z: 5, lo: 177, hi: 197 }]);
+assert.equal(zoneSpans(edged, null).at(-1).hi, 192, "no max on file: Z5 gets 15 bpm of headroom");
+assert.equal(zoneOf(131, edged.zoneLo), "Z1");
+assert.equal(zoneOf(142, edged.zoneLo), "Z2", "a floor belongs to its own zone");
+assert.equal(zoneOf(190, edged.zoneLo), "Z5");
+assert.equal(zoneOf(98, edged.zoneLo), "below zones");
+assert.equal(zoneOf(131, undefined), null);
+assert.equal(zoneOf(null, edged.zoneLo), null);
 
 // ── exerciseName ─────────────────────────────────────────────────────────────
 assert.equal(exerciseName("UNKNOWN"), "Not named");
@@ -65,6 +84,8 @@ assert.ok(rows.some((r) => r.k === "Body battery" && r.v === "0"), "bbDelta 0 is
 assert.deepEqual(rows.slice(-2), [{ k: "avgStrideLength", v: "83.95" }, { k: "steps", v: "20652" }],
   "more last, under its Garmin key, sorted");
 for (const r of rows) assert.ok(!["kind", "cockpitKind", "exercises", "zoneMin"].includes(r.k), r.k);
+assert.ok(rows.some((r) => r.k === "Below zones" && r.v === "42 min"));
+assert.ok(!fieldRows(edged).some((r) => r.k === "zoneLo"), "the edges are drawn, not listed");
 assert.deepEqual(fieldRows(null), []);
 
 // ── streamTracks ─────────────────────────────────────────────────────────────

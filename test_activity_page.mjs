@@ -196,6 +196,43 @@ try {
     null, { timeout: 15000 });
   assert.ok((await text(page, "#act-fresh")).includes("62 → 38"));
 
+  // ── everything the watch recorded: one track per stream, one crosshair ─────
+  await page.waitForSelector("#act-all svg[data-chart]", { timeout: 15000 });
+  const labels905 = await page.locator("#act-all .act-track-label").allInnerTexts();
+  for (const l of ["Heart rate", "Body battery", "Calories"]) assert.ok(labels905.includes(l), l + " in " + labels905);
+  assert.ok((await text(page, "#act-all")).includes("Everything the watch recorded"));
+  const tracks905 = labels905.length;
+  const first = await page.locator("#act-all svg[data-chart]").first().boundingBox();
+  await page.mouse.move(first.x + first.width * 0.3, first.y + first.height / 2);
+  await page.mouse.move(first.x + first.width * 0.5, first.y + first.height / 2, { steps: 3 });
+  await page.waitForFunction((n) =>
+    [...document.querySelectorAll("#act-all svg[data-chart] line")]
+      .filter((l) => l.getAttribute("stroke-dasharray") === "3 3").length >= n, tracks905, { timeout: 5000 });
+  const cross = await page.evaluate(() => ({
+    xs: [...document.querySelectorAll("#act-all svg[data-chart] line")]
+      .filter((l) => l.getAttribute("stroke-dasharray") === "3 3").map((l) => l.getAttribute("x1")),
+    cells: document.querySelectorAll("#act-all .chart-readout--live .ro-k").length,
+  }));
+  assert.strictEqual(new Set(cross.xs).size, 1, "one x shared by every track: " + cross.xs.join(","));
+  assert.strictEqual(cross.cells, tracks905 + 1, "the readout names the time and one value per track");
+
+  // ── every theme renders the page ───────────────────────────────────────────
+  const swatches = page.locator("button.theme-swatch");
+  assert.strictEqual(await swatches.count(), 3);
+  for (let i = 0; i < 3; i++) {
+    step = "theme " + i;
+    await swatches.nth(i).click();
+    await page.waitForFunction((k) => document.querySelectorAll("button.theme-swatch")[k].getAttribute("aria-pressed") === "true",
+      i, { timeout: 5000 });
+    assert.ok(await page.locator("#act-all").isVisible(), "#act-all visible in theme " + i);
+  }
+  await swatches.nth(0).click();
+
+  // ── 906: an unknown stream and an unknown field still show ────────────────
+  await open(906, "#act-all svg[data-chart]");
+  assert.ok((await page.locator("#act-all .act-track-label").allInnerTexts()).includes("directFooBar"));
+  assert.ok((await text(page, ".act-fields")).includes("fooCount"), "the doc's more key is listed");
+
   // ── 907: a treadmill run opened here goes to the run page (Review Focus 5) ─
   step = "redirect";
   await page.goto(B + "/activity/907", { waitUntil: "domcontentloaded" });
@@ -211,6 +248,15 @@ try {
   step = "unknown";
   await page.goto(B + "/activity/999", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.body.innerText.includes("Unknown activity"), null, { timeout: 15000 });
+
+  // ── phone: nothing scrolls sideways ───────────────────────────────────────
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [id, ready] of [[901, ".act-sets"], [904, "#act-all svg[data-chart]"], [906, "#act-all svg[data-chart]"]]) {
+    await open(id, ready);
+    await page.waitForTimeout(200);
+    const sw = await page.evaluate(() => document.scrollingElement.scrollWidth);
+    assert.ok(sw <= 390, "activity " + id + " at 390px: no sideways scroll (scrollWidth=" + sw + ")");
+  }
 
   assert.strictEqual(pageErrors.length, 0, "no uncaught page errors: " + JSON.stringify(pageErrors));
   console.log("ALL PASS");

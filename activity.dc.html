@@ -179,6 +179,31 @@
     </div>
   </sc-for>
 
+  <!-- ===== EVERYTHING THE WATCH RECORDED: every stream, every value ===== -->
+  <sc-for list="{{ pg.all }}" as="al" hint-placeholder-count="0">
+    <div class="card" id="act-all">
+      <div class="card-title">Everything the watch recorded</div>
+      <div class="card-sub" style="margin-bottom:var(--sp-2)">{{ al.sub }}</div>
+      <sc-for list="{{ al.readout }}" as="ro" hint-placeholder-count="0">
+        <div class="{{ ro.cls }}">
+          <sc-for list="{{ ro.cells }}" as="c" hint-placeholder-count="6"><span><span class="ro-k">{{ c.k }}</span> {{ c.v }}</span></sc-for>
+        </div>
+      </sc-for>
+      <sc-for list="{{ al.note }}" as="nt" hint-placeholder-count="0"><div class="act-note" style="margin:0 0 var(--sp-3)">{{ nt.t }}</div></sc-for>
+      <sc-for list="{{ al.tracks }}" as="tk" hint-placeholder-count="0">
+        <div class="act-track">
+          <div class="label act-track-label" style="font-size:var(--fs-xs)">{{ tk.label }}</div>
+          {{ tk.chart }}
+        </div>
+      </sc-for>
+      <sc-for list="{{ al.fields }}" as="fl" hint-placeholder-count="0">
+        <dl class="act-dl act-fields">
+          <sc-for list="{{ fl.rows }}" as="r" hint-placeholder-count="6"><div><dt>{{ r.k }}</dt><dd>{{ r.v }}</dd></div></sc-for>
+        </dl>
+      </sc-for>
+    </div>
+  </sc-for>
+
   </sc-for>
 
 </div>
@@ -189,7 +214,7 @@ class Component extends DCLogic {
   // theme + nav come from topbar.js; the id comes from location.pathname,
   // never from the served filename (as on run.dc.html)
   state = { theme: (window.SplitsTopbar && window.SplitsTopbar.initialTheme()) || 'paper',
-            data: null, act: null, streams: null, streamsStatus: 'loading', traceMap: true };
+            data: null, act: null, streams: null, streamsStatus: 'loading', traceMap: true, cross: null };
 
   tb() { return window.SplitsTopbar; }
   chartW() { const t = this.tb(); return t && t.chartCssWidth ? t.chartCssWidth() : null; }
@@ -231,6 +256,76 @@ class Component extends DCLogic {
       .then((r) => { if (!r.ok) throw new Error(r.status === 503 ? 'offline' : 'none'); return r.json(); })
       .then((s) => this.setState({ streams: s, streamsStatus: 'ready' }))
       .catch((err) => this.setState({ streamsStatus: String((err && err.message) || err) }));
+  }
+
+  // one crosshair through every track of the stack (the run page's pattern):
+  // pointer x in viewBox units → the nearest sample on the shared time axis
+  moveCross = (vbX) => {
+    const cc = this._cc, S = this.state.streams;
+    if (!cc || !S || !this._xScale) return;
+    const c = cc.crosshairAt(this._xScale, S.t, vbX);
+    if (c && c.i !== this.state.cross) this.setState({ cross: c.i });
+  };
+  leaveCross = () => this.setState({ cross: null });
+  crossKey = (e) => {
+    const S = this.state.streams;
+    if (!S || !Array.isArray(S.t)) return;
+    const n = S.t.length;
+    const step = Math.max(1, Math.round(n / 100));
+    const cur = this.state.cross == null ? 0 : this.state.cross;
+    if (e.key === 'ArrowRight') { e.preventDefault && e.preventDefault(); this.setState({ cross: Math.min(n - 1, cur + step) }); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault && e.preventDefault(); this.setState({ cross: Math.max(0, cur - step) }); }
+    else if (e.key === 'Escape') { this.setState({ cross: null }); }
+  };
+
+  // y-domain floors per stream: wide enough that sensor jitter stays small,
+  // narrow enough that a real change reads (unknown streams get the minimum)
+  static SPAN = { hr: 40, v: 5, gap: 5, cad: 20, bcad: 20, scad: 10, pwr: 120, elev: 40, vs: 1,
+                  kcal: 4, bb: 20, resp: 10, stress: 30, temp: 5, res: 5, pc: 10 };
+
+  allBlock(doc, S, xs, cc, cv, am, R) {
+    const tracks = xs ? am.streamTracks(S) : [];
+    const fields = am.fieldRows(doc);
+    if (!tracks.length && !fields.length) return null;
+    const colors = ['var(--series1)', 'var(--series2)', 'var(--series3)', 'var(--series4)'];
+    const num = (v) => (Number.isInteger(v) ? String(v) : (Math.round(v * 10) / 10).toFixed(1));
+    const out = { sub: '', tracks: [], readout: [], note: [], fields: fields.length ? [{ rows: fields }] : [] };
+    if (tracks.length) {
+      this._xScale = cc.sharedXScale(xs, 600, 46, 10, this.chartW());
+      const ci = this.state.cross;
+      const defs = tracks.map((t, i) => {
+        const isInt = t.values.every((v) => v == null || Number.isInteger(v));
+        return {
+          id: 'act-all-' + t.key, h: 76, height: '64px', unit: t.unit || null,
+          ariaLabel: t.label + ' over the session. Arrow keys to move the crosshair.',
+          policy: { minSpan: Component.SPAN[t.key] || 1, tickCount: 3, fmt: isInt ? cc.fmt.int : cc.fmt.n1 },
+          series: [{ key: t.key, name: t.label, color: colors[i % colors.length], values: t.values, width: 1.3 }],
+          hover: { onMove: this.moveCross, onLeave: this.leaveCross, onKey: this.crossKey },
+        };
+      });
+      const specs = cc.multiTrackSpec(defs, { values: xs, fmt: this.minFmt, cssW: this.chartW(),
+        cross: ci != null ? { i: ci } : null });
+      out.tracks = specs.map((spec, i) => ({ label: tracks[i].label, chart: cv.renderChart(spec, R) }));
+      out.sub = tracks.length + (tracks.length === 1 ? ' stream' : ' streams') + ', sample by sample — move along any track to read them all at one moment';
+      if (ci != null && ci < xs.length) {
+        const cells = [{ k: 'at', v: cc.fmt.clock(xs[ci]) }];
+        for (const t of tracks) {
+          const v = t.values[ci];
+          cells.push({ k: t.label, v: v == null ? '—' : num(v) + (t.unit ? ' ' + t.unit : '') });
+        }
+        out.readout = [{ cls: 'chart-readout chart-readout--live', cells }];
+        this._live = cells.map((c) => c.k + ' ' + c.v).join(', ');
+      } else {
+        out.readout = [{ cls: 'chart-readout chart-readout--idle',
+          cells: [{ k: 'at', v: '—' }].concat(tracks.slice(0, 2).map((t) => ({ k: t.label, v: '—' }))) }];
+        this._live = '';
+      }
+    } else if (this.state.streamsStatus === 'offline') {
+      out.note = [{ t: 'Archive offline — the sample streams can’t be loaded right now.' }];
+    } else if (this.state.streamsStatus === 'loading') {
+      out.note = [{ t: 'Loading the sample streams…' }];
+    }
+    return out;
   }
 
   // a minutes axis: sessions are read by elapsed time, never by distance
@@ -352,6 +447,9 @@ class Component extends DCLogic {
     pg.fresh = fresh.length ? [{ rows: fresh }] : [];
     const effect = am.effectRows(doc);
     pg.effect = effect.length ? [{ rows: effect }] : [];
+
+    const all = this.allBlock(doc, S, xs, cc, cv, am, R);
+    pg.all = all ? [all] : [];
     return pg;
   }
 
@@ -365,7 +463,7 @@ class Component extends DCLogic {
 
     let notReady = [];
     let page = [];
-    const liveText = '';
+    this._live = '';
     const st = this.state.act;
     // a not-ready state is not data: its rule is dashed, and nothing is red
     if (!st || st.status === 'loading') {
@@ -379,7 +477,7 @@ class Component extends DCLogic {
     } else {
       notReady = [{ title: 'Loading…', body: 'Preparing the chart engine.', color: 'var(--sub)', rule: 'var(--faint)', border: 'dashed' }];
     }
-    return { rootStyle, themes, nav, notReady, page, liveText };
+    return { rootStyle, themes, nav, notReady, page, liveText: this._live };
   }
 }
 </script>

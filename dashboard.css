@@ -524,6 +524,8 @@
 .act-dl > div { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-1) 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); min-width: 0; }
 .act-dl dt    { color: var(--sub); font-weight: var(--fw-semibold); min-width: 0; overflow-wrap: anywhere; }
 .act-dl dd    { font-weight: var(--fw-bold); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.act-track    { margin-top: var(--sp-1); }
+.act-fields   { margin-top: var(--sp-4); }
 
 /* ============================================================================
    THE PERSISTENT CHROME (mobile-chrome)

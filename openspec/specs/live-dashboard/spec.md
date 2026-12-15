@@ -513,7 +513,7 @@ In the open phase the hero SHALL show this week's kilometres against your usual 
 - **THEN** the last long run reads 34 days ago, not nothing
 
 ### Requirement: The year of training days stays on the cockpit
-The cockpit SHALL draw the last 52 weeks as one cell a day, with the total distance and the number of run days beside it. A run day's shade SHALL be its rank among the athlete's own run days in the window, in quarters, ties sharing the middle of their rank. On a phone it SHALL follow the week and open on today; on a desk it SHALL run across the page under the columns.
+The cockpit SHALL draw the last 52 weeks as one cell a day, with the total distance and the number of run days beside it. A run day's shade SHALL be its rank among the athlete's own run days in the window, in quarters, ties sharing the middle of their rank. On a phone it SHALL follow the week, wrapped into stacked bands of weeks that fit the screen, today last, and nothing in it SHALL scroll sideways or clip the day card; on a desk it SHALL run across the page under the columns.
 
 #### Scenario: The year on a desk
 - **WHEN** the cockpit renders at 1440 px with `heatmapKm`
@@ -521,7 +521,11 @@ The cockpit SHALL draw the last 52 weeks as one cell a day, with the total dista
 
 #### Scenario: The year on a phone
 - **WHEN** the cockpit renders at 390 px
-- **THEN** the year follows the week in a scroller that opens on today, and the page stays within three screens
+- **THEN** the year follows the week as two bands of half a year, every day on screen without scrolling sideways, and the page stays within three screens
+
+#### Scenario: A day's card on a phone
+- **WHEN** a day near either edge of the phone's year is tapped
+- **THEN** its card shows whole on the screen, clipped by nothing
 
 #### Scenario: A year of short runs
 - **WHEN** an athlete's run days are 2, 3, 4 and 5 km

@@ -442,8 +442,8 @@ class Component extends DCLogic {
   }
 
   // The year, one cell a day through the engine (cells), Monday on top. The
-  // pitch fills the room it is given up to a 20px cell; a phone scrolls a 13px
-  // one, opening on today.
+  // pitch fills the room it is given up to a 20px cell; where the weeks don't
+  // fit in one band (a phone), they wrap into stacked bands, today last.
   yearChart(y, room, mode) {
     const cc = this._cc, cv = this._cv, R = window.React, md = this._model;
     if (!y || !R) return null;
@@ -452,8 +452,11 @@ class Component extends DCLogic {
     const n = y.cells.length;
     const day0 = new Date(y.cells[0].date + 'T00:00:00');
     const cols = Math.ceil((((day0.getDay() + 6) % 7) + n) / 7);
-    const P = mode === 'phone' ? 13 : Math.max(11, Math.min(20, Math.floor((room - 4) / cols)));
-    const S = P - 2, TOP = 16;
+    // the weeks wrap into stacked bands that fit the room (cockpit-view
+    // yearFit): nothing scrolls sideways, nothing clips the day card
+    const fit = this._view.yearFit(cols, room, mode);
+    const P = fit.P, S = P - 2, TOP = 16, GAP = 10, BAND = TOP + 7 * P + GAP;
+    const DAY = 86400000;
     const hh = this.state.hover;
     const idx = (hh && hh.chart === 'heat') ? hh.i : null;
     const cells = [], hp = [], drill = [], months = [];
@@ -462,7 +465,8 @@ class Component extends DCLogic {
       const dt = new Date(c.date + 'T00:00:00');
       const row = (dt.getDay() + 6) % 7;
       if (i > 0 && row === 0) col++;
-      const cx = col * P, cy = TOP + row * P;
+      const band = Math.floor(col / fit.per), bx = (col - band * fit.per) * P, by = band * BAND;
+      const cx = bx, cy = by + TOP + row * P;
       const label = WD[dt.getDay()] + ' ' + dt.getDate() + ' ' + M[dt.getMonth()];
       // a run day keeps its shade; another session colours a run-free day
       // or the run day's lower-right half, by the kind with the most minutes
@@ -487,9 +491,14 @@ class Component extends DCLogic {
         : withId.length === 1 ? { label: 'view this day →', action: () => { window.location.href = './activity/' + withId[0].id; } }
         : withId.length > 1 ? { label: 'view this day →', action: () => this.setState({ dayDrill: { from: 'year', key: i, date: c.date, label, state: 'sessions', sessions: withId } }) }
         : null);
-      if (dt.getMonth() !== lastMonth && row <= 1) { lastMonth = dt.getMonth(); months.push({ x: col * P, y: 1, label: M[dt.getMonth()] }); }
+      if (dt.getMonth() !== lastMonth && row <= 1) { lastMonth = dt.getMonth(); months.push({ x: bx, y: by + 1, label: M[dt.getMonth()] }); }
+      // a later band opens on its month's name, unless a new month is named
+      // within two columns
+      else if (band > 0 && bx === 0 && row === 0 && new Date(dt.getTime() + 14 * DAY).getMonth() === dt.getMonth())
+        months.push({ x: 0, y: by + 1, label: M[dt.getMonth()] });
     });
-    const w = (col + 1) * P + 4, H = TOP + 7 * P;
+    const bands = Math.floor(col / fit.per) + 1;
+    const w = (bands > 1 ? fit.per : col + 1) * P + 4, H = bands * BAND - GAP;
     let chart;
     if (cc && cv) {
       const spec = cc.buildSpec({
@@ -499,6 +508,9 @@ class Component extends DCLogic {
         x: {}, y: {}, series: [],
         extraLayers: [{ kind: 'labels', labels: months }, { kind: 'cells', cells }],
         hoverPoints: hp, drill,
+        // a phone grid is ~355px: its card, ~190px wide, anchors to an edge
+        // within 100px of it rather than centring off the screen
+        cardEdge: Math.max(100, 0.2 * w),
         hover: { index: idx, pinned: !!(hh && hh.pinned),
                  onKey: (e) => this.heatKey(n, e), onLeave: () => this.leaveChart('heat'),
                  drilled: !!(this.state.dayDrill && this.state.dayDrill.from === 'year'), onDrillExit: () => this.closeDayDrill() }

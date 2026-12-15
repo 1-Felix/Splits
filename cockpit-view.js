@@ -24,6 +24,18 @@ export const LAYOUT = {
 };
 // the year's label column on a desk, as wide as the strip's
 export const YEAR_HEAD = 250, YEAR_GAP = 32;
+
+// The year grid's geometry for the room it is shown in: the fewest stacked
+// bands of weeks whose pitch P (CSS px per day) stays readable — 12 on a
+// phone, 11 with a mouse — capped at 16 / 20. Nothing ever scrolls sideways,
+// so no scroller hides half the year or clips the day card.
+export function yearFit(cols, room, mode) {
+  const phone = mode === "phone", min = phone ? 12 : 11, max = phone ? 16 : 20;
+  for (let bands = 1; ; bands++) {
+    const per = Math.ceil(cols / bands), P = Math.floor((room - 4) / per);
+    if (P >= min || per === 1) return { bands, per, P: Math.min(max, P) };
+  }
+}
 export const DESK_MIN = 1100;
 const DESK_GAP = 40, TAB_GAP = 32, DESK_FR = [1.2, 1, 1];
 
@@ -442,7 +454,7 @@ export function renderCockpit(R, m, o) {
         h("dl", { className: "ck-facts ck-facts--row" }, fact("Distance", y.km, "km"), fact("Run days", y.runDays),
           days.strength > 0 ? kindFact("strength", "Strength") : null, days.cross > 0 ? kindFact("cross", "Bike") : null), key),
       h("div", { className: "ck-yr-body" },
-        h("div", { className: "scroller ck-yr-grid", "data-scroller": "end" }, h("div", { style: { width: g.w + "px" } }, g.chart)),
+        h("div", { className: "ck-yr-grid" }, h("div", { style: { width: g.w + "px" } }, g.chart)),
         drillIn("year")));
   };
 

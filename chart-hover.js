@@ -26,11 +26,13 @@ export function bandRects(points, vbW, chartH) {
 
 /** Placement descriptor for the HTML card, from the point's viewBox coords.
  *  Measurement-free: percentages + an x anchor zone and a vertical flip so the
- *  card never grossly overflows. */
-export function cardPlace(x, y, vbW, vbH) {
+ *  card never grossly overflows. `edge` (viewBox units) widens the anchor
+ *  zones of a narrow frame, where 20% is less than half a card. */
+export function cardPlace(x, y, vbW, vbH, edge) {
   const fx = vbW ? x / vbW : 0;
   const fy = vbH ? y / vbH : 0;
-  const anchorX = fx < 0.2 ? "left" : fx > 0.8 ? "right" : "center";
+  const e = Number.isFinite(edge) ? edge : 0.2 * vbW;
+  const anchorX = x < e ? "left" : x > vbW - e ? "right" : "center";
   const place = fy < 0.33 ? "below" : "above";
   return {
     leftPct: +(fx * 100).toFixed(2),

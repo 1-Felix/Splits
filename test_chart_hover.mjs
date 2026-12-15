@@ -36,4 +36,15 @@ assert.strictEqual(p.place, "below");                // 20/150 = 0.133 < 0.33
 p = cardPlace(300, 75, 600, 150);
 assert.strictEqual(p.anchorX, "center");
 
+// cardPlace — a narrow frame names its edge zone in viewBox units: a ~190px
+// card centred 75px into a 355px phone grid would hang off the screen
+p = cardPlace(75, 120, 355, 224);
+assert.strictEqual(p.anchorX, "center");             // default: 75/355 = 0.21, the 20% zone
+p = cardPlace(75, 120, 355, 224, 100);
+assert.strictEqual(p.anchorX, "left");               // within 100 of the left edge
+p = cardPlace(280, 120, 355, 224, 100);
+assert.strictEqual(p.anchorX, "right");              // within 100 of the right edge
+p = cardPlace(170, 120, 355, 224, 100);
+assert.strictEqual(p.anchorX, "center");
+
 console.log("ALL PASS");

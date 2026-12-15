@@ -134,6 +134,9 @@ for (const [name, t] of Object.entries(THEMES)) {
     assert.notStrictEqual(cvd([k, over(s)])[1], "fail", `${name} ${k} vs run shade ${s}: ${cvd([k, over(s)])[2]}`);
   }
   assert.ok(contrast(t.accent, t.kindStrength) >= 3, `${name}: today's ring shows on a strength day`);
+  // other sessions (the gym's elliptical, rower, stepper) wear a clear colour,
+  // not a greige: Max found the khaki unfriendly (2026-12-15)
+  assert.ok(okLCh(t.kindOther).C >= 0.10, `${name}: kindOther ${t.kindOther} is a colour, not a greige (C ${okLCh(t.kindOther).C.toFixed(3)})`);
 }
 
 console.log("ALL PASS");

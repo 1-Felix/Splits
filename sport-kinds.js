@@ -5,7 +5,7 @@
 // `id`, the Garmin activityId, links the session to /activity/:id; telemetry
 // from before 2026-12-14 has none.
 // `cross` is the plan's word; it is only ever cycling, so the page says "Bike".
-// Each kind wears one muted theme token (topbar.js kindStrength/kindCross/
+// Each kind wears one theme token (topbar.js kindStrength/kindCross/
 // kindOther), never a zone, a series or a status colour.
 
 export const KINDS = ["strength", "cross", "other"];

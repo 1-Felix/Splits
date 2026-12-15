@@ -616,6 +616,42 @@ try {
     assert.ok(urls.slice(seen).some((u) => u.includes("type=running")), "a run day still looks up its run: " + urls.slice(seen));
     await ctx.close();
 
+    // Felix, 2026-12-15: on a phone the year scrolled sideways inside its own
+    // frame, and that frame cropped the day card. It wraps into two bands now.
+    step = "the year on a phone: every day on screen, its card never clipped";
+    ({ ctx, page } = await openAt(browser, "2026-08-12", PHONE, errs, true, archive));
+    const yr = await page.evaluate(() => {
+      const g = document.querySelector("#ck-year .ck-yr-grid"), gr = g.getBoundingClientRect();
+      const cells = [...document.querySelectorAll("#ck-year rect[data-hb='heat']")].map((r) => r.getBoundingClientRect());
+      return { scroller: !!g.closest(".scroller"), sw: g.scrollWidth, cw: g.clientWidth,
+        inside: cells.every((c) => c.left >= gr.left - 0.5 && c.right <= gr.right + 0.5),
+        rows: new Set(cells.map((c) => Math.round(c.top))).size };
+    });
+    assert.ok(!yr.scroller && yr.sw <= yr.cw, "the year never scrolls sideways on a phone: " + JSON.stringify(yr));
+    assert.ok(yr.inside, "every day of the year is on screen");
+    assert.strictEqual(yr.rows, 14, "two bands of seven weekdays");
+    for (const k of [0, 4, 6, 26]) {                 // the lower band's Mondays, left edge to right edge
+      const i = await page.evaluate((k) => {
+        const b = [...document.querySelectorAll("#ck-year rect[data-hb='heat']")].map((r, i) => ({ i, r: r.getBoundingClientRect() }));
+        const tops = [...new Set(b.map((x) => Math.round(x.r.top)))].sort((p, q) => p - q);
+        const row = b.filter((x) => Math.round(x.r.top) === tops[7]).sort((p, q) => p.r.left - q.r.left);
+        return row[Math.min(k, row.length - 1)].i;
+      }, k);
+      await page.locator("#ck-year rect[data-hb='heat']").nth(i).tap();
+      const c = await page.evaluate(() => {
+        const card = document.querySelector("#ck-year [data-card='heat']"), r = card.getBoundingClientRect();
+        const clips = [];
+        for (let el = card.parentElement; el && !el.classList.contains("page-shell"); el = el.parentElement) {
+          const cs = getComputedStyle(el);
+          if (cs.overflowX !== "visible" || cs.overflowY !== "visible") clips.push(el.className || el.tagName);
+        }
+        return { left: Math.round(r.left), right: Math.round(r.right), vw: innerWidth, clips, text: card.innerText.split("\n")[0] };
+      });
+      assert.ok(c.left >= 0 && c.right <= c.vw, "the day card stays on screen: " + JSON.stringify(c));
+      assert.deepStrictEqual(c.clips, [], "nothing between the day card and the page clips it (" + c.text + ")");
+    }
+    await ctx.close();
+
     step = "run links: race day";
     ({ ctx, page } = await openAt(browser, "2026-08-12", PHONE, errs, true, archive));
     await page.locator("#ck-hero .ck-link").filter({ hasText: "Open run" }).tap();

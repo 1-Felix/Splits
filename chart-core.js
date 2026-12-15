@@ -626,7 +626,7 @@ export function buildSpec(desc) {
   let card = null, cross = null, activeDots = [], activeDrill = null;
   if (hstate.index != null && hstate.index >= 0 && hstate.index < hoverPts.length) {
     const p = hoverPts[hstate.index];
-    const pl = cardPlace(p.x, p.y, w, h);
+    const pl = cardPlace(p.x, p.y, w, h, desc.cardEdge);
     const d = (drillArr && hstate.pinned) ? drillArr[hstate.index] : null;
     if (d && d.action) activeDrill = d;
     card = { ...pl, rows: activeDrill ? [...p.lines, { t: activeDrill.label, drill: true }] : p.lines };

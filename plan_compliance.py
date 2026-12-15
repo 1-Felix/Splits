@@ -40,12 +40,13 @@ from pathlib import Path
 import activity_archive
 import plan_prescription
 
-COMPLIANCE_VERSION = 4   # 2: rep-level quality verdicts (add-plan-prescription);
+COMPLIANCE_VERSION = 5   # 2: rep-level quality verdicts (add-plan-prescription);
                          # 3: non-run slots carry none (the bike-intervals seam);
                          # 4: honest compliance — rest is satisfied by resting,
                          #    unrecordable kinds are untracked, time-prescribed
                          #    days are scored on time, the swap pass runs
-                         #    mid-week, an uncalibrated lens makes no rep claim
+                         #    mid-week, an uncalibrated lens makes no rep claim;
+                         # 5: gym cardio machines satisfy a planned cross day
 
 # Scoring constants (design D4) — coarse by design.
 DIST_DONE_RATIO = 0.85     # matched km ≥ 85% of planned → distance satisfied
@@ -148,6 +149,21 @@ def kind_for_type(type_key) -> str | None:
     return None
 
 
+# The gym's cardio machines satisfy a planned cross day: an injured runner's
+# plan prescribes the crosstrainer as its cross session. The cockpit still
+# files them as `other` (sync_garmin.OTHER_TYPES), so only matching widens.
+CARDIO_MACHINE_TYPES = {"elliptical", "indoor_rowing", "stair_climbing"}
+
+
+def plan_kind_for_type(type_key) -> str | None:
+    """The kind a planned day can be satisfied by: kind_for_type, plus the
+    cardio machines as `cross`."""
+    kind = kind_for_type(type_key)
+    if kind is None and (type_key or "").lower() in CARDIO_MACHINE_TYPES:
+        return "cross"
+    return kind
+
+
 def tracked_kinds(conn, today: dt.date) -> set[str]:
     """The activity kinds this archive can currently see — the instance's own
     answer to 'is there any evidence path for this kind of work?'.
@@ -164,7 +180,7 @@ def tracked_kinds(conn, today: dt.date) -> set[str]:
     for (type_key,) in conn.execute(
             "SELECT type_key FROM activities "
             "WHERE substr(start_time_local, 1, 10) >= ?", (since,)):
-        kind = kind_for_type(type_key)
+        kind = plan_kind_for_type(type_key)
         if kind:
             counts[kind] = counts.get(kind, 0) + 1
     return {k for k, n in counts.items() if n >= TRACKED_MIN_ACTIVITIES} | {"run"}
@@ -179,7 +195,7 @@ def _acts_for_range(conn, mon: str, sun: str) -> list[dict]:
         "ORDER BY start_time_local", (mon, sun)).fetchall()
     acts = []
     for aid, date, tk, dist_m, dur_s, hr in rows:
-        kind = kind_for_type(tk)
+        kind = plan_kind_for_type(tk)
         if not kind:
             continue
         km = (dist_m or 0) / 1000.0

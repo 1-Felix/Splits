@@ -478,6 +478,54 @@ def test_acts_for_range_carries_duration():
     conn.close()
 
 
+
+def _crosstrainer_week():
+    """Max's Wk 22 after the 2026-12-15 re-plan: crosstrainer on the cross days."""
+    return {
+        "wk": "Wk 22", "mon": "2026-12-14", "sun": "2026-12-20", "km": 0,
+        "label": "Dec 14", "phase": "Return", "long": "60 min", "focus": "t",
+        "days": [
+            _day("Mon", "2026-12-14", "cross", "Crosstrainer · Intervals", "Hard", 0),
+            _day("Tue", "2026-12-15", "rest", "Rest", "Easy", 0),
+            _day("Wed", "2026-12-16", "cross", "Crosstrainer · Easy", "Easy", 0),
+            _day("Thu", "2026-12-17", "strength", "Gym · Legs", "Moderate", 0),
+            _day("Fri", "2026-12-18", "rest", "Rest", "Easy", 0),
+            _day("Sat", "2026-12-19", "cross", "Crosstrainer · Long", "Moderate", 0),
+            _day("Sun", "2026-12-20", "rest", "Rest", "Easy", 0),
+        ],
+    }
+
+
+def test_gym_cardio_machines_satisfy_a_planned_cross_day():
+    """A crosstrainer session on a planned cross day is done, not missed. The
+    cockpit keeps filing the machines as `other`, so kind_for_type stays put."""
+    for tk in ("elliptical", "indoor_rowing", "stair_climbing"):
+        assert pc.kind_for_type(tk) is None
+        assert pc.plan_kind_for_type(tk) == "cross"
+    assert pc.plan_kind_for_type("indoor_cycling") == "cross"
+    assert pc.plan_kind_for_type("running") == "run"
+    assert pc.plan_kind_for_type("yoga") is None
+
+    d = _tmp()
+    conn = arch.open_archive(d)
+    arch.upsert_activities(conn, [
+        _garmin_act(1, "2026-12-11", 0.0, 2700, hr=155, tk="elliptical"),
+        _garmin_act(2, "2026-12-14", 0.0, 2700, hr=169, tk="elliptical"),
+        _garmin_act(3, "2026-12-16", 0.0, 2700, hr=150, tk="indoor_rowing"),
+    ])
+    today = dt.date(2026, 12, 21)
+    tracked = pc.tracked_kinds(conn, today)
+    assert "cross" in tracked, "the machines are the instance's cross evidence"
+    week = _crosstrainer_week()
+    acts = pc._acts_for_range(conn, week["mon"], week["sun"])
+    rows = pc.score_week(week, acts, today, MAX_HR, SNAP, tracked)
+    assert _by_date(rows, "2026-12-14")["status"] == "done"
+    assert _by_date(rows, "2026-12-14")["activity_id"] == 2
+    assert _by_date(rows, "2026-12-16")["status"] == "done"
+    assert _by_date(rows, "2026-12-19")["status"] == "missed"
+    assert not [r for r in rows if r["status"] == "unplanned"]
+    conn.close()
+
 def test_seconds_survive_the_round_trip_and_reach_the_contract():
     d = _tmp()
     conn = arch.open_archive(d)

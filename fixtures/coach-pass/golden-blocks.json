@@ -217,7 +217,7 @@
     }
   },
   "compliance": {
-    "complianceVersion": 4,
+    "complianceVersion": 5,
     "days": [
       {
         "date": "2026-07-06",
